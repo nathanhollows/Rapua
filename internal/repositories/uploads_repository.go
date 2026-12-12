@@ -2,7 +2,9 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/nathanhollows/Rapua/v8/models"
@@ -103,5 +105,41 @@ func (r *UploadsRepository) GetOrphanedUploads(ctx context.Context) ([]*models.U
 		Where("block_id IS NOT NULL").
 		Where("block_id NOT IN (SELECT id FROM blocks)").
 		Scan(ctx)
+	return uploads, err
+}
+
+// ExpireTrashedState returns uploads whose block deletion is now final. The
+// caller must delete their files and rows.
+func (r *UploadsRepository) ExpireTrashedState(ctx context.Context, before time.Time) ([]*models.Upload, error) {
+	var uploads []*models.Upload
+	err := r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		var links []models.TrashedState
+		if err := tx.NewSelect().Model(&links).
+			Where("trashed_at < ?", before).
+			Where("kind = ?", models.TrashedUploadLink).
+			Scan(ctx); err != nil {
+			return err
+		}
+		ids := make([]string, 0, len(links))
+		for i := range links {
+			var link struct {
+				ID string `json:"id"`
+			}
+			if err := json.Unmarshal(links[i].Data, &link); err != nil {
+				return err
+			}
+			ids = append(ids, link.ID)
+		}
+		if len(ids) > 0 {
+			if err := tx.NewSelect().Model(&uploads).
+				Where("id IN (?)", bun.In(ids)).
+				Where("block_id IS NULL").
+				Scan(ctx); err != nil {
+				return err
+			}
+		}
+		_, err := tx.NewDelete().Model((*models.TrashedState)(nil)).Where("trashed_at < ?", before).Exec(ctx)
+		return err
+	})
 	return uploads, err
 }
