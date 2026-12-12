@@ -151,18 +151,41 @@ func (s *ImportService) ImportUpdate(
 	userID, questID string,
 	doc *game.GameDoc,
 ) (*ImportResult, error) {
-	return s.importUpdateWith(ctx, userID, questID, doc, false)
+	return s.importUpdateWith(ctx, userID, questID, doc, false, nil)
 }
 
 // ImportUpdateRestoring recreates unknown ids and restores their run progress.
 // It is not the default because in any other document an unknown id means it was
 // written against another quest.
+//
+// Lint errors in known are tolerated: an undo must not be refused for a problem
+// the quest already had, only for one it would add.
 func (s *ImportService) ImportUpdateRestoring(
 	ctx context.Context,
 	userID, questID string,
 	doc *game.GameDoc,
+	known []game.LintDiag,
 ) (*ImportResult, error) {
-	return s.importUpdateWith(ctx, userID, questID, doc, true)
+	return s.importUpdateWith(ctx, userID, questID, doc, true, known)
+}
+
+// introducedErrors matches by code and message because paths are positions,
+// which an undo can shift.
+func introducedErrors(found, known []game.LintDiag) []game.LintDiag {
+	tolerated := map[string]int{}
+	for _, diag := range known {
+		tolerated[diag.Code+"\x00"+diag.Message]++
+	}
+	var introduced []game.LintDiag
+	for _, diag := range found {
+		key := diag.Code + "\x00" + diag.Message
+		if tolerated[key] > 0 {
+			tolerated[key]--
+			continue
+		}
+		introduced = append(introduced, diag)
+	}
+	return introduced
 }
 
 func (s *ImportService) importUpdateWith(
@@ -170,11 +193,12 @@ func (s *ImportService) importUpdateWith(
 	userID, questID string,
 	doc *game.GameDoc,
 	restoring bool,
+	known []game.LintDiag,
 ) (*ImportResult, error) {
 	// Lint the document
 	lintResult := game.Lint(doc, blocks.Registry())
-	if !lintResult.IsValid() {
-		return nil, newInvalidDocumentError(lintResult.Errors)
+	if introduced := introducedErrors(lintResult.Errors, known); len(introduced) > 0 {
+		return nil, newInvalidDocumentError(introduced)
 	}
 
 	// Load existing instance
@@ -432,13 +456,14 @@ func (s *ImportService) importUpdate(
 	}
 
 	state := &reconcileState{
-		objByID:    objByID,
-		objBySlug:  objBySlug,
-		blockByID:  blockByID,
-		seenObjIDs: make(map[string]bool),
-		secret:     make(map[string]bool),
-		result:     result,
-		restoring:  restoring,
+		objByID:      objByID,
+		objBySlug:    objBySlug,
+		blockByID:    blockByID,
+		seenObjIDs:   make(map[string]bool),
+		seenBlockIDs: make(map[string]bool),
+		secret:       make(map[string]bool),
+		result:       result,
+		restoring:    restoring,
 	}
 
 	if err := s.reconcileObjectiveTree(ctx, tx, existing.ID, "", 0, doc.Structure, state); err != nil {
@@ -450,6 +475,10 @@ func (s *ImportService) importUpdate(
 		return nil, err
 	}
 	if err := s.reconcileBlocks(ctx, tx, existing.ID, doc.Finish, game.ContextFinish, state); err != nil {
+		return nil, err
+	}
+
+	if err := s.deleteDroppedBlocks(ctx, tx, state); err != nil {
 		return nil, err
 	}
 
@@ -555,11 +584,15 @@ type reconcileState struct {
 	objBySlug  map[string]*models.Objective
 	blockByID  map[string]models.Block
 	seenObjIDs map[string]bool
+	// seenBlockIDs is quest-wide because a block can move between lists, and its
+	// old list may be walked before the new one.
+	seenBlockIDs map[string]bool
 	// placements are applied in one call once the whole document has been
 	// walked. Writing each row where it belongs as the walk reaches it would
 	// put it on a slot another row has not left yet, which is any document that
 	// reorders siblings or drops one from the middle.
 	placements         []repositories.Placement
+	walked             []blockList
 	secret             map[string]bool
 	result             *ImportResult
 	restoring          bool
@@ -714,7 +747,7 @@ func (s *ImportService) createReconciled(
 // reconcileBlocks reconciles blocks for a given owner+context.
 // Blocks with IDs are matched and updated; blocks without IDs are created.
 // Blocks in DB not present in doc are deleted.
-func (s *ImportService) reconcileBlocks( //nolint:gocognit
+func (s *ImportService) reconcileBlocks(
 	ctx context.Context,
 	tx *bun.Tx,
 	ownerID string,
@@ -723,8 +756,7 @@ func (s *ImportService) reconcileBlocks( //nolint:gocognit
 	state *reconcileState,
 ) error {
 	blockByID, result := state.blockByID, state.result
-	// Collect block IDs that appear in the doc for this context
-	seenBlockIDs := make(map[string]bool)
+	state.walked = append(state.walked, blockList{ownerID: ownerID, ctx: blockCtx})
 
 	for i, doc := range docs {
 		idVal, hasID := doc["id"]
@@ -732,8 +764,9 @@ func (s *ImportService) reconcileBlocks( //nolint:gocognit
 		if hasID && idStr != "" {
 			// Match existing block by ID
 			if _, exists := blockByID[idStr]; exists {
-				seenBlockIDs[idStr] = true
-				// Update: replace Data and Points
+				state.seenBlockIDs[idStr] = true
+				// Update: replace Data and Points. Owner and context follow the
+				// document, as a block can be moved between lists.
 				blockType, _ := doc["type"].(string)
 				data, points := docToDataAndPoints(doc)
 				existing := blockByID[idStr]
@@ -741,10 +774,13 @@ func (s *ImportService) reconcileBlocks( //nolint:gocognit
 				existing.Data = data
 				existing.Points = points
 				existing.Ordering = i
+				existing.OwnerID = ownerID
+				existing.Context = blockCtx
+				blockByID[idStr] = existing
 
 				if _, err := tx.NewUpdate().
 					Model(&existing).
-					Column("type", "data", "points", "ordering").
+					Column("type", "data", "points", "ordering", "owner_id", "context").
 					WherePK().
 					Exec(ctx); err != nil {
 					return fmt.Errorf("update block %q: %w", idStr, err)
@@ -769,11 +805,28 @@ func (s *ImportService) reconcileBlocks( //nolint:gocognit
 		result.Created.Blocks++
 	}
 
-	// Delete blocks in DB for this owner+context that were not in the doc
+	return nil
+}
+
+// blockList names a list of blocks the walk has reconciled.
+type blockList struct {
+	ownerID string
+	ctx     game.BlockContext
+}
+
+// deleteDroppedBlocks runs after every list is walked: a block's old list can
+// come before its new one, and deleting it there would lose a block that only moved.
+func (s *ImportService) deleteDroppedBlocks(ctx context.Context, tx *bun.Tx, state *reconcileState) error {
 	var dropped []string
-	for id, b := range blockByID {
-		if b.OwnerID == ownerID && b.Context == blockCtx && !seenBlockIDs[id] {
-			dropped = append(dropped, id)
+	for id, b := range state.blockByID {
+		if state.seenBlockIDs[id] {
+			continue
+		}
+		for _, list := range state.walked {
+			if b.OwnerID == list.ownerID && b.Context == list.ctx {
+				dropped = append(dropped, id)
+				break
+			}
 		}
 	}
 	if err := repositories.StashRunStateTx(ctx, tx, nil, dropped); err != nil {
@@ -783,9 +836,9 @@ func (s *ImportService) reconcileBlocks( //nolint:gocognit
 		if err := s.blockRepo.Delete(ctx, tx, id); err != nil {
 			return fmt.Errorf("delete block %q: %w", id, err)
 		}
-		result.Deleted.Blocks++
+		delete(state.blockByID, id)
+		state.result.Deleted.Blocks++
 	}
-
 	return nil
 }
 

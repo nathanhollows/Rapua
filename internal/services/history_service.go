@@ -89,7 +89,9 @@ type HistoryService struct {
 // DocumentImporter must restore removed things under their old ids, so team
 // progress on them survives an undo.
 type DocumentImporter interface {
-	ImportUpdateRestoring(ctx context.Context, userID, questID string, doc *game.GameDoc) (*ImportResult, error)
+	ImportUpdateRestoring(
+		ctx context.Context, userID, questID string, doc *game.GameDoc, known []game.LintDiag,
+	) (*ImportResult, error)
 }
 
 func NewHistoryService(

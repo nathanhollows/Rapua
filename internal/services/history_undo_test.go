@@ -427,3 +427,42 @@ func TestOfferUndo_TheOfferedRowUndoesThatEditAndNothingElse(t *testing.T) {
 	assert.Equal(t, "Pick a bird", findNode(doc, "pick-a-bird").Title)
 	assert.Equal(t, "The aquarium trip", doc.Name, "the earlier edit stands")
 }
+
+func TestUndoing_ABlockMovedBetweenProofAndRevealIsNotLost(t *testing.T) {
+	h, cleanup := newHistoryHarness(t)
+	defer cleanup()
+	ctx := context.Background()
+	h.request(h.userID, func(doc *game.GameDoc) {
+		node := findNode(doc, "pick-a-bird")
+		node.Proof.Blocks = []game.BlockDoc{{"type": "free_text", "prompt": "Mine"}}
+		node.Reveal.Blocks = []game.BlockDoc{{"type": "free_text", "prompt": "Theirs"}}
+	})
+	idIn := func(blocks []game.BlockDoc, key, want string) string {
+		for _, block := range blocks {
+			if block[key] == want {
+				id, _ := block["id"].(string)
+				return id
+			}
+		}
+		return ""
+	}
+	doc, _ := exportBytes(t, h)
+	mineID := idIn(findNode(doc, "pick-a-bird").Proof.Blocks, "prompt", "Mine")
+	theirsID := idIn(findNode(doc, "pick-a-bird").Reveal.Blocks, "prompt", "Theirs")
+	require.NotEmpty(t, mineID)
+	require.NotEmpty(t, theirsID)
+
+	// One block each way: whichever list is walked first, the other still has its block.
+	h.request(h.userID, func(doc *game.GameDoc) {
+		node := findNode(doc, "pick-a-bird")
+		proof, reveal := node.Proof.Blocks, node.Reveal.Blocks
+		node.Proof.Blocks, node.Reveal.Blocks = reveal, proof
+	})
+	_, err := h.history.Undo(ctx, h.questID, h.userID, newestRow(t, h).ID)
+
+	require.NoError(t, err)
+	after, _ := exportBytes(t, h)
+	node := findNode(after, "pick-a-bird")
+	assert.Equal(t, mineID, idIn(node.Proof.Blocks, "prompt", "Mine"), "back in proof with its own id")
+	assert.Equal(t, theirsID, idIn(node.Reveal.Blocks, "prompt", "Theirs"), "back in reveal with its own id")
+}

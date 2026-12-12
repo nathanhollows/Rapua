@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
 )
 
@@ -64,7 +65,8 @@ func (s *HistoryService) Undo(ctx context.Context, questID, userID string, rowID
 		return nil, refuse("This change can no longer be put back as it was.")
 	}
 
-	if _, err := s.importer.ImportUpdateRestoring(ctx, userID, questID, reverted); err != nil {
+	known := game.Lint(before.doc, blocks.Registry()).Errors
+	if _, err := s.importer.ImportUpdateRestoring(ctx, userID, questID, reverted, known); err != nil {
 		var invalid *InvalidDocumentError
 		if errors.As(err, &invalid) && len(invalid.Messages) > 0 {
 			return nil, refuse("Undoing this would leave the game unable to run: " + invalid.Messages[0])
