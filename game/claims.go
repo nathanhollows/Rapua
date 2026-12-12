@@ -46,15 +46,20 @@ func touchesOf(change *Change) []string {
 		touches, inUnit = claimsOf(change), false
 	case ChangeSiblingsReordered:
 		touches, inUnit = claimsOf(change), false
-	case ChangeField, ChangeBlockField, ChangeObjectiveMoved, ChangeBlocksReordered:
+	case ChangeField, ChangeBlockField, ChangeBlocksReordered:
 		touches = claimsOf(change)
+	case ChangeObjectiveMoved:
+		// Moving a row in makes it part of the destination, so undoing that
+		// objective's add would take the row with it.
+		touches = append(claimsOf(change), insideKeys(change.ToParent)...)
 	case ChangeBlockAdded, ChangeBlockRemoved:
 		touches = []string{
 			claimKey("blocks", change.Unit, string(change.Context)),
 			claimKey("block", change.BlockID),
 		}
 	case ChangeObjectiveAdded:
-		touches, inUnit = []string{claimKey("list", change.ToParent)}, false
+		touches = append([]string{claimKey("list", change.ToParent)}, insideKeys(change.ToParent)...)
+		inUnit = false
 	case ChangeObjectiveRemoved:
 		touches = []string{claimKey("list", change.FromParent), claimKey("exists", change.Unit)}
 	}
@@ -62,6 +67,14 @@ func touchesOf(change *Change) []string {
 		touches = append(touches, claimKey("in", change.Unit))
 	}
 	return touches
+}
+
+// insideKeys is empty for the quest itself, which no add can be undone around.
+func insideKeys(parent string) []string {
+	if parent == "" {
+		return nil
+	}
+	return []string{claimKey("in", parent)}
 }
 
 func Claims(changes []Change) map[string]bool {

@@ -326,3 +326,57 @@ func TestConflict_ADeletionNeedsSomewhereToComeBackTo(t *testing.T) {
 	assert.True(t, game.Conflict(game.Claims(block), game.Touches(owner)))
 	assert.True(t, game.Conflict(game.Claims(child), game.Touches(parent)))
 }
+
+func tree(children ...game.ObjectiveDoc) *game.GameDoc {
+	return &game.GameDoc{Structure: game.ObjectiveDoc{ID: "root", Children: children}}
+}
+
+func node(id string, children ...game.ObjectiveDoc) game.ObjectiveDoc {
+	return game.ObjectiveDoc{ID: id, Slug: id, Title: id, Children: children}
+}
+
+func TestUndoingASection_IsBlockedByRowsPutInsideItSince(t *testing.T) {
+	before := tree(node("c"))
+	added := tree(node("c"), node("a"))
+	add := game.Diff(before, added)
+
+	moved := game.Diff(added, tree(node("a", node("c"))))
+	assert.True(t, game.Conflict(game.Claims(add), game.Touches(moved)), "a row dragged in")
+
+	created := game.Diff(added, tree(node("c"), node("a", node("new"))))
+	assert.True(t, game.Conflict(game.Claims(add), game.Touches(created)), "a row created in")
+
+	elsewhere := game.Diff(added, tree(node("c", node("new")), node("a")))
+	assert.False(t, game.Conflict(game.Claims(add), game.Touches(elsewhere)), "a row created somewhere else")
+}
+
+func TestRevertingASection_RefusesToDeleteRowsItHoldsNow(t *testing.T) {
+	before := tree(node("c"))
+	added := tree(node("c"), node("a"))
+	add := game.Diff(before, added)
+
+	_, err := game.Revert(tree(node("a", node("c"))), add)
+	require.ErrorIs(t, err, game.ErrNothingToRevert)
+
+	// Rows moved in by the same edit leave first, so that edit stays undoable.
+	together := game.Diff(before, tree(node("a", node("c"))))
+	reverted, err := game.Revert(tree(node("a", node("c"))), together)
+	require.NoError(t, err)
+	require.Len(t, reverted.Structure.Children, 1)
+	assert.Equal(t, "c", reverted.Structure.Children[0].ID)
+}
+
+func TestUndoing_ABlockMovedBetweenProofAndRevealCanBePutBack(t *testing.T) {
+	block := game.BlockDoc{"id": "x", "type": "markdown"}
+	inProof, inReveal := node("a"), node("a")
+	inProof.Proof.Blocks = []game.BlockDoc{block}
+	inReveal.Reveal.Blocks = []game.BlockDoc{block}
+
+	changes := game.Diff(tree(inProof), tree(inReveal))
+	require.True(t, game.Applies(tree(inReveal), changes))
+
+	reverted, err := game.Revert(tree(inReveal), changes)
+	require.NoError(t, err)
+	assert.Len(t, reverted.Structure.Children[0].Proof.Blocks, 1)
+	assert.Empty(t, reverted.Structure.Children[0].Reveal.Blocks)
+}

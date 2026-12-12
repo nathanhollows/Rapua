@@ -172,15 +172,23 @@ func keepOrder(order, among []string) []string {
 
 // Applies guards a revert against overwriting later work.
 func Applies(doc *GameDoc, changes []Change) bool {
+	// A block moved between lists is a removal and an add of the same id, so the
+	// removal's block is expected to be somewhere else now.
+	added := map[string]bool{}
 	for i := range changes {
-		if !appliesOne(doc, &changes[i]) {
+		if changes[i].Kind == ChangeBlockAdded {
+			added[changes[i].BlockID] = true
+		}
+	}
+	for i := range changes {
+		if !appliesOne(doc, &changes[i], added) {
 			return false
 		}
 	}
 	return true
 }
 
-func appliesOne(doc *GameDoc, change *Change) bool {
+func appliesOne(doc *GameDoc, change *Change, added map[string]bool) bool {
 	switch change.Kind {
 	case ChangeSetting:
 		return samePlain(settingValue(doc, change.Field), change.After)
@@ -216,7 +224,8 @@ func appliesOne(doc *GameDoc, change *Change) bool {
 		list := blocksOf(doc, change.Unit, change.Context)
 		return list != nil && slices.Contains(blockIDs(*list), change.BlockID)
 	case ChangeBlockRemoved:
-		return findBlock(doc, change.BlockID) == nil && blocksOf(doc, change.Unit, change.Context) != nil
+		return (findBlock(doc, change.BlockID) == nil || added[change.BlockID]) &&
+			blocksOf(doc, change.Unit, change.Context) != nil
 	}
 	return false
 }
@@ -448,8 +457,14 @@ func removeWithin(node *ObjectiveDoc, id string) (ObjectiveDoc, bool) {
 func (r *reversal) dropAdded(change *Change) error {
 	switch change.Kind {
 	case ChangeObjectiveAdded:
-		if _, ok := r.remove(change.Unit); !ok {
+		node, ok := r.remove(change.Unit)
+		if !ok {
 			return fmt.Errorf("%w: objective %q", ErrNothingToRevert, change.Unit)
+		}
+		// Rows moved in have left by now, so anything beyond what the add made
+		// was put there since and dropping the objective would delete it.
+		if held := countBelow(&node); held > change.Inside {
+			return fmt.Errorf("%w: objective %q now holds other objectives", ErrNothingToRevert, change.Unit)
 		}
 	case ChangeBlockAdded:
 		list := r.blocksIn(change.Unit, change.Context)
@@ -460,6 +475,14 @@ func (r *reversal) dropAdded(change *Change) error {
 		ChangeSiblingsReordered, ChangeBlockRemoved, ChangeBlocksReordered:
 	}
 	return nil
+}
+
+func countBelow(node *ObjectiveDoc) int {
+	total := 0
+	for i := range node.Children {
+		total += 1 + countBelow(&node.Children[i])
+	}
+	return total
 }
 
 func (r *reversal) collectRemoved(change *Change) error {
