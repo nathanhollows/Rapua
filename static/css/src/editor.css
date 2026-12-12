@@ -1048,7 +1048,7 @@ li.nest-target > .objective-row::after {
 .rl-var:empty { display: none; }
 .rl-var svg { width: .85rem; height: .85rem; }
 .rl-item.on { border-color: var(--color-primary); background: color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100)); box-shadow: 0 0 0 1.5px var(--color-primary); }
-.rl-item.hl:not(.on) { border-color: color-mix(in oklab, var(--color-primary) 55%, var(--line)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-primary) 35%, transparent); }
+.rl-item.hl:not(.on), .rl-item.history-hl { border-color: color-mix(in oklab, var(--color-primary) 55%, var(--line)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-primary) 35%, transparent); }
 .rl-int .block-chip { background: color-mix(in oklab, var(--color-primary) 24%, var(--color-base-100)); color: color-mix(in oklab, var(--color-primary) 45%, var(--color-base-content)); }
 .rl-static .block-chip { background: color-mix(in oklab, var(--color-base-content) 8%, var(--color-base-100)); color: color-mix(in oklab, var(--color-base-content) 90%, var(--color-base-100)); }
 .rl-static .rl-pts { display: none; }
@@ -1171,7 +1171,7 @@ li.nest-target > .objective-row::after {
 .cf-pane .block-view { position: relative; border-radius: 18px; cursor: pointer; }
 .cf-pane .block-view * { pointer-events: none; }
 /* Thin and offset, so the ring frames a block and does not crowd it. */
-.cf-pane .block-view:hover, .cf-pane .block-view.hl:not(.sel) { outline: 2px solid color-mix(in oklab, var(--color-primary) 45%, transparent); outline-offset: 5px; }
+.cf-pane .block-view:hover, .cf-pane .block-view.hl:not(.sel), .cf-pane .block-view.history-hl { outline: 2px solid color-mix(in oklab, var(--color-primary) 45%, transparent); outline-offset: 5px; }
 .cf-pane .block-view.sel { outline: 2px solid var(--color-primary); outline-offset: 5px; }
 /* The player's page has a tall minimum height of its own, which pushed this
    below the phone. It is laid over the screen instead, centred in it. */
@@ -1186,3 +1186,24 @@ li.nest-target > .objective-row::after {
 .st-card { flex: 1; align-items: center; gap: .8rem; padding: .85rem; }
 .st-card svg { flex: none; width: 2.5rem; height: 2.5rem; margin: 0; padding: .4rem; border-radius: .75rem; background: color-mix(in oklab, var(--color-primary) 24%, var(--color-base-100)); color: color-mix(in oklab, var(--color-primary) 80%, var(--color-base-content)); }
 .st-card b { font-size: 1rem; }
+
+.history-drawer { background: var(--color-base-100); border-left: 1px solid var(--line); border-radius: 24px 0 0 24px; box-shadow: -12px 0 32px -16px rgba(20,10,30,.35); }
+.history-title { font-family: var(--display-font); font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; }
+.history-soft { color: var(--soft); font-weight: 500; }
+.history-item { border: 1.5px solid transparent; border-radius: 16px; background: var(--color-base-200); }
+.history-item:not(.history-item-blocked):hover { box-shadow: inset 0 0 0 100vmax var(--hover-dim); }
+.history-item:has([aria-pressed="true"]) { border-color: var(--color-primary); background: color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100)); box-shadow: 0 0 0 1.5px var(--color-primary); }
+.history-item-blocked { border: 1.5px dashed var(--line-strong); background: transparent; color: var(--soft); }
+.history-pick { border-radius: 14px; }
+.history-pick:focus-visible { outline: 2px solid var(--color-base-content); outline-offset: -2px; }
+.history-detail { padding: .75rem 1rem; border-top: 1px solid var(--line); background: var(--tint-warning); font-size: .875rem; }
+.history-bar { border-top: 1px solid var(--line); }
+.history-toast { border-top: 1px solid var(--line); background: var(--tint-success); }
+
+.history-changed { outline: 3px solid var(--ico-warning); outline-offset: 2px; border-radius: 14px; }
+.history-going { outline: 3px dashed var(--ico-error); outline-offset: 2px; border-radius: 14px; }
+.history-ghost { padding-block: .25rem; }
+.history-block-ghost { flex: none; padding: .55rem .6rem; border: 2px dashed var(--ico-warning); border-radius: 14px; background: var(--tint-warning); color: var(--color-base-content); font-size: .875rem; font-weight: 700; }
+.cf-pane .history-block-ghost { margin-block: .5rem; text-align: center; }
+.history-ghost-row { min-height: 2.875rem; border: 2px dashed var(--ico-warning); border-radius: 14px; background: var(--tint-warning); font-size: .96875rem; }
+.history-ghost-note { margin-left: auto; font-size: .8125rem; font-weight: 700; color: var(--soft); }

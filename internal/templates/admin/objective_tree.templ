@@ -438,10 +438,12 @@ templ ObjectiveTree(lint services.QuestLint, root models.Objective, nodes []*Obj
 				</ul>
 			</div>
 		</div>
-		<div class="md:justify-self-end">
+		<div class="flex items-center gap-3 md:justify-self-end">
+			@historyOpenButton()
 			@objectiveNewButton(nodes)
 		</div>
 	</div>
+	@HistoryDrawer("")
 	<!-- Swapped as one after every edit: the panel and the rows it describes
 	are answers to the same question, and the page render already computes
 	both. -->

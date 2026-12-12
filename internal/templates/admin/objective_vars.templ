@@ -247,6 +247,7 @@ templ objectiveDependsButton(objective models.Objective, oob bool) {
 		<button
 			type="button"
 			id="objective-depends-btn"
+			data-history-field="depends"
 			if oob {
 				hx-swap-oob="true"
 			}

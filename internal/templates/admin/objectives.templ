@@ -206,7 +206,7 @@ templ objectiveCardRow(data EditObjectiveData) {
 // codebase's word for proof and reveal, and rather than instruction, which is
 // what the title is.
 templ objectiveDescription(data EditObjectiveData) {
-	<fieldset class="fieldset w-full">
+	<fieldset class="fieldset w-full rounded-lg" data-history-field="description">
 		<legend class="fieldset-legend">
 			Description
 			<span id="description-count" class="obj-count">{ fmt.Sprintf("%d / 280", utf8.RuneCountInString(data.Objective.Description)) }</span>
@@ -284,13 +284,15 @@ templ EditObjective(data EditObjectiveData) {
 		hx-trigger="keyup from:[form=edit-objective] delay:1s, change from:[form=edit-objective] delay:500ms"
 		hx-swap="none"
 	></form>
+	@HistoryDrawer(data.Objective.ID)
 	<div class="obj-page" data-objective-editor data-points-enabled={ fmt.Sprint(data.Settings.EnablePoints) }>
 		<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-5 pb-4">
 			<h1 class="text-4xl font-black mr-auto">Objective</h1>
 			@objectiveSaveState()
+			@historyOpenButton()
 			<!-- In a menu so an irreversible action is not at primary weight. -->
 			<details class="dropdown dropdown-end">
-				<summary class="btn btn-sm btn-square" aria-label="More actions">
+				<summary class="btn btn-square" aria-label="More actions">
 					@icon("ellipsis", templ.Attributes{"class": "w-4 h-4"})
 				</summary>
 				<ul class="dropdown-content menu bg-base-100 rounded-box z-20 w-56 p-2 shadow-lg border border-base-300">
@@ -304,10 +306,10 @@ templ EditObjective(data EditObjectiveData) {
 			</details>
 		</div>
 		<div class="panel obj-strip">
-			<div id="visibility-control" class="contents">
+			<div id="visibility-control" class="contents" data-history-field="draft">
 				@objectiveVisibilityControl(data.Objective.Draft)
 			</div>
-			<div id="secret-control" class="contents">
+			<div id="secret-control" class="contents" data-history-field="secret">
 				@objectiveSecretControl(data.Objective)
 			</div>
 			@ObjectiveDependsButton(data.Objective)
@@ -328,7 +330,7 @@ templ EditObjective(data EditObjectiveData) {
 			@objectiveLintSlot(data.Lint, data.Objective.ID, "task", false)
 			<div class="panel cs-panel cs-task">
 				<div class="ct-panel cf-fields">
-					<fieldset class="fieldset w-full">
+					<fieldset class="fieldset w-full rounded-lg" data-history-field="title">
 						<legend class="fieldset-legend">Task</legend>
 						<input
 							type="text"

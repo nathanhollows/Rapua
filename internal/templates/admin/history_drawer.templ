@@ -1,0 +1,632 @@
+package templates
+
+import (
+	"fmt"
+	"net/url"
+	"time"
+)
+
+type HistoryEdit struct {
+	At   time.Time
+	Text string
+}
+
+type HistoryRow struct {
+	Name    string
+	Summary string
+	At      time.Time
+	// Label completes "Undo: ..." in the action bar.
+	Label string
+	Edits []HistoryEdit
+	// EditCount may exceed len(Edits), which is capped.
+	EditCount int
+	// Blocked is empty when the row can be undone.
+	Blocked   string
+	Undone    bool
+	Status    string
+	StatusAt  time.Time
+	Preview   string
+	Entry     int64
+	Verb      string
+	BlockedAt time.Time
+}
+
+// historyURL uses the id because a rename changes the slug.
+func historyURL(objectiveID string) string {
+	if objectiveID == "" {
+		return "/admin/history"
+	}
+	return "/admin/history?objective=" + url.QueryEscape(objectiveID)
+}
+
+// History is a read, so the button ignores the editing lock.
+templ historyOpenButton() {
+	<button
+		type="button"
+		class="btn"
+		aria-controls="history-drawer"
+		aria-expanded="false"
+		data-history-open
+		data-ignore-lock
+	>
+		@icon("history", templ.Attributes{"class": "w-4 h-4"})
+		History
+	</button>
+}
+
+// HistoryDrawer sits outside htmx swaps so refreshes do not close it, and has no
+// scrim because changes are previewed on the page behind.
+//
+// The heading omits the objective's title, which autosave would leave stale.
+templ HistoryDrawer(objectiveID string) {
+	<aside
+		id="history-drawer"
+		class="history-drawer fixed inset-y-0 right-0 z-40 hidden w-full flex-col data-[open]:flex sm:w-96"
+		aria-labelledby="history-title"
+	>
+		<div class="flex items-center gap-2 px-4 pt-4 pb-3">
+			<h2 id="history-title" class="history-title min-w-0 truncate focus:outline-none" tabindex="-1">
+				if objectiveID != "" {
+					History of this objective
+				} else {
+					History
+				}
+			</h2>
+			<span class="grow"></span>
+			<button type="button" class="btn btn-sm btn-square" aria-label="Close history" data-history-close data-ignore-lock>
+				@icon("x", templ.Attributes{"class": "w-4 h-4"})
+			</button>
+		</div>
+		<div
+			id="history-list"
+			class="grow overflow-y-auto px-4 pb-4"
+			data-history-objective={ objectiveID }
+			hx-get={ historyURL(objectiveID) }
+			hx-trigger="history-open"
+			hx-swap="innerHTML"
+			aria-busy="true"
+		>
+			<p class="pt-4 text-sm text-base-content/60">Loading the history.</p>
+		</div>
+		<div
+			id="history-detail"
+			class="history-detail max-h-40 overflow-y-auto"
+			aria-live="polite"
+			hidden
+		></div>
+		<!-- Polite, so keyboard users hear why a row is blocked. -->
+		<div id="history-bar" class="history-bar flex min-h-16 items-center px-4 py-3 text-sm" aria-live="polite">
+			<p id="history-message" class="text-base-content/60">Choose a change to see what undoing it does.</p>
+			<div id="history-selected" class="w-full" hidden>
+				<div class="flex items-center gap-3">
+					<span class="min-w-0 flex-1"><span id="history-verb">Undo</span>: <b id="history-label"></b></span>
+					<!-- Undo is an edit, so the editing lock applies to it. -->
+					<button type="submit" form="history-undo" id="history-do" class="btn btn-primary btn-sm">Undo this change</button>
+				</div>
+			</div>
+		</div>
+		<form id="history-undo" hx-post="/admin/history/undo" hx-swap="none">
+			<input type="hidden" name="entry" id="history-entry"/>
+		</form>
+		<div id="history-toast" class="history-toast flex items-center gap-3 px-4 py-2 text-sm" role="status" hidden>
+			<span id="history-toast-text" class="min-w-0 grow"></span>
+			<button type="button" id="history-redo" class="btn btn-sm" hidden>Redo</button>
+		</div>
+	</aside>
+	@historyScript()
+}
+
+templ HistoryList(rows []HistoryRow, objective bool) {
+	if len(rows) == 0 {
+		<p class="pt-4 text-sm text-base-content/60">
+			Nothing has changed yet. Every edit is recorded here as you make it.
+		</p>
+	} else {
+		<ul class="flex flex-col gap-2">
+			for _, row := range rows {
+				@historyRow(row, objective)
+			}
+		</ul>
+	}
+}
+
+// The row is one button so hover, focus, keyboard and touch behave alike.
+templ historyRow(entry HistoryRow, objective bool) {
+	<li class={ historyItemClass(entry) } data-history-row>
+		<button
+			type="button"
+			class={ historyPickClass(entry) }
+			aria-pressed="false"
+			data-history-pick
+			data-label={ entry.Label }
+			data-entry={ fmt.Sprint(entry.Entry) }
+			data-verb={ entry.Verb }
+			if entry.Preview != "" && entry.Blocked == "" {
+				data-preview={ entry.Preview }
+			}
+			if entry.Blocked != "" {
+				aria-disabled="true"
+				data-blocked={ entry.Blocked }
+			}
+			if !entry.BlockedAt.IsZero() {
+				data-blocked-at={ entry.BlockedAt.UTC().Format(time.RFC3339) }
+			}
+			data-ignore-lock
+		>
+			@historyRowText(entry, objective)
+			@historyTime(entry.At)
+		</button>
+		@historyEdits(entry)
+	</li>
+}
+
+templ historyEdits(entry HistoryRow) {
+	if entry.EditCount > 1 {
+		if len(entry.Edits) > 0 {
+			<details class="px-2 pb-2 text-xs text-base-content/60">
+				<summary class="cursor-pointer">{ fmt.Sprint(entry.EditCount) } edits</summary>
+				<ul class="mt-1 flex flex-col gap-0.5">
+					for _, edit := range entry.Edits {
+						<li>
+							@historyEditTime(edit.At)
+							{ edit.Text }
+						</li>
+					}
+					if entry.EditCount > len(entry.Edits) {
+						<li class="text-base-content/45">… { fmt.Sprint(entry.EditCount - len(entry.Edits)) } more, a few seconds apart</li>
+					}
+				</ul>
+			</details>
+		} else {
+			<p class="px-2 pb-2 text-xs text-base-content/60">{ fmt.Sprint(entry.EditCount) } edits</p>
+		}
+	}
+}
+
+// An objective's own page omits the name, which is already known there.
+templ historyRowText(entry HistoryRow, objective bool) {
+	<span class="min-w-0 flex-1 text-sm font-bold">
+		<span class={ templ.KV("line-through text-base-content/50", entry.Undone) }>
+			if objective {
+				{ entry.Summary }
+			} else {
+				{ entry.Name }
+				<small class="history-soft block text-xs">{ entry.Summary }</small>
+			}
+		</span>
+		if entry.Status != "" {
+			<small class="history-soft block text-xs">
+				{ entry.Status }
+				<time datetime={ entry.StatusAt.UTC().Format(time.RFC3339) }>{ entry.StatusAt.UTC().Format("15:04") }</time>
+			</small>
+		}
+	</span>
+}
+
+templ historyEditTime(at time.Time) {
+	<time class="mr-2 tabular-nums" datetime={ at.UTC().Format(time.RFC3339) }>{ at.UTC().Format("15:04") }</time>
+}
+
+// The server writes UTC because only the script knows the reader's timezone.
+templ historyTime(at time.Time) {
+	<time class="shrink-0 text-xs tabular-nums text-base-content/55" datetime={ at.UTC().Format(time.RFC3339) } data-row-time>
+		{ at.UTC().Format("15:04") }
+	</time>
+}
+
+func historyItemClass(entry HistoryRow) string {
+	if entry.Blocked != "" {
+		return "history-item history-item-blocked"
+	}
+	return "history-item"
+}
+
+func historyPickClass(entry HistoryRow) string {
+	class := "history-pick flex w-full items-baseline gap-3 px-3 py-2 text-left"
+	if entry.Blocked != "" {
+		return class + " cursor-default"
+	}
+	return class + " cursor-pointer"
+}
+
+templ historyScript() {
+	<script>
+	// Delegated and bound once: boosted navigation rebuilds the drawer.
+	if (!window.__historyBound) {
+		window.__historyBound = true;
+
+		const drawer = () => document.getElementById('history-drawer');
+		const pinned = () => document.querySelector('#history-drawer [data-history-pick][aria-pressed="true"]');
+		let opener = null;
+
+		// Tracked so clearing removes only what the preview added.
+		const marked = [];
+		const ghosts = [];
+		const CHANGED = ['history-changed'];
+		const GOING = ['history-going'];
+
+		const mark = (el, classes) => {
+			// A wrapper with no box of its own cannot be outlined.
+			if (el && getComputedStyle(el).display === 'contents') el = el.firstElementChild;
+			if (!el) return;
+			el.classList.add(...classes);
+			marked.push([el, classes]);
+		};
+
+		const clearPreview = () => {
+			marked.splice(0).forEach(([el, classes]) => el.classList.remove(...classes));
+			ghosts.splice(0).forEach((el) => el.remove());
+			const detail = document.getElementById('history-detail');
+			if (detail) {
+				detail.hidden = true;
+				detail.replaceChildren();
+			}
+		};
+
+		// Not the whole item, which also holds the children.
+		const cardOf = (item) => item.querySelector(':scope > .objective-row, :scope > .objective-group');
+
+		const drawGhost = (ghost) => {
+			const list = ghost.parent
+				? document.querySelector('ul.objective-children[data-parent-id="' + CSS.escape(ghost.parent) + '"]')
+				: document.querySelector('#objective-tree > ul.objective-children');
+			if (!list) return;
+
+			// A rail item so it gets the right indentation.
+			const item = document.createElement('li');
+			item.className = 'list-none objective-rail-item history-ghost pointer-events-none';
+			item.dataset.mark = 'parked';
+			item.setAttribute('data-history-ghost', '');
+			const box = document.createElement('div');
+			box.className = 'history-ghost-row flex items-center gap-2 px-3';
+			const name = document.createElement('span');
+			name.className = 'font-bold';
+			name.textContent = ghost.title;
+			const note = document.createElement('span');
+			note.className = 'history-ghost-note';
+			note.textContent = ghost.note;
+			box.append(name, note);
+			item.append(box);
+
+			const siblings = Array.from(list.children).filter(
+				(el) => el.tagName === 'LI' && !el.hasAttribute('data-history-ghost')
+			);
+			const before = ghost.index === undefined ? null : siblings[ghost.index];
+			list.insertBefore(item, before || null);
+			ghosts.push(item);
+		};
+
+		// The page scrolls only if the section is entirely off screen.
+		const revealBlock = (el) => {
+			const section = el.closest('section[data-sec]');
+			if (section) {
+				const box = section.getBoundingClientRect();
+				if (box.bottom < 0 || box.top > window.innerHeight) section.scrollIntoView({ block: 'start' });
+			}
+			window.objectiveEditor?.reveal(el);
+		};
+
+		const drawBlockGhost = (ghost) => {
+			const section = document.querySelector('section[data-context="' + CSS.escape(ghost.context) + '"]');
+			if (!section) return;
+			const rail = section.querySelector('[data-rail]');
+			const phone = section.querySelector('[data-preview] [data-block-list]');
+			[[rail, '.rl-item', '.rl-add'], [phone, '.block-view', null]].forEach(([list, kind, end]) => {
+				if (!list) return;
+				const el = document.createElement('div');
+				el.className = 'history-block-ghost';
+				el.textContent = ghost.title + ' comes back here';
+				const items = list.querySelectorAll(':scope > ' + kind);
+				const before = ghost.index === undefined ? null : items[ghost.index];
+				list.insertBefore(el, before || (end && list.querySelector(':scope > ' + end)));
+				ghosts.push(el);
+				revealBlock(el);
+			});
+		};
+
+		const showPreview = (pick) => {
+			clearPreview();
+			let preview;
+			try {
+				preview = JSON.parse(pick.dataset.preview || 'null');
+			} catch {
+				return;
+			}
+			if (!preview) return;
+
+			const byId = (id) => document.querySelectorAll('[data-objective-id="' + CSS.escape(id) + '"]');
+			(preview.rows || []).forEach((id) => byId(id).forEach((item) => mark(cardOf(item), CHANGED)));
+			(preview.going || []).forEach((id) => byId(id).forEach((item) => mark(cardOf(item), GOING)));
+			(preview.blocks || []).forEach((id) => {
+				const inRail = document.querySelector('.rl-item[data-id="' + CSS.escape(id) + '"]');
+				[inRail, document.getElementById('preview-block-' + id)].forEach((el) => {
+					if (!el) return;
+					mark(el, ['history-hl']);
+					revealBlock(el);
+				});
+			});
+
+			const list = document.getElementById('history-list');
+			const own = list && list.dataset.historyObjective;
+			(preview.fields || []).filter((f) => own && f.unit === own).forEach((f) => {
+				document.querySelectorAll('[data-history-field="' + CSS.escape(f.field) + '"]')
+					.forEach((el) => mark(el, CHANGED));
+			});
+			(preview.ghosts || []).forEach(drawGhost);
+			(preview.blockGhosts || []).filter((g) => own && g.unit === own).forEach(drawBlockGhost);
+
+			const detail = document.getElementById('history-detail');
+			const lines = preview.lines || [];
+			if (detail && lines.length) {
+				const items = document.createElement('ul');
+				items.className = 'flex flex-col gap-1';
+				lines.forEach((line) => {
+					const li = document.createElement('li');
+					li.textContent = line;
+					items.append(li);
+				});
+				detail.append(items);
+				detail.hidden = false;
+			}
+		};
+
+		const blockedText = (pick) => {
+			const at = new Date(pick.dataset.blockedAt || '');
+			const when = isNaN(at) ? '' : ' (' + ago(at, new Date()) + ')';
+			return pick.dataset.blocked.replace(' ({time})', when);
+		};
+
+		const refresh = (over) => {
+			const message = document.getElementById('history-message');
+			const selected = document.getElementById('history-selected');
+			if (!message || !selected) return;
+			const pin = pinned();
+			const previewing = over && !over.dataset.blocked ? over : pin;
+			if (previewing) showPreview(previewing); else clearPreview();
+			if (over && over.dataset.blocked) {
+				message.textContent = blockedText(over);
+				message.hidden = false;
+				selected.hidden = true;
+			} else if (pin) {
+				const verb = pin.dataset.verb || 'Undo';
+				document.getElementById('history-verb').textContent = verb;
+				document.getElementById('history-label').textContent = pin.dataset.label;
+				document.getElementById('history-do').textContent = verb + ' this change';
+				document.getElementById('history-entry').value = pin.dataset.entry;
+				message.hidden = true;
+				selected.hidden = false;
+			} else {
+				message.textContent = 'Choose a change to see what undoing it does.';
+				message.hidden = false;
+				selected.hidden = true;
+			}
+		};
+
+		const setOpen = (open) => {
+			const d = drawer();
+			if (!d) return;
+			if (open) {
+				d.setAttribute('data-open', '');
+				keepTime(true);
+				document.getElementById('history-title').focus();
+				const list = document.getElementById('history-list');
+				if (list && window.htmx) window.htmx.trigger(list, 'history-open');
+			} else {
+				const toast = document.getElementById('history-toast');
+				if (toast) toast.hidden = true;
+				keepTime(false);
+				d.removeAttribute('data-open');
+				d.querySelectorAll('[data-history-pick]').forEach((el) => el.setAttribute('aria-pressed', 'false'));
+				refresh(null);
+				if (opener) opener.focus();
+			}
+			document.querySelectorAll('[data-history-open]').forEach((el) => el.setAttribute('aria-expanded', String(open)));
+		};
+
+		document.addEventListener('click', (event) => {
+			const open = event.target.closest('[data-history-open]');
+			if (open) {
+				const d = drawer();
+				opener = open;
+				setOpen(!(d && d.hasAttribute('data-open')));
+				return;
+			}
+			if (event.target.closest('[data-history-close]')) {
+				setOpen(false);
+				return;
+			}
+			const redo = event.target.closest('#history-redo');
+			if (redo) {
+				document.getElementById('history-entry').value = redo.dataset.entry;
+				document.getElementById('history-undo').requestSubmit();
+				return;
+			}
+			const pick = event.target.closest('[data-history-pick]');
+			if (!pick) return;
+			// Touch has no hover.
+			if (pick.dataset.blocked) {
+				refresh(pick);
+				return;
+			}
+			const was = pick.getAttribute('aria-pressed') === 'true';
+			document.querySelectorAll('#history-drawer [data-history-pick]').forEach((el) => el.setAttribute('aria-pressed', 'false'));
+			pick.setAttribute('aria-pressed', String(!was));
+			refresh(null);
+		});
+
+		const track = (entering) => (event) => {
+			const pick = event.target.closest && event.target.closest('#history-drawer [data-history-pick]');
+			if (pick) refresh(entering ? pick : null);
+		};
+		document.addEventListener('mouseover', track(true));
+		document.addEventListener('mouseout', track(false));
+		document.addEventListener('focusin', track(true));
+		document.addEventListener('focusout', track(false));
+
+		const ago = (at, now) => {
+			const seconds = Math.max(0, Math.floor((now - at) / 1000));
+			if (seconds < 45) return 'just now';
+			const minutes = Math.max(1, Math.floor(seconds / 60));
+			if (minutes < 60) return minutes + ' min ago';
+			const hours = Math.floor(minutes / 60);
+			if (hours < 24) return hours + ' h ago';
+			const days = Math.floor(hours / 24);
+			if (days === 1) return 'yesterday';
+			if (days < 7) return days + ' days ago';
+			const options = { day: 'numeric', month: 'short' };
+			if (at.getFullYear() !== now.getFullYear()) options.year = 'numeric';
+			return at.toLocaleDateString('en-GB', options);
+		};
+
+		// Relative to the latest edit, as "ago" would read the same for a whole burst.
+		const earlier = (at, newest) => {
+			const seconds = Math.round((newest - at) / 1000);
+			if (seconds < 1) return 'latest';
+			if (seconds < 60) return seconds + ' s earlier';
+			const minutes = Math.floor(seconds / 60);
+			return minutes < 60 ? minutes + ' min earlier' : Math.floor(minutes / 60) + ' h earlier';
+		};
+
+		const exact = (at) => at.toLocaleString('en-GB', {
+			weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+		});
+
+		const stamp = (list) => {
+			const now = new Date();
+			list.querySelectorAll('time[datetime]').forEach((time) => {
+				const at = new Date(time.getAttribute('datetime'));
+				if (isNaN(at)) return;
+				time.title = exact(at);
+				const burst = time.closest('details');
+				if (burst) {
+					const newest = new Date(burst.querySelector('time[datetime]').getAttribute('datetime'));
+					time.textContent = earlier(at, newest);
+				} else {
+					time.textContent = ago(at, now);
+				}
+			});
+		};
+
+		let clock = null;
+		const keepTime = (on) => {
+			clearInterval(clock);
+			clock = on ? setInterval(() => {
+				const list = document.getElementById('history-list');
+				if (list) stamp(list);
+			}, 30000) : null;
+		};
+
+		// Safe to refetch here: the response only ends once the edit is recorded.
+		let repin = null;
+		document.body.addEventListener('htmx:afterRequest', (event) => {
+			const config = event.detail.requestConfig;
+			if (!event.detail.successful || !config || config.verb === 'get') return;
+			const list = document.getElementById('history-list');
+			if (!list || !drawer().hasAttribute('data-open')) return;
+			const pin = pinned();
+			repin = pin ? pin.dataset.entry : null;
+			window.htmx.trigger(list, 'history-open');
+		});
+
+		document.body.addEventListener('htmx:afterSwap', (event) => {
+			const list = document.getElementById('history-list');
+			// A redraw behind the drawer drops the preview marks.
+			if (list && event.detail.target !== list) {
+				if (drawer() && drawer().hasAttribute('data-open')) refresh(null);
+				return;
+			}
+			if (!list || event.detail.target !== list) return;
+			list.removeAttribute('aria-busy');
+			stamp(list);
+			if (repin) {
+				const pick = list.querySelector('[data-history-pick][data-entry="' + CSS.escape(repin) + '"]:not([data-blocked])');
+				if (pick) pick.setAttribute('aria-pressed', 'true');
+				repin = null;
+			}
+			refresh(null);
+		});
+
+		document.body.addEventListener('htmx:responseError', (event) => {
+			const list = document.getElementById('history-list');
+			if (!list || event.detail.target !== list) return;
+			list.removeAttribute('aria-busy');
+			list.innerHTML = '<p class="pt-4 text-sm text-base-content/60">The history could not be loaded.</p>';
+		});
+
+		// An undo can change anything on the page, so reload it.
+		const AFTER = 'rapua.history.after';
+		document.body.addEventListener('history-undone', (event) => {
+			try {
+				sessionStorage.setItem(AFTER, JSON.stringify(event.detail || {}));
+			} catch {}
+			window.location.reload();
+		});
+
+		const announce = (detail) => {
+			const alerts = document.getElementById('alerts');
+			if (!alerts) return;
+			const alert = document.createElement('div');
+			alert.setAttribute('role', 'alert');
+			alert.className = 'alert alert-success mb-5';
+			const text = document.createElement('span');
+			text.textContent = detail.message || (detail.redo ? 'Redone.' : 'Undone.');
+			alert.append(text);
+			if (detail.message || !detail.redo) {
+				const redo = document.createElement('button');
+				redo.type = 'button';
+				redo.id = 'toast-undo';
+				redo.className = 'btn btn-sm';
+				redo.textContent = detail.message ? 'Undo' : 'Redo';
+				redo.setAttribute('hx-post', '/admin/history/undo');
+				redo.setAttribute('hx-vals', JSON.stringify({ entry: detail.entry }));
+				redo.setAttribute('hx-swap', 'none');
+				alert.append(redo);
+			}
+			alerts.append(alert);
+			if (window.htmx) window.htmx.process(alert);
+			setTimeout(() => alert.remove(), 8000);
+		};
+
+		// Stored so the offer survives the redirect after a delete.
+		const DELETED = 'rapua.history.deleted';
+		document.body.addEventListener('history-deleted', (event) => {
+			try {
+				sessionStorage.setItem(DELETED, JSON.stringify(event.detail || {}));
+			} catch {}
+		});
+
+		const resume = () => {
+			let deleted = null;
+			try {
+				deleted = JSON.parse(sessionStorage.getItem(DELETED) || 'null');
+				sessionStorage.removeItem(DELETED);
+			} catch {}
+			if (deleted && deleted.entry) announce(deleted);
+
+			let detail = null;
+			try {
+				detail = JSON.parse(sessionStorage.getItem(AFTER) || 'null');
+				sessionStorage.removeItem(AFTER);
+			} catch {}
+			if (!detail) return;
+			if (!detail.drawer) {
+				announce(detail);
+				return;
+			}
+
+			setOpen(true);
+			document.getElementById('history-toast-text').textContent = detail.redo ? 'Redone.' : 'Undone.';
+			const redo = document.getElementById('history-redo');
+			redo.hidden = !!detail.redo;
+			redo.dataset.entry = detail.entry;
+			document.getElementById('history-toast').hidden = false;
+		};
+		document.addEventListener('DOMContentLoaded', resume);
+
+		document.addEventListener('keydown', (event) => {
+			const d = drawer();
+			if (event.key === 'Escape' && d && d.hasAttribute('data-open')) setOpen(false);
+		});
+	}
+	</script>
+}
