@@ -80,6 +80,7 @@ func (s *DeleteService) DeleteUser(ctx context.Context, userID string) error {
 		return fmt.Errorf("finding user instances: %w", err)
 	}
 	var uploads []*models.Upload
+	questIDs := make([]string, 0, len(instances))
 	for _, inst := range instances {
 		iu, uploadErr := s.uploadsRepo.SearchByCriteria(ctx, map[string]string{
 			"quest_id": inst.ID,
@@ -88,7 +89,13 @@ func (s *DeleteService) DeleteUser(ctx context.Context, userID string) error {
 			return fmt.Errorf("fetching uploads for instance %s: %w", inst.ID, uploadErr)
 		}
 		uploads = append(uploads, iu...)
+		questIDs = append(questIDs, inst.ID)
 	}
+	onBlocks, err := s.uploadsRepo.FindForQuestContent(ctx, questIDs)
+	if err != nil {
+		return fmt.Errorf("fetching uploads on blocks: %w", err)
+	}
+	uploads = mergeUploads(uploads, onBlocks)
 
 	tx, err := s.transactor.BeginTx(ctx, &sql.TxOptions{})
 	if err != nil {
@@ -118,6 +125,11 @@ func (s *DeleteService) DeleteUser(ctx context.Context, userID string) error {
 		return fmt.Errorf("deleting instance blocks for user: %w", err)
 	}
 
+	if err = deleteUploadRows(ctx, tx, onBlocks); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+
 	// Single DELETE — cascade handles all other children
 	_, err = tx.NewDelete().
 		Model((*models.User)(nil)).
@@ -136,6 +148,35 @@ func (s *DeleteService) DeleteUser(ctx context.Context, userID string) error {
 		go s.cleanupUploadFiles(context.Background(), uploads)
 	}
 
+	return nil
+}
+
+// mergeUploads drops repeats, as an upload can be found by more than one route.
+func mergeUploads(first, second []*models.Upload) []*models.Upload {
+	seen := make(map[string]bool, len(first)+len(second))
+	merged := make([]*models.Upload, 0, len(first)+len(second))
+	for _, upload := range append(first, second...) {
+		if !seen[upload.ID] {
+			seen[upload.ID] = true
+			merged = append(merged, upload)
+		}
+	}
+	return merged
+}
+
+// deleteUploadRows is for uploads no cascade reaches: tied to a block only, they
+// would outlive the quest as rows nothing owns.
+func deleteUploadRows(ctx context.Context, tx *bun.Tx, uploads []*models.Upload) error {
+	if len(uploads) == 0 {
+		return nil
+	}
+	ids := make([]string, len(uploads))
+	for i, upload := range uploads {
+		ids[i] = upload.ID
+	}
+	if _, err := tx.NewDelete().Model((*models.Upload)(nil)).Where("id IN (?)", bun.In(ids)).Exec(ctx); err != nil {
+		return fmt.Errorf("deleting uploads on blocks: %w", err)
+	}
 	return nil
 }
 
@@ -201,6 +242,12 @@ func (s *DeleteService) DeleteQuest(ctx context.Context, userID, questID string)
 		return fmt.Errorf("fetching uploads for instance %s: %w", questID, err)
 	}
 
+	onBlocks, err := s.uploadsRepo.FindForQuestContent(ctx, []string{questID})
+	if err != nil {
+		return fmt.Errorf("fetching uploads on blocks for instance %s: %w", questID, err)
+	}
+	uploads = mergeUploads(uploads, onBlocks)
+
 	tx, err := s.transactor.BeginTx(ctx, &sql.TxOptions{})
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)
@@ -211,6 +258,12 @@ func (s *DeleteService) DeleteQuest(ctx context.Context, userID, questID string)
 			panic(p)
 		}
 	}()
+
+	// Before the blocks go: the link to them is cleared when they do.
+	if err = deleteUploadRows(ctx, tx, onBlocks); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
 
 	// blocks.owner_id has no FK so they won't be cascade-deleted automatically.
 	_, err = tx.NewDelete().Model((*models.Block)(nil)).

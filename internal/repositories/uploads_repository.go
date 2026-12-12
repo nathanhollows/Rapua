@@ -108,6 +108,49 @@ func (r *UploadsRepository) GetOrphanedUploads(ctx context.Context) ([]*models.U
 	return uploads, err
 }
 
+// FindForQuestContent returns the images on the quests' blocks, whether the
+// block is still there or was deleted and is awaiting expiry. Such an upload
+// carries no quest id: it is tied to its block only.
+func (r *UploadsRepository) FindForQuestContent(ctx context.Context, questIDs []string) ([]*models.Upload, error) {
+	if len(questIDs) == 0 {
+		return nil, nil
+	}
+	var live []*models.Upload
+	if err := r.db.NewSelect().Model(&live).
+		Where(`block_id IN (SELECT id FROM blocks WHERE owner_id IN (?)
+			OR owner_id IN (SELECT id FROM objectives WHERE quest_id IN (?)))`,
+			bun.In(questIDs), bun.In(questIDs)).
+		Scan(ctx); err != nil {
+		return nil, err
+	}
+
+	var links []models.TrashedState
+	if err := r.db.NewSelect().Model(&links).
+		Where("quest_id IN (?)", bun.In(questIDs)).
+		Where("kind = ?", models.TrashedUploadLink).
+		Scan(ctx); err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(links))
+	for i := range links {
+		var link struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(links[i].Data, &link); err != nil {
+			return nil, err
+		}
+		ids = append(ids, link.ID)
+	}
+	if len(ids) == 0 {
+		return live, nil
+	}
+	var trashed []*models.Upload
+	if err := r.db.NewSelect().Model(&trashed).Where("id IN (?)", bun.In(ids)).Scan(ctx); err != nil {
+		return nil, err
+	}
+	return append(live, trashed...), nil
+}
+
 // ExpireTrashedState returns uploads whose block deletion is now final. The
 // caller must delete their files and rows.
 func (r *UploadsRepository) ExpireTrashedState(ctx context.Context, before time.Time) ([]*models.Upload, error) {
