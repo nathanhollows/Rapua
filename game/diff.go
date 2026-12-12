@@ -67,6 +67,8 @@ type Change struct {
 	FromIndex     *int   `json:"from_index,omitempty"`
 	ToParent      string `json:"to_parent,omitempty"`
 	ToParentTitle string `json:"to_parent_title,omitempty"`
+	// ToIndex lets a round trip that ended somewhere else be told from no move at all.
+	ToIndex *int `json:"to_index,omitempty"`
 
 	Inside int `json:"inside,omitempty"`
 
@@ -253,6 +255,7 @@ func diffObjectives(oldIdx, newIdx *docIndex) []Change {
 				FromParent: oldIdx.unit(oldNode.parent), FromParentTitle: oldIdx.title(oldNode.parent),
 				FromIndex: oldIdx.position(id),
 				ToParent:  newIdx.unit(newNode.parent), ToParentTitle: newIdx.title(newNode.parent),
+				ToIndex: newIdx.position(id),
 			})
 		}
 	}

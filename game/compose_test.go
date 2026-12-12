@@ -52,20 +52,24 @@ func TestCompose_DifferentFieldsAreKeptApart(t *testing.T) {
 }
 
 func TestCompose_AMovedRowEndsWhereItWasLastDropped(t *testing.T) {
-	move := func(from, to string) []game.Change {
+	at := func(n int) *int { return &n }
+	move := func(from string, fromAt int, to string, toAt int) []game.Change {
 		return []game.Change{{
 			Kind: game.ChangeObjectiveMoved, Unit: "owl",
-			FromParent: from, FromParentTitle: from, ToParent: to, ToParentTitle: to,
+			FromParent: from, FromParentTitle: from, FromIndex: at(fromAt),
+			ToParent: to, ToParentTitle: to, ToIndex: at(toAt),
 		}}
 	}
 
-	there := game.ComposeChanges(move("fish", "bird"), move("bird", "heron"))
-	back := game.ComposeChanges(move("fish", "bird"), move("bird", "fish"))
+	there := game.ComposeChanges(move("fish", 0, "bird", 0), move("bird", 0, "heron", 0))
+	back := game.ComposeChanges(move("fish", 0, "bird", 0), move("bird", 0, "fish", 0))
+	elsewhere := game.ComposeChanges(move("fish", 0, "bird", 0), move("bird", 0, "fish", 2))
 
 	require.Len(t, there, 1)
 	assert.Equal(t, "fish", there[0].FromParent)
 	assert.Equal(t, "heron", there[0].ToParent)
 	assert.Empty(t, back)
+	assert.Len(t, elsewhere, 1, "back in the same parent but at another position is still a move")
 }
 
 func TestCompose_AddsAndRemovesAreNeverFolded(t *testing.T) {
@@ -193,4 +197,14 @@ func detachEel(doc *game.GameDoc) game.ObjectiveDoc {
 	}
 	found, _ := take(&doc.Structure)
 	return found
+}
+
+func TestACompletedRoundTrip_IsDroppedOnlyWhenTheRowLandedWhereItStarted(t *testing.T) {
+	start := tree(node("s", node("x"), node("y")), node("o"))
+	away := tree(node("s", node("y")), node("o", node("x")))
+	same := tree(node("s", node("x"), node("y")), node("o"))
+	other := tree(node("s", node("y"), node("x")), node("o"))
+
+	assert.Empty(t, game.ComposeChanges(game.Diff(start, away), game.Diff(away, same)))
+	assert.Len(t, game.ComposeChanges(game.Diff(start, away), game.Diff(away, other)), 1)
 }

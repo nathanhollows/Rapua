@@ -27,7 +27,9 @@ func unchanged(change *Change) bool {
 	case ChangeSetting, ChangeField, ChangeBlockField, ChangeSiblingsReordered, ChangeBlocksReordered:
 		return reflect.DeepEqual(change.Before, change.After)
 	case ChangeObjectiveMoved:
-		return change.FromParent == change.ToParent
+		// Without both positions a round trip cannot be shown to have changed nothing.
+		return change.FromParent == change.ToParent &&
+			change.FromIndex != nil && change.ToIndex != nil && *change.FromIndex == *change.ToIndex
 	case ChangeObjectiveAdded, ChangeObjectiveRemoved, ChangeBlockAdded, ChangeBlockRemoved:
 	}
 	return false
@@ -59,7 +61,7 @@ func ComposeChanges(run ...[]Change) []Change {
 
 			folded := &composed[position]
 			folded.After = change.After
-			folded.ToParent, folded.ToParentTitle = change.ToParent, change.ToParentTitle
+			folded.ToParent, folded.ToParentTitle, folded.ToIndex = change.ToParent, change.ToParentTitle, change.ToIndex
 		}
 	}
 
