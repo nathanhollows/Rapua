@@ -350,8 +350,8 @@ func progressFeedbackLabel(f game.ProgressFeedback) string {
 // and band; the row heading the tree reuses the section pickers for those.
 templ ObjectiveTree(lint services.QuestLint, root models.Objective, nodes []*ObjectiveTreeNode, settings models.QuestSettings) {
 	{{ rootPublished := publishedCount(nodes) }}
-	<div class="flex flex-col gap-3 md:grid md:grid-cols-[1fr_auto_1fr] items-center w-full px-5 py-5" hx-boost="true">
-		<div id="quest-title-group" class="flex items-center gap-3 md:justify-self-start">
+	<div class="flex flex-col gap-3 md:flex-row md:flex-wrap md:justify-end items-center w-full px-5 py-5" hx-boost="true">
+		<div id="quest-title-group" class="flex items-center gap-3 md:mr-auto">
 			<h1 class="text-4xl font-black">Quest</h1>
 		</div>
 		<!-- One box, not two: how the quest scores and how it shows progress are
@@ -438,7 +438,7 @@ templ ObjectiveTree(lint services.QuestLint, root models.Objective, nodes []*Obj
 				</ul>
 			</div>
 		</div>
-		<div class="flex items-center gap-3 md:justify-self-end">
+		<div class="flex items-center gap-3">
 			@historyOpenButton()
 			@objectiveNewButton(nodes)
 		</div>

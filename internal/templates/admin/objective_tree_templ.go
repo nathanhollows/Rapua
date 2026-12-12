@@ -378,7 +378,7 @@ func ObjectiveTree(lint services.QuestLint, root models.Objective, nodes []*Obje
 		}
 		ctx = templ.ClearChildren(ctx)
 		rootPublished := publishedCount(nodes)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-3 md:grid md:grid-cols-[1fr_auto_1fr] items-center w-full px-5 py-5\" hx-boost=\"true\"><div id=\"quest-title-group\" class=\"flex items-center gap-3 md:justify-self-start\"><h1 class=\"text-4xl font-black\">Quest</h1></div><!-- One box, not two: how the quest scores and how it shows progress are\n\t\tboth what players see while they play. Centred, since these change the\n\t\twhole game rather than any part of it. --><div id=\"quest-scoring\" class=\"flex flex-wrap items-center justify-center gap-x-5 gap-y-2 min-h-11 px-4 rounded-2xl border border-base-content/15 bg-base-100\"><div class=\"flex items-center gap-1\"><div class=\"dropdown dropdown-hover\"><div tabindex=\"0\" role=\"button\" aria-label=\"About these settings\" class=\"btn btn-circle btn-ghost btn-xs text-info\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-3 md:flex-row md:flex-wrap md:justify-end items-center w-full px-5 py-5\" hx-boost=\"true\"><div id=\"quest-title-group\" class=\"flex items-center gap-3 md:mr-auto\"><h1 class=\"text-4xl font-black\">Quest</h1></div><!-- One box, not two: how the quest scores and how it shows progress are\n\t\tboth what players see while they play. Centred, since these change the\n\t\twhole game rather than any part of it. --><div id=\"quest-scoring\" class=\"flex flex-wrap items-center justify-center gap-x-5 gap-y-2 min-h-11 px-4 rounded-2xl border border-base-content/15 bg-base-100\"><div class=\"flex items-center gap-1\"><div class=\"dropdown dropdown-hover\"><div tabindex=\"0\" role=\"button\" aria-label=\"About these settings\" class=\"btn btn-circle btn-ghost btn-xs text-info\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -524,7 +524,7 @@ func ObjectiveTree(lint services.QuestLint, root models.Objective, nodes []*Obje
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</ul></div></div><div class=\"flex items-center gap-3 md:justify-self-end\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</ul></div></div><div class=\"flex items-center gap-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
