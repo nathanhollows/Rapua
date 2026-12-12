@@ -384,31 +384,51 @@
   (() => {
     const list = $('hist');
     if (!list) return;
-    const row = list.querySelector('[data-target]'), btn = row.querySelector('.undo');
-    // Pinned so the undo row cannot move the page; re-measured when a width change rewraps.
-    const pin = () => { const fresh = list.querySelector('.fresh'); fresh?.remove(); list.style.height = ''; list.style.height = list.offsetHeight + 'px'; if (fresh) list.prepend(fresh); };
-    pin();
-    let w = innerWidth;
-    addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; pin(); } }, { signal: ac.signal });
-    const undo = () => {
-      btn.removeAttribute('data-press'); row.setAttribute('data-undone', ''); btn.textContent = 'Undone';
-      list.insertAdjacentHTML('afterbegin', '<li class="fresh"><span class="what">Undid: changed the quiz answer on <b>The gargoyle</b></span><time>Just now</time></li>');
-      list.setAttribute('data-full', '');
+    const CHANGES = [
+      'Added a quiz to <b>The captain\'s chest</b>',
+      'Rewrote the clue on <b>The gargoyle</b>',
+      'Deleted <b>The fossil drawer</b>',
+      'Made <b>The secret garden</b> a secret',
+      'Gave <b>The grumpy statue</b> 20 points',
+      'Added a photo to <b>The old pier</b>',
+      'Moved <b>Lions at the library</b> to the top',
+      'Turned the leaderboard on',
+      'Removed a video from <b>The gargoyle</b>',
+    ];
+    const AGES = ['Just now', '1 min ago', '4 min ago', '11 min ago', '26 min ago'];
+    const age = () => [...list.children].forEach((li, i) => {
+      if (!li.hasAttribute('data-undone')) li.querySelector('time').textContent = AGES[Math.min(i, AGES.length - 1)];
+    });
+    let next = 0;
+    const add = () => {
+      list.insertAdjacentHTML('afterbegin', `<li class="fresh"><span class="what">${CHANGES[next++ % CHANGES.length]}</span><time></time></li>`);
+      while (list.children.length > AGES.length) list.lastElementChild.remove();
+      age();
     };
-    if (reduced) { undo(); return; }
+    // Rows past these are out of view, and the first has only just arrived.
+    const target = () => shuffle([...list.children].slice(1, 4).filter(li => !li.hasAttribute('data-undone')))[0];
+    const strike = li => {
+      li.setAttribute('data-undone', '');
+      li.querySelector('time').textContent = 'Undone';
+    };
+    if (reduced) { strike(list.children[2]); return; }
     const hg = gate(list.closest('.shot'), false);
-    const loop = async () => {
-      if (gone) return;
-      list.querySelector('.fresh')?.remove(); list.removeAttribute('data-full'); row.removeAttribute('data-undone'); btn.textContent = 'Undo';
-      await wait(1800); await until(hg);
-      if (gone) return;
-      btn.setAttribute('data-press', '');
-      await wait(300);
-      undo();
-      await wait(3900); await until(hg);
-      loop();
-    };
-    loop();
+    const step = async ms => { await wait(ms); await until(hg); };
+    (async () => {
+      for (;;) {
+        await step(1800);
+        if (gone) return;
+        const li = Math.random() < .35 && target();
+        if (!li) { add(); continue; }
+        li.setAttribute('data-target', '');
+        li.insertAdjacentHTML('beforeend', '<span class="undo">Undo</span>');
+        const btn = li.lastElementChild;
+        await step(700);
+        btn.setAttribute('data-press', '');
+        await step(250);
+        btn.remove(); li.removeAttribute('data-target'); strike(li);
+      }
+    })();
   })();
 
   const tabs = $('tabs'), about = $('about'), stage = $('stage');
@@ -416,13 +436,13 @@
   const stageGate = gate(stage, reduced, () => { if (still) { still = false; show(current); } });
   BLOCKS.forEach((b, i) => tabs.insertAdjacentHTML('beforeend', `<button type="button" class="tab" role="tab" aria-controls="panel" id="tab-${b.key}" data-r="${b.r}" style="--r:${i % 2 ? 2 : -2}deg" aria-selected="false" tabindex="-1">${SVG(RULE_ICONS[b.key])}${b.name}</button>`));
   const tabEls = [...tabs.children];
+  about.innerHTML = BLOCKS.map(b => `<div data-r="${b.r}"><h3>${b.name}</h3><p>${b.what}</p><h4>Try it for</h4><ul class="ideas">${b.ideas.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('');
   function show(i) {
     current = i;
     const b = BLOCKS[i];
     tabEls.forEach((t, j) => { t.setAttribute('aria-selected', i === j); t.tabIndex = i === j ? 0 : -1; });
     $('panel').setAttribute('aria-labelledby', 'tab-' + b.key);
-    about.dataset.r = b.r;
-    about.innerHTML = `<h3>${b.name}</h3><p>${b.what}</p><h4>Try it for</h4><ul class="ideas">${b.ideas.map(x => `<li>${x}</li>`).join('')}</ul>`;
+    [...about.children].forEach((el, j) => el.toggleAttribute('data-on', i === j));
     const r = ++run;
     b.play(makeMap(stage, b), r);
   }

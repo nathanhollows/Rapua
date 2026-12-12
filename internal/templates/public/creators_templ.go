@@ -12,9 +12,6 @@ import (
 	"github.com/nathanhollows/Rapua/v8/internal/assets"
 )
 
-// Off because the editor has no undo to back the card.
-const showEditHistory = false
-
 func CreatorsPage(authed bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -60,54 +57,7 @@ func CreatorsPage(authed bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div></section><section class=\"campus site-wrap\"><p class=\"kick\">Already played at</p><ul class=\"pins\"><li><span class=\"st\" data-ic=\"pin\" data-r=\"ordered\" style=\"--r:5deg\"></span><span><b>Victoria University</b><small>of Wellington</small></span></li><li><span class=\"st\" data-ic=\"pin\" data-r=\"free_roam\" style=\"--r:-4deg\"></span><span><b>University of Otago</b><small>Dunedin</small></span></li><li><span class=\"st\" data-ic=\"pin\" data-r=\"randomised\" style=\"--r:6deg\"></span><span><b>University of Otago</b><small>Wellington campus</small></span></li><li><span class=\"st\" data-ic=\"pin\" data-r=\"story\" style=\"--r:-5deg\"></span><span><b>University of Sussex</b><small>Brighton</small></span></li></ul></section></div><section class=\"kit\" id=\"kit\"><div class=\"site-wrap\"><div class=\"sec-h\"><h2 class=\"site-h2\">Go beyond a scavenger hunt.</h2><p>Every part of a quest picks its own rules, and they combine. Here's each one on its own, and what you might use it for.</p></div><div class=\"tabs\" role=\"tablist\" aria-label=\"Quest rules\" id=\"tabs\"></div><div class=\"panel\" id=\"panel\" role=\"tabpanel\" tabindex=\"0\"><div class=\"about\" id=\"about\"></div><div class=\"stage-col\"><div class=\"stage\" id=\"stage\" aria-hidden=\"true\"></div></div></div></div></section><section class=\"build\"><svg class=\"streets\" viewBox=\"350 -100 1100 920\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><path class=\"s-water\" id=\"s-water\"></path><path class=\"s-river\" id=\"s-river\"></path><path class=\"s-coast\" id=\"s-coast\"></path><path class=\"s-street\" id=\"s-street\"></path><path class=\"s-major\" id=\"s-major\"></path></svg><div class=\"site-wrap\"><div class=\"sec-h\"><h2 class=\"site-h2\">Build each stop from blocks.</h2><p>Pick what players read and what they have to do, in any order. A block that proves something can hand out a key, and any block can wait for one.</p></div><div class=\"builder\"><div class=\"palette\"><div class=\"bgroup\" data-r=\"ordered\"><h3>To prove it</h3><ul class=\"chips\" id=\"prove\"></ul></div><div class=\"bgroup\" data-r=\"story\"><h3>To tell the story</h3><ul class=\"chips\" id=\"tell\"></ul></div></div><div class=\"stopcol\"><div class=\"stopcard\" aria-hidden=\"true\"><div class=\"sc-head\"><span class=\"sic\" data-r=\"ordered\" data-ic=\"qr\" style=\"--r:-6deg\"></span><span><b>The grumpy statue</b><small>Guided path · stop 1 of 5</small></span></div><ol class=\"stack\" id=\"stack\"></ol></div></div></div></div></section><section class=\"kit\"><div class=\"site-wrap\"><div class=\"sec-h\"><h2 class=\"site-h2\">See how it went.</h2>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			if showEditHistory {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<p>Every team leaves a trail, and every edit you make is kept.</p>")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<p>Every team leaves a trail.</p>")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var3 = []any{"cards", templ.KV("cards-one", !showEditHistory)}
-			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var3...)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.ResolveAttributeValue(templ.CSSClasses(templ_7745c5c3_Var3).String())
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/public/creators.templ`, Line: 1, Col: 0}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\"><div class=\"wcol\"><h3>See where players get stuck</h3><p>Each team gets a timeline: what they opened, what they answered, the photos they took, and where they stalled. Players get a journal of their day too.</p><div class=\"shot\" aria-hidden=\"true\"><div class=\"tl-head\">The Otters</div><div class=\"strip\"><i data-c=\"play\" style=\"--w:16\"></i><i data-c=\"idle\" style=\"--w:7\"></i><i data-c=\"play\" style=\"--w:13\"></i><i data-c=\"stall\" style=\"--w:20\"></i><i data-c=\"play\" style=\"--w:26\"></i></div><ol class=\"rows\"><li class=\"row\"><span class=\"sic\" data-r=\"free_roam\" data-ic=\"flag\" style=\"--r:-5deg\"></span><span>Finished the quest</span><time>2:41 PM</time></li><li class=\"row\"><span class=\"sic\" data-r=\"ordered\" data-ic=\"camera\" style=\"--r:4deg\"></span><span>Photo for <b>Find his missing hat</b></span><time>2:33 PM</time></li><li class=\"quiet\">Stalled for 28m</li><li class=\"row\"><span class=\"sic\" data-r=\"ordered\" data-ic=\"quiz\" style=\"--r:-4deg\"></span><span>Answered <b>What's he glaring at?</b></span><time>1:58 PM</time></li><li class=\"row\"><span class=\"sic\" data-r=\"ordered\" data-ic=\"qr\" style=\"--r:5deg\"></span><span>Scanned <b>Track down the grumpy statue</b></span><time>1:52 PM</time></li></ol></div></div>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			if showEditHistory {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div class=\"wcol\"><h3>Undo any edit</h3><p>Every change to a quest is kept. Undo one from an hour ago and everything you've done since stays put. Changed your mind again? Undo the undo.</p><div class=\"shot\" aria-hidden=\"true\"><div class=\"tl-head\">History</div><ol class=\"hist\" id=\"hist\"><li><span class=\"what\">Renamed <b>Lions at the library</b></span><time>Just now</time></li><li><span class=\"what\">Moved <b>The fossil drawer</b> into Gallery</span><time>4 min ago</time></li><li data-target><span class=\"what\">Changed the quiz answer on <b>The gargoyle</b></span><time>11 min ago</time><span class=\"undo\">Undo</span></li><li><span class=\"what\">Added <b>The old pier</b></span><time>26 min ago</time></li></ol></div></div>")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div></div></section><section class=\"cr-end\"><div class=\"site-wrap\"><span class=\"st\" data-ic=\"flag\" data-r=\"randomised\" style=\"--r:-6deg;--s:4.2rem\"></span><h2 class=\"site-h2\">Build yours.</h2><p>Free to start, with every feature in every account, and all of it <a href=\"https://github.com/nathanhollows/Rapua\">open source</a>. <a href=\"/pricing\">See pricing</a>.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div></section><section class=\"campus site-wrap\"><p class=\"kick\">Already played at</p><ul class=\"pins\"><li><span class=\"st\" data-ic=\"pin\" data-r=\"ordered\" style=\"--r:5deg\"></span><span><b>Victoria University</b><small>of Wellington</small></span></li><li><span class=\"st\" data-ic=\"pin\" data-r=\"free_roam\" style=\"--r:-4deg\"></span><span><b>University of Otago</b><small>Dunedin</small></span></li><li><span class=\"st\" data-ic=\"pin\" data-r=\"randomised\" style=\"--r:6deg\"></span><span><b>University of Otago</b><small>Wellington campus</small></span></li><li><span class=\"st\" data-ic=\"pin\" data-r=\"story\" style=\"--r:-5deg\"></span><span><b>University of Sussex</b><small>Brighton</small></span></li></ul></section></div><section class=\"kit\" id=\"kit\"><div class=\"site-wrap\"><div class=\"sec-h\"><h2 class=\"site-h2\">Go beyond a scavenger hunt.</h2><p>Every part of a quest picks its own rules, and they combine. Here's each one on its own, and what you might use it for.</p></div><div class=\"tabs\" role=\"tablist\" aria-label=\"Quest rules\" id=\"tabs\"></div><div class=\"panel\" id=\"panel\" role=\"tabpanel\" tabindex=\"0\"><div class=\"about\" id=\"about\"></div><div class=\"stage-col\"><div class=\"stage\" id=\"stage\" aria-hidden=\"true\"></div></div></div></div></section><section class=\"build\"><svg class=\"streets\" viewBox=\"350 -100 1100 920\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><path class=\"s-water\" id=\"s-water\"></path><path class=\"s-river\" id=\"s-river\"></path><path class=\"s-coast\" id=\"s-coast\"></path><path class=\"s-street\" id=\"s-street\"></path><path class=\"s-major\" id=\"s-major\"></path></svg><div class=\"site-wrap\"><div class=\"sec-h\"><h2 class=\"site-h2\">Build each stop from blocks.</h2><p>Pick what players read and what they have to do, in any order. A block that proves something can hand out a key, and any block can wait for one.</p></div><div class=\"builder\"><div class=\"palette\"><div class=\"bgroup\" data-r=\"ordered\"><h3>To prove it</h3><ul class=\"chips\" id=\"prove\"></ul></div><div class=\"bgroup\" data-r=\"story\"><h3>To tell the story</h3><ul class=\"chips\" id=\"tell\"></ul></div></div><div class=\"stopcol\"><div class=\"stopcard\" aria-hidden=\"true\"><div class=\"sc-head\"><span class=\"sic\" data-r=\"ordered\" data-ic=\"qr\" style=\"--r:-6deg\"></span><span><b>The grumpy statue</b><small>Guided path · stop 1 of 5</small></span></div><ol class=\"stack\" id=\"stack\"></ol></div></div></div></div></section><section class=\"kit\"><div class=\"site-wrap\"><div class=\"sec-h\"><h2 class=\"site-h2\">See how it went.</h2><p>Watch what your players did, then change the quest without worrying about breaking it.</p></div><div class=\"cards\"><div class=\"wcol\"><h3>See where players get stuck</h3><p>Each team gets a timeline: what they opened, what they answered, the photos they took, and where they stalled. Players get a journal of their day too.</p><div class=\"shot\" aria-hidden=\"true\"><div class=\"tl-head\">The Otters</div><div class=\"strip\"><i data-c=\"play\" style=\"--w:16\"></i><i data-c=\"idle\" style=\"--w:7\"></i><i data-c=\"play\" style=\"--w:13\"></i><i data-c=\"stall\" style=\"--w:20\"></i><i data-c=\"play\" style=\"--w:26\"></i></div><ol class=\"rows\"><li class=\"row\"><span class=\"sic\" data-r=\"free_roam\" data-ic=\"flag\" style=\"--r:-5deg\"></span><span>Finished the quest</span><time>2:41 PM</time></li><li class=\"row\"><span class=\"sic\" data-r=\"ordered\" data-ic=\"camera\" style=\"--r:4deg\"></span><span>Photo for <b>Find his missing hat</b></span><time>2:33 PM</time></li><li class=\"quiet\">Stalled for 28m</li><li class=\"row\"><span class=\"sic\" data-r=\"ordered\" data-ic=\"quiz\" style=\"--r:-4deg\"></span><span>Answered <b>What's he glaring at?</b></span><time>1:58 PM</time></li><li class=\"row\"><span class=\"sic\" data-r=\"ordered\" data-ic=\"qr\" style=\"--r:5deg\"></span><span>Scanned <b>Track down the grumpy statue</b></span><time>1:52 PM</time></li></ol></div></div><div class=\"wcol\"><h3>Undo anything, in any order</h3><p>Not just your last change: any of them. Deleted three blocks and want the middle one back? Click Undo on that one. Everything else you've done stays exactly as it is.</p><div class=\"shot\" aria-hidden=\"true\"><div class=\"tl-head\">History</div><ol class=\"hist\" id=\"hist\"><li><span class=\"what\">Renamed <b>Lions at the library</b></span><time>Just now</time></li><li><span class=\"what\">Moved <b>The fossil drawer</b> into Gallery</span><time>4 min ago</time></li><li><span class=\"what\">Changed the quiz answer on <b>The gargoyle</b></span><time>11 min ago</time></li><li><span class=\"what\">Removed a photo block from <b>The old pier</b></span><time>11 min ago</time></li><li><span class=\"what\">Added <b>The secret garden</b></span><time>26 min ago</time></li></ol></div></div></div></div></section><section class=\"cr-end\"><div class=\"site-wrap\"><span class=\"st\" data-ic=\"flag\" data-r=\"randomised\" style=\"--r:-6deg;--s:4.2rem\"></span><h2 class=\"site-h2\">Build yours.</h2><p>Free to start, with every feature in every account, and all of it <a href=\"https://github.com/nathanhollows/Rapua\">open source</a>. <a href=\"/pricing\">See pricing</a>.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -115,7 +65,7 @@ func CreatorsPage(authed bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</div></section></main>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div></section></main>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -123,20 +73,20 @@ func CreatorsPage(authed bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, " <script src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, " <script src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var5 string
-			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.ResolveAttributeValue(assets.URL("/static/js/creators.js"))
+			var templ_7745c5c3_Var3 string
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.ResolveAttributeValue(assets.URL("/static/js/creators.js"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/public/creators.templ`, Line: 129, Col: 52}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/public/creators.templ`, Line: 121, Col: 52}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\"></script>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\"></script>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -166,12 +116,12 @@ func creatorsStart() templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var6 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var6 == nil {
-			templ_7745c5c3_Var6 = templ.NopComponent
+		templ_7745c5c3_Var4 := templ.GetChildren(ctx)
+		if templ_7745c5c3_Var4 == nil {
+			templ_7745c5c3_Var4 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<a href=\"/register\" class=\"cr-btn\">Start building")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<a href=\"/register\" class=\"cr-btn\">Start building")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -179,7 +129,7 @@ func creatorsStart() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</a>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</a>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
