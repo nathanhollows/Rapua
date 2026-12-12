@@ -202,3 +202,15 @@ func TestEditText_CollapsesWhitespaceSoAParagraphIsOneLine(t *testing.T) {
 
 	assert.Equal(t, "“Line one line two”", got)
 }
+
+func TestStackKey_DifferentDragsOfTheSameListDoNotStack(t *testing.T) {
+	reorder := func(before, after []string) []game.Change {
+		return []game.Change{{Kind: game.ChangeSiblingsReordered, Unit: "s", Before: before, After: after}}
+	}
+	first := reorder([]string{"a", "b", "c", "d"}, []string{"b", "a", "c", "d"})
+	second := reorder([]string{"b", "a", "c", "d"}, []string{"b", "a", "d", "c"})
+	again := reorder([]string{"a", "b", "c", "d"}, []string{"b", "a", "c", "d"})
+
+	assert.NotEqual(t, stackKey(first), stackKey(second))
+	assert.Equal(t, stackKey(first), stackKey(again))
+}

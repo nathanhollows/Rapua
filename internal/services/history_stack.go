@@ -43,12 +43,21 @@ func changeIdentity(change *game.Change) string {
 	case game.ChangeBlockAdded, game.ChangeBlockRemoved:
 		return string(change.Kind) + ":" + change.BlockID
 	case game.ChangeBlocksReordered:
-		return fmt.Sprintf("%s:%s:%s", change.Kind, change.Unit, change.Context)
-	case game.ChangeObjectiveAdded, game.ChangeObjectiveRemoved,
-		game.ChangeObjectiveMoved, game.ChangeSiblingsReordered:
+		return fmt.Sprintf("%s:%s:%s:%s", change.Kind, change.Unit, change.Context, movedKey(change))
+	case game.ChangeSiblingsReordered:
+		return fmt.Sprintf("%s:%s:%s", change.Kind, change.Unit, movedKey(change))
+	case game.ChangeObjectiveAdded, game.ChangeObjectiveRemoved, game.ChangeObjectiveMoved:
 		return string(change.Kind) + ":" + change.Unit
 	}
 	return string(change.Kind)
+}
+
+// movedKey names the rows a reorder moved. Dragging one row and then another is
+// two changes, and stacking them would make one Undo revert both.
+func movedKey(change *game.Change) string {
+	moved := movedIDs(anyStrings(change.Before), anyStrings(change.After))
+	sort.Strings(moved)
+	return strings.Join(moved, ",")
 }
 
 // stacks measures from the row's oldest edit so long typing stays one stack.
