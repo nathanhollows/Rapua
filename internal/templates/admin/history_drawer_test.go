@@ -334,7 +334,7 @@ func TestEditObjective_OffersItsOwnHistory(t *testing.T) {
 
 // TestRenderHistoryDrawerPreview writes a browsable page to RAPUA_PREVIEW so the
 // layout can be checked by eye. URL hashes: #pin2, #hover3, #blocked, #light,
-// #edits, #closed, #selftest.
+// #edits, #closed, #toast, #selftest.
 func TestRenderHistoryDrawerPreview(t *testing.T) {
 	path := os.Getenv("RAPUA_PREVIEW")
 	if path == "" {
@@ -366,7 +366,7 @@ func TestRenderHistoryDrawerPreview(t *testing.T) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="%s">
 </head>
-<body class="bg-base-200 min-h-screen"><div id="alerts" class="toast toast-center z-50"></div><main>%s</main>
+<body class="bg-base-200 min-h-screen"><div id="alerts" class="toast toast-center z-50"></div><div id="app"><main>%s</main></div>
 <script>
 // selfTest exercises script behaviour that Go tests cannot see.
 function selfTest(picks) {
@@ -422,6 +422,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (pin) picks[Number(pin[1])].click();
   var hover = /hover(\d+)/.exec(h);
   if (hover) picks[Number(hover[1])].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+  if (h.indexOf('toast') > -1) document.getElementById('alerts').innerHTML = '<div class="alert alert-success"><span>Objective moved</span><button class="btn btn-sm">Undo</button></div>';
   if (h.indexOf('edits') > -1) document.querySelector('details').open = true;
   if (h.indexOf('blocked') > -1) picks[picks.length - 1].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
   if (h.indexOf('selftest') > -1) selfTest(picks);

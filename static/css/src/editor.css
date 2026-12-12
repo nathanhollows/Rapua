@@ -1198,6 +1198,29 @@ li.nest-target > .objective-row::after {
 .history-pick:focus-visible { outline: 2px solid var(--color-base-content); outline-offset: -2px; }
 .history-detail { padding: .75rem 1rem; border-top: 1px solid var(--line); background: var(--tint-warning); font-size: .875rem; }
 .history-bar { border-top: 1px solid var(--line); }
+/* The page makes room for the drawer where there is room, so the changes it previews stay in view. */
+@media (min-width: 64rem) {
+  #app { transition: margin-right .2s ease; }
+  body:has(#history-drawer[data-open]) #app { margin-right: 20rem; }
+}
+@media (min-width: 80rem) {
+  body:has(#history-drawer[data-open]) #app { margin-right: 24rem; }
+}
+@media (min-width: 40rem) and (max-width: 79.99rem) {
+  .history-drawer { width: 20rem; }
+}
+@media (min-width: 64rem) {
+  body:has(#history-drawer[data-open]) #alerts { left: calc(50% - 10rem); }
+}
+@media (min-width: 80rem) {
+  body:has(#history-drawer[data-open]) #alerts { left: calc(50% - 12rem); }
+}
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  body:has(#history-drawer[data-open]) #alerts { inset-inline: 1rem auto; --toast-x: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app { transition: none; }
+}
 .history-toast { border-top: 1px solid var(--line); background: var(--tint-success); }
 
 .history-changed { outline: 3px solid var(--ico-warning); outline-offset: 2px; border-radius: 14px; }

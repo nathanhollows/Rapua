@@ -90,12 +90,12 @@ templ HistoryDrawer(objectiveID string) {
 		</div>
 		<div
 			id="history-detail"
-			class="history-detail max-h-40 overflow-y-auto"
+			class="history-detail max-h-40 shrink-0 overflow-y-auto"
 			aria-live="polite"
 			hidden
 		></div>
 		<!-- Polite, so keyboard users hear why a row is blocked. -->
-		<div id="history-bar" class="history-bar flex min-h-16 items-center px-4 py-3 text-sm" aria-live="polite">
+		<div id="history-bar" class="history-bar flex min-h-16 shrink-0 items-center px-4 py-3 text-sm" aria-live="polite">
 			<p id="history-message" class="text-base-content/60">Choose a change to see what undoing it does.</p>
 			<div id="history-selected" class="w-full" hidden>
 				<div class="flex items-center gap-3">
@@ -108,7 +108,7 @@ templ HistoryDrawer(objectiveID string) {
 		<form id="history-undo" hx-post="/admin/history/undo" hx-swap="none">
 			<input type="hidden" name="entry" id="history-entry"/>
 		</form>
-		<div id="history-toast" class="history-toast flex items-center gap-3 px-4 py-2 text-sm" role="status" hidden>
+		<div id="history-toast" class="history-toast flex shrink-0 items-center gap-3 px-4 py-2 text-sm" role="status" hidden>
 			<span id="history-toast-text" class="min-w-0 grow"></span>
 			<button type="button" id="history-redo" class="btn btn-sm" hidden>Redo</button>
 		</div>
