@@ -123,20 +123,58 @@ func (s *ImportService) ImportCreate(ctx context.Context, userID string, doc *ga
 	}, nil
 }
 
+// InvalidDocumentError keeps Messages apart from the full report so authors can
+// be shown them alone.
+type InvalidDocumentError struct {
+	Messages []string
+	report   string
+}
+
+func newInvalidDocumentError(errs []game.LintDiag) *InvalidDocumentError {
+	report := make([]string, len(errs))
+	messages := make([]string, len(errs))
+	for i, e := range errs {
+		report[i] = fmt.Sprintf("[%s] %s: %s", e.Code, e.Path, e.Message)
+		messages[i] = e.Message
+	}
+	return &InvalidDocumentError{
+		Messages: messages,
+		report:   fmt.Sprintf("document has %d lint error(s): %v", len(errs), report),
+	}
+}
+
+func (e *InvalidDocumentError) Error() string { return e.report }
+
 // ImportUpdate parses a GameDoc and reconciles it with an existing instance.
-func (s *ImportService) ImportUpdate( //nolint:gocognit
+func (s *ImportService) ImportUpdate(
 	ctx context.Context,
 	userID, questID string,
 	doc *game.GameDoc,
 ) (*ImportResult, error) {
+	return s.importUpdateWith(ctx, userID, questID, doc, false)
+}
+
+// ImportUpdateRestoring recreates unknown ids and restores their run progress.
+// It is not the default because in any other document an unknown id means it was
+// written against another quest.
+func (s *ImportService) ImportUpdateRestoring(
+	ctx context.Context,
+	userID, questID string,
+	doc *game.GameDoc,
+) (*ImportResult, error) {
+	return s.importUpdateWith(ctx, userID, questID, doc, true)
+}
+
+func (s *ImportService) importUpdateWith(
+	ctx context.Context,
+	userID, questID string,
+	doc *game.GameDoc,
+	restoring bool,
+) (*ImportResult, error) {
 	// Lint the document
 	lintResult := game.Lint(doc, blocks.Registry())
 	if !lintResult.IsValid() {
-		msgs := make([]string, len(lintResult.Errors))
-		for i, e := range lintResult.Errors {
-			msgs[i] = fmt.Sprintf("[%s] %s: %s", e.Code, e.Path, e.Message)
-		}
-		return nil, fmt.Errorf("document has %d lint error(s): %v", len(lintResult.Errors), msgs)
+		return nil, newInvalidDocumentError(lintResult.Errors)
 	}
 
 	// Load existing instance
@@ -189,7 +227,7 @@ func (s *ImportService) ImportUpdate( //nolint:gocognit
 		}
 	}()
 
-	importResult, err := s.importUpdate(ctx, tx, existing, doc, objByID, objBySlug, blockByID)
+	importResult, err := s.importUpdate(ctx, tx, existing, doc, objByID, objBySlug, blockByID, restoring)
 	if err != nil {
 		if rbErr := tx.Rollback(); rbErr != nil {
 			return nil, fmt.Errorf("import update: %w; rollback failed: %w", err, rbErr)
@@ -247,11 +285,11 @@ func (s *ImportService) importCreate(
 	}
 
 	// Create start/finish blocks
-	startCount, err := s.createBlockDocs(ctx, tx, newInstance.ID, doc.Start, game.ContextStart)
+	startCount, err := s.createBlockDocs(ctx, tx, newInstance.ID, doc.Start, game.ContextStart, false)
 	if err != nil {
 		return nil, fmt.Errorf("create start blocks: %w", err)
 	}
-	finishCount, err := s.createBlockDocs(ctx, tx, newInstance.ID, doc.Finish, game.ContextFinish)
+	finishCount, err := s.createBlockDocs(ctx, tx, newInstance.ID, doc.Finish, game.ContextFinish, false)
 	if err != nil {
 		return nil, fmt.Errorf("create finish blocks: %w", err)
 	}
@@ -272,7 +310,7 @@ func (s *ImportService) createObjectiveTree(
 	objDoc game.ObjectiveDoc,
 	stats *ImportStats,
 ) error {
-	objID, blockCount, err := s.createObjective(ctx, tx, questID, parentID, position, objDoc)
+	objID, blockCount, err := s.createObjective(ctx, tx, questID, parentID, position, objDoc, "")
 	if err != nil {
 		return err
 	}
@@ -298,8 +336,10 @@ func (s *ImportService) createObjective(
 	questID, parentID string,
 	position int,
 	objDoc game.ObjectiveDoc,
+	id string,
 ) (string, int, error) {
 	obj := &models.Objective{
+		ID:          id,
 		QuestID:     questID,
 		ParentID:    parentID,
 		Position:    position,
@@ -328,7 +368,7 @@ func (s *ImportService) createObjective(
 		{objDoc.Proof.Blocks, game.ContextObjectiveProof},
 		{objDoc.Reveal.Blocks, game.ContextObjectiveReveal},
 	} {
-		n, err := s.createBlockDocs(ctx, tx, obj.ID, pair.docs, pair.ctx)
+		n, err := s.createBlockDocs(ctx, tx, obj.ID, pair.docs, pair.ctx, id != "")
 		if err != nil {
 			return "", 0, fmt.Errorf("create blocks for %q context %q: %w", objDoc.Slug, pair.ctx, err)
 		}
@@ -345,9 +385,10 @@ func (s *ImportService) createBlockDocs(
 	ownerID string,
 	docs []game.BlockDoc,
 	blockCtx game.BlockContext,
+	keepIDs bool,
 ) (int, error) {
 	for i, doc := range docs {
-		block, err := docToBlock(doc, ownerID, i)
+		block, err := docToBlock(doc, ownerID, i, keepIDs)
 		if err != nil {
 			return i, fmt.Errorf("block[%d]: %w", i, err)
 		}
@@ -368,6 +409,7 @@ func (s *ImportService) importUpdate(
 	objByID map[string]*models.Objective,
 	objBySlug map[string]*models.Objective,
 	blockByID map[string]models.Block,
+	restoring bool,
 ) (*ImportResult, error) {
 	result := &ImportResult{QuestID: existing.ID}
 
@@ -396,6 +438,7 @@ func (s *ImportService) importUpdate(
 		seenObjIDs: make(map[string]bool),
 		secret:     make(map[string]bool),
 		result:     result,
+		restoring:  restoring,
 	}
 
 	if err := s.reconcileObjectiveTree(ctx, tx, existing.ID, "", 0, doc.Structure, state); err != nil {
@@ -403,48 +446,26 @@ func (s *ImportService) importUpdate(
 	}
 
 	// Reconcile start/finish blocks
-	if err := s.reconcileInstanceBlocks(
-		ctx,
-		tx,
-		existing.ID,
-		doc.Start,
-		game.ContextStart,
-		blockByID,
-		result,
-	); err != nil {
+	if err := s.reconcileBlocks(ctx, tx, existing.ID, doc.Start, game.ContextStart, state); err != nil {
 		return nil, err
 	}
-	if err := s.reconcileInstanceBlocks(
-		ctx,
-		tx,
-		existing.ID,
-		doc.Finish,
-		game.ContextFinish,
-		blockByID,
-		result,
-	); err != nil {
+	if err := s.reconcileBlocks(ctx, tx, existing.ID, doc.Finish, game.ContextFinish, state); err != nil {
 		return nil, err
 	}
 
-	for objID, obj := range objByID {
-		if !state.seenObjIDs[objID] {
-			// blocks.owner_id has no FK, so the row delete below would not cascade.
-			if _, err := s.blockRepo.DeleteByOwnerIDPreservingStates(ctx, tx, objID, nil); err != nil {
-				return nil, fmt.Errorf("delete blocks for orphan objective %q: %w", obj.Slug, err)
-			}
-			if err := s.objectiveRepo.Delete(ctx, tx, objID); err != nil {
-				return nil, fmt.Errorf("delete orphan objective %q: %w", obj.Slug, err)
-			}
-			result.Deleted.Objectives++
-			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("objective %q (id=%s) was in DB but not in document; deleted", obj.Slug, objID))
-		}
+	if err := s.deleteOrphans(ctx, tx, state); err != nil {
+		return nil, err
 	}
 
 	// Placement last, once the orphans are gone: their slots are freed by the
 	// deletes above, and the document's own rows then settle into a tree with
 	// nothing left over to collide with.
 	if err := s.objectiveRepo.PlaceTx(ctx, tx, secretPlacementsLast(state.placements, state.secret)); err != nil {
+		return nil, err
+	}
+
+	// Last, because restored rows reference what was just recreated.
+	if err := repositories.RestoreRunStateTx(ctx, tx, state.restoredObjectives, state.restoredBlocks); err != nil {
 		return nil, err
 	}
 
@@ -493,6 +514,39 @@ func secretPlacementsLast(placements []repositories.Placement, secret map[string
 	return placements
 }
 
+func (s *ImportService) deleteOrphans(ctx context.Context, tx *bun.Tx, state *reconcileState) error {
+	var objectiveIDs, blockIDs []string
+	for objID := range state.objByID {
+		if state.seenObjIDs[objID] {
+			continue
+		}
+		objectiveIDs = append(objectiveIDs, objID)
+		for id, b := range state.blockByID {
+			if b.OwnerID == objID {
+				blockIDs = append(blockIDs, id)
+			}
+		}
+	}
+	if err := repositories.StashRunStateTx(ctx, tx, objectiveIDs, blockIDs); err != nil {
+		return err
+	}
+
+	for _, objID := range objectiveIDs {
+		obj := state.objByID[objID]
+		// blocks.owner_id has no FK, so the row delete below would not cascade.
+		if _, err := s.blockRepo.DeleteByOwnerIDPreservingStates(ctx, tx, objID, nil); err != nil {
+			return fmt.Errorf("delete blocks for orphan objective %q: %w", obj.Slug, err)
+		}
+		if err := s.objectiveRepo.Delete(ctx, tx, objID); err != nil {
+			return fmt.Errorf("delete orphan objective %q: %w", obj.Slug, err)
+		}
+		state.result.Deleted.Objectives++
+		state.result.Warnings = append(state.result.Warnings,
+			fmt.Sprintf("objective %q (id=%s) was in DB but not in document; deleted", obj.Slug, objID))
+	}
+	return nil
+}
+
 // reconcileState is what an update carries down the document walk: what the
 // quest already holds, what the walk has matched so far, and the placements it
 // has gathered.
@@ -505,9 +559,12 @@ type reconcileState struct {
 	// walked. Writing each row where it belongs as the walk reaches it would
 	// put it on a slot another row has not left yet, which is any document that
 	// reorders siblings or drops one from the middle.
-	placements []repositories.Placement
-	secret     map[string]bool
-	result     *ImportResult
+	placements         []repositories.Placement
+	secret             map[string]bool
+	result             *ImportResult
+	restoring          bool
+	restoredObjectives []string
+	restoredBlocks     []string
 }
 
 // reconcileObjectiveTree matches one node against what is stored and recurses,
@@ -554,7 +611,7 @@ func (s *ImportService) reconcileObjective(
 	var existingObj *models.Objective
 	if objDoc.ID != "" {
 		existingObj = state.objByID[objDoc.ID]
-		if existingObj == nil {
+		if existingObj == nil && !state.restoring {
 			return "", fmt.Errorf("%w: objective %q names id %q", ErrObjectiveIDNotInQuest, objDoc.Slug, objDoc.ID)
 		}
 	}
@@ -563,19 +620,7 @@ func (s *ImportService) reconcileObjective(
 	}
 
 	if existingObj == nil {
-		newObjID, blockCount, err := s.createObjective(ctx, tx, questID, parentID, position, objDoc)
-		if err != nil {
-			return "", err
-		}
-		state.result.Created.Objectives++
-		state.result.Created.Blocks += blockCount
-		// A new row is appended by the repository, which is the right default
-		// but not what the document said. It is placed with the rest.
-		state.placements = append(state.placements, repositories.Placement{
-			ObjectiveID: newObjID, ParentID: parentID, Position: position,
-		})
-		state.secret[newObjID] = objDoc.IsSecret()
-		return newObjID, nil
+		return s.createReconciled(ctx, tx, questID, parentID, position, objDoc, state)
 	}
 
 	state.seenObjIDs[existingObj.ID] = true
@@ -625,21 +670,45 @@ func (s *ImportService) reconcileObjective(
 		{objDoc.Proof.Blocks, game.ContextObjectiveProof},
 		{objDoc.Reveal.Blocks, game.ContextObjectiveReveal},
 	} {
-		if err := s.reconcileBlocks(
-			ctx,
-			tx,
-			existingObj.ID,
-			pair.docs,
-			pair.ctx,
-			state.blockByID,
-			state.result,
-		); err != nil {
+		if err := s.reconcileBlocks(ctx, tx, existingObj.ID, pair.docs, pair.ctx, state); err != nil {
 			return "", err
 		}
 	}
 
 	state.result.Updated.Objectives++
 	return existingObj.ID, nil
+}
+
+func (s *ImportService) createReconciled(
+	ctx context.Context,
+	tx *bun.Tx,
+	questID, parentID string,
+	position int,
+	objDoc game.ObjectiveDoc,
+	state *reconcileState,
+) (string, error) {
+	keepID := state.restoring && objDoc.ID != ""
+	id := ""
+	if keepID {
+		id = objDoc.ID
+	}
+	newObjID, blockCount, err := s.createObjective(ctx, tx, questID, parentID, position, objDoc, id)
+	if err != nil {
+		return "", err
+	}
+	if keepID {
+		state.restoredObjectives = append(state.restoredObjectives, newObjID)
+		state.restoredBlocks = append(state.restoredBlocks, blockIDsOf(objDoc)...)
+	}
+	state.result.Created.Objectives++
+	state.result.Created.Blocks += blockCount
+	// A new row is appended by the repository, which is the right default
+	// but not what the document said. It is placed with the rest.
+	state.placements = append(state.placements, repositories.Placement{
+		ObjectiveID: newObjID, ParentID: parentID, Position: position,
+	})
+	state.secret[newObjID] = objDoc.IsSecret()
+	return newObjID, nil
 }
 
 // reconcileBlocks reconciles blocks for a given owner+context.
@@ -651,9 +720,9 @@ func (s *ImportService) reconcileBlocks( //nolint:gocognit
 	ownerID string,
 	docs []game.BlockDoc,
 	blockCtx game.BlockContext,
-	blockByID map[string]models.Block,
-	result *ImportResult,
+	state *reconcileState,
 ) error {
+	blockByID, result := state.blockByID, state.result
 	// Collect block IDs that appear in the doc for this context
 	seenBlockIDs := make(map[string]bool)
 
@@ -686,47 +755,57 @@ func (s *ImportService) reconcileBlocks( //nolint:gocognit
 		}
 
 		// Create new block (ID absent or not found in DB)
-		block, err := docToBlock(doc, ownerID, i)
+		keepID := state.restoring && idStr != ""
+		block, err := docToBlock(doc, ownerID, i, keepID)
 		if err != nil {
 			return fmt.Errorf("block[%d]: %w", i, err)
 		}
 		if _, err := s.blockRepo.CreateTx(ctx, tx, block, ownerID, blockCtx); err != nil {
 			return fmt.Errorf("create block[%d]: %w", i, err)
 		}
+		if keepID {
+			state.restoredBlocks = append(state.restoredBlocks, idStr)
+		}
 		result.Created.Blocks++
 	}
 
 	// Delete blocks in DB for this owner+context that were not in the doc
+	var dropped []string
 	for id, b := range blockByID {
 		if b.OwnerID == ownerID && b.Context == blockCtx && !seenBlockIDs[id] {
-			if err := s.blockRepo.Delete(ctx, tx, id); err != nil {
-				return fmt.Errorf("delete block %q: %w", id, err)
-			}
-			result.Deleted.Blocks++
+			dropped = append(dropped, id)
 		}
+	}
+	if err := repositories.StashRunStateTx(ctx, tx, nil, dropped); err != nil {
+		return err
+	}
+	for _, id := range dropped {
+		if err := s.blockRepo.Delete(ctx, tx, id); err != nil {
+			return fmt.Errorf("delete block %q: %w", id, err)
+		}
+		result.Deleted.Blocks++
 	}
 
 	return nil
 }
 
-// reconcileInstanceBlocks reconciles start/finish blocks owned by the instance.
-func (s *ImportService) reconcileInstanceBlocks(
-	ctx context.Context,
-	tx *bun.Tx,
-	questID string,
-	docs []game.BlockDoc,
-	blockCtx game.BlockContext,
-	blockByID map[string]models.Block,
-	result *ImportResult,
-) error {
-	return s.reconcileBlocks(ctx, tx, questID, docs, blockCtx, blockByID, result)
+func blockIDsOf(objDoc game.ObjectiveDoc) []string {
+	var ids []string
+	for _, list := range [][]game.BlockDoc{objDoc.Proof.Blocks, objDoc.Reveal.Blocks} {
+		for _, doc := range list {
+			if id, _ := doc["id"].(string); id != "" {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
 }
 
 // --- Helpers ---
 
 // docToBlock converts a BlockDoc to a blocks.Block ready for DB insertion.
 // ownerID and ordering are set on the base block.
-func docToBlock(doc game.BlockDoc, ownerID string, ordering int) (blocks.Block, error) {
+func docToBlock(doc game.BlockDoc, ownerID string, ordering int, keepID bool) (blocks.Block, error) {
 	blockType, _ := doc["type"].(string)
 	if blockType == "" {
 		return nil, errors.New("block doc missing type field")
@@ -734,7 +813,12 @@ func docToBlock(doc game.BlockDoc, ownerID string, ordering int) (blocks.Block, 
 
 	data, bPoints := docToDataAndPoints(doc)
 
+	id := ""
+	if keepID {
+		id, _ = doc["id"].(string)
+	}
 	base := blocks.BaseBlock{
+		ID:      id,
 		OwnerID: ownerID,
 		Type:    blockType,
 		Data:    data,

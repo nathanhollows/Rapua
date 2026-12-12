@@ -139,14 +139,9 @@ func (s *DeleteService) DeleteUser(ctx context.Context, userID string) error {
 	return nil
 }
 
-// DeleteBlock deletes a block. Cascade handles states.
+// DeleteBlock keeps run progress and uploads so an undo can restore them. The
+// orphaned uploads cleanup removes them later.
 func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
-	// Collect upload file paths before delete
-	uploads, err := s.uploadsRepo.GetByBlockID(ctx, blockID)
-	if err != nil {
-		return fmt.Errorf("fetching uploads: %w", err)
-	}
-
 	tx, err := s.transactor.BeginTx(ctx, &sql.TxOptions{})
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)
@@ -158,23 +153,11 @@ func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
 		}
 	}()
 
-	// Delete upload records within the transaction (avoids orphaned rows)
-	if len(uploads) > 0 {
-		ids := make([]string, len(uploads))
-		for i, u := range uploads {
-			ids[i] = u.ID
-		}
-		_, err = tx.NewDelete().
-			Model((*models.Upload)(nil)).
-			Where("id IN (?)", bun.In(ids)).
-			Exec(ctx)
-		if err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("deleting upload records: %w", err)
-		}
+	if err = repositories.StashRunStateTx(ctx, tx, nil, []string{blockID}); err != nil {
+		_ = tx.Rollback()
+		return err
 	}
 
-	// Delete block — cascade handles block states
 	_, err = tx.NewDelete().
 		Model((*models.Block)(nil)).
 		Where("id = ?", blockID).
@@ -187,11 +170,6 @@ func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("committing transaction: %w", err)
 	}
-
-	if len(uploads) > 0 {
-		go s.cleanupUploadFiles(context.Background(), uploads)
-	}
-
 	return nil
 }
 
@@ -316,7 +294,11 @@ func (s *DeleteService) DeleteObjective(ctx context.Context, objectiveID string)
 		return err
 	}
 
-	// Delete blocks first: cascade handles run_block_states.
+	// Stash first: deleting blocks cascades run_block_states.
+	if err = s.stashObjectiveState(ctx, tx, objectiveID); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
 	_, err = tx.NewDelete().
 		Model((*models.Block)(nil)).
 		Where("owner_id = ?", objectiveID).
@@ -344,6 +326,15 @@ func (s *DeleteService) DeleteObjective(ctx context.Context, objectiveID string)
 	}
 
 	return tx.Commit()
+}
+
+func (s *DeleteService) stashObjectiveState(ctx context.Context, tx *bun.Tx, objectiveID string) error {
+	var blockIDs []string
+	if err := tx.NewSelect().Model((*models.Block)(nil)).Column("id").
+		Where("owner_id = ?", objectiveID).Scan(ctx, &blockIDs); err != nil {
+		return fmt.Errorf("listing blocks for objective: %w", err)
+	}
+	return repositories.StashRunStateTx(ctx, tx, []string{objectiveID}, blockIDs)
 }
 
 // objectiveBeforeDelete returns the row about to be deleted, or

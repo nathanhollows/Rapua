@@ -122,6 +122,17 @@ func (s *ExportService) ExportInstance(ctx context.Context, questID string) (*ga
 	return doc, nil, nil
 }
 
+// sortBlocks breaks ties by id: history hashes the export, so a reshuffle would
+// read as an edit.
+func sortBlocks(blocks []models.Block) {
+	sort.Slice(blocks, func(i, j int) bool {
+		if blocks[i].Ordering != blocks[j].Ordering {
+			return blocks[i].Ordering < blocks[j].Ordering
+		}
+		return blocks[i].ID < blocks[j].ID
+	})
+}
+
 // buildStartFinish splits instance-level blocks into start and finish arrays.
 // Always returns non-nil slices so "start" and "finish" are present in the output.
 func buildStartFinish(instanceBlocks []models.Block) ([]game.BlockDoc, []game.BlockDoc) {
@@ -129,9 +140,7 @@ func buildStartFinish(instanceBlocks []models.Block) ([]game.BlockDoc, []game.Bl
 	finish := []game.BlockDoc{}
 
 	// Sort by ordering to preserve intended sequence
-	sort.Slice(instanceBlocks, func(i, j int) bool {
-		return instanceBlocks[i].Ordering < instanceBlocks[j].Ordering
-	})
+	sortBlocks(instanceBlocks)
 
 	for _, b := range instanceBlocks {
 		doc := modelBlockToDoc(b, true)
@@ -163,9 +172,7 @@ func buildObjectiveTree(
 }
 
 func buildObjectiveDoc(obj *models.Objective, objBlocks []models.Block) game.ObjectiveDoc {
-	sort.Slice(objBlocks, func(i, j int) bool {
-		return objBlocks[i].Ordering < objBlocks[j].Ordering
-	})
+	sortBlocks(objBlocks)
 
 	proof := []game.BlockDoc{}
 	reveal := []game.BlockDoc{}

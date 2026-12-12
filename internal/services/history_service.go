@@ -1,0 +1,268 @@
+package services
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/nathanhollows/Rapua/v8/game"
+	"github.com/nathanhollows/Rapua/v8/internal/db"
+	"github.com/nathanhollows/Rapua/v8/internal/repositories"
+	"github.com/nathanhollows/Rapua/v8/models"
+)
+
+const NoteHistoryStarts = "History starts here"
+
+const NoteCreated = "Created"
+
+const NoteImported = "Imported from a file"
+
+const defaultHistoryLimit = 200
+
+type HistoryEdit struct {
+	At   time.Time
+	Text string
+}
+
+type HistoryEntry struct {
+	// ID is the newest edit in the row; IDs are newest first.
+	ID     int64
+	IDs    []int64
+	At     time.Time
+	UserID string
+	Edits  []HistoryEdit
+	// Merged exceeds len(IDs) after consolidation, which drops the folded edits.
+	Merged  int
+	Name    string
+	Summary string
+	// Units uses the empty string for the quest itself.
+	Units   []string
+	Preview Preview
+	// Origin marks where the log begins, so it cannot be undone.
+	Origin bool
+	// Opaque marks a change that cannot be described or undone, shown so nothing is hidden.
+	Opaque bool
+	Undoes *int64
+	Undone bool
+	// State is "undone", "redone" or empty.
+	State   string
+	StateAt time.Time
+	// ActID is the undo entry when the row is undone, so acting on it redoes.
+	ActID     int64
+	Blocked   string
+	BlockedAt time.Time
+
+	key    string
+	oldest time.Time
+	// runs is newest edit first.
+	runs [][]game.Change
+	net  []game.Change
+}
+
+func (e *HistoryEntry) Count() int { return e.Merged }
+
+func (e *HistoryEntry) Listable() bool { return len(e.Edits) == e.Merged }
+
+// HistoryService detects edits by hashing the exported quest, because editing
+// handlers answer 200 even when they refuse an edit.
+type HistoryService struct {
+	editRepo   repositories.QuestEditRepository
+	export     *ExportService
+	importer   DocumentImporter
+	transactor db.Transactor
+	logger     *slog.Logger
+
+	// locks serialises each quest's edits so a diff is not attributed to the wrong author.
+	locks sync.Map
+
+	stackGap time.Duration
+}
+
+// DocumentImporter must restore removed things under their old ids, so team
+// progress on them survives an undo.
+type DocumentImporter interface {
+	ImportUpdateRestoring(ctx context.Context, userID, questID string, doc *game.GameDoc) (*ImportResult, error)
+}
+
+func NewHistoryService(
+	editRepo repositories.QuestEditRepository, export *ExportService, importer DocumentImporter,
+	transactor db.Transactor, logger *slog.Logger,
+) *HistoryService {
+	return &HistoryService{
+		editRepo: editRepo, export: export, importer: importer, transactor: transactor,
+		logger: logger, stackGap: defaultStackGap,
+	}
+}
+
+// Lock is separate from EnsureBaseline and Record so one request can hold it
+// across the handler it wraps.
+func (s *HistoryService) Lock(questID string) func() {
+	mu, _ := s.locks.LoadOrStore(questID, &sync.Mutex{})
+	lock, _ := mu.(*sync.Mutex)
+	lock.Lock()
+	return lock.Unlock
+}
+
+type snapshot struct {
+	doc  *game.GameDoc
+	raw  []byte
+	hash string
+}
+
+// capture relies on the export being deterministic, as the hash detects change.
+func (s *HistoryService) capture(ctx context.Context, questID string) (*snapshot, error) {
+	doc, _, err := s.export.ExportInstance(ctx, questID)
+	if err != nil {
+		return nil, fmt.Errorf("history: export: %w", err)
+	}
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return nil, fmt.Errorf("history: encoding document: %w", err)
+	}
+	sum := sha256.Sum256(raw)
+	return &snapshot{doc: doc, raw: raw, hash: hex.EncodeToString(sum[:])}, nil
+}
+
+func gzipBytes(raw []byte) ([]byte, error) {
+	var buf bytes.Buffer
+	writer := gzip.NewWriter(&buf)
+	if _, err := writer.Write(raw); err != nil {
+		return nil, err
+	}
+	if err := writer.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func gunzipDoc(packed []byte) (*game.GameDoc, error) {
+	reader, err := gzip.NewReader(bytes.NewReader(packed))
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	raw, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, err
+	}
+	doc := &game.GameDoc{}
+	if err := json.Unmarshal(raw, doc); err != nil {
+		return nil, err
+	}
+	return doc, nil
+}
+
+// store writes the entry and state in one transaction, else the next edit would
+// report these changes again.
+func (s *HistoryService) store(
+	ctx context.Context, questID, userID string, snap *snapshot, changes []game.Change, note string, undoes *int64,
+) (*models.QuestEdit, error) {
+	packed, err := gzipBytes(snap.raw)
+	if err != nil {
+		return nil, fmt.Errorf("history: compressing document: %w", err)
+	}
+	if changes == nil {
+		changes = []game.Change{}
+	}
+	encoded, err := json.Marshal(changes)
+	if err != nil {
+		return nil, fmt.Errorf("history: encoding changes: %w", err)
+	}
+	edit := &models.QuestEdit{
+		QuestID:   questID,
+		UserID:    userID,
+		CreatedAt: time.Now().UTC(),
+		Hash:      snap.hash,
+		Changes:   encoded,
+		Undoes:    undoes,
+		Note:      note,
+	}
+
+	tx, err := s.transactor.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("history: beginning transaction: %w", err)
+	}
+	fail := func(step string, err error) (*models.QuestEdit, error) {
+		if rbErr := tx.Rollback(); rbErr != nil {
+			return nil, fmt.Errorf("history: %s: %w; rollback failed: %w", step, err, rbErr)
+		}
+		return nil, fmt.Errorf("history: %s: %w", step, err)
+	}
+	if err := s.editRepo.CreateTx(ctx, tx, edit); err != nil {
+		return fail("saving entry", err)
+	}
+	state := &models.QuestEditState{QuestID: questID, EditID: edit.ID, Hash: snap.hash, Doc: packed}
+	if err := s.editRepo.SaveStateTx(ctx, tx, state); err != nil {
+		return fail("saving the recorded document", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("history: committing: %w", err)
+	}
+	return edit, nil
+}
+
+// EnsureBaseline must run before the edit. The caller holds the quest's lock.
+func (s *HistoryService) EnsureBaseline(ctx context.Context, questID, userID string) error {
+	state, err := s.editRepo.State(ctx, questID)
+	if err != nil {
+		return fmt.Errorf("history: reading the recorded document: %w", err)
+	}
+	if state != nil {
+		return nil
+	}
+	snap, err := s.capture(ctx, questID)
+	if err != nil {
+		return err
+	}
+	_, err = s.store(ctx, questID, userID, snap, nil, NoteHistoryStarts, nil)
+	return err
+}
+
+// Record reports whether anything changed. The caller holds the quest's lock.
+func (s *HistoryService) Record(ctx context.Context, questID, userID string) (bool, error) {
+	snap, err := s.capture(ctx, questID)
+	if err != nil {
+		return false, err
+	}
+	state, err := s.editRepo.State(ctx, questID)
+	if err != nil {
+		return false, fmt.Errorf("history: reading the recorded document: %w", err)
+	}
+	if state == nil {
+		_, err = s.store(ctx, questID, userID, snap, nil, NoteHistoryStarts, nil)
+		return true, err
+	}
+	if state.Hash == snap.hash {
+		return false, nil
+	}
+
+	// Restart the log rather than guess at what changed.
+	previous, err := gunzipDoc(state.Doc)
+	if err != nil {
+		s.logger.WarnContext(ctx, "history: the recorded document is unreadable", "quest_id", questID, "error", err)
+		_, err = s.store(ctx, questID, userID, snap, nil, NoteHistoryStarts, nil)
+		return true, err
+	}
+	_, err = s.store(ctx, questID, userID, snap, game.Diff(previous, snap.doc), "", nil)
+	return true, err
+}
+
+func (s *HistoryService) RecordCreated(ctx context.Context, questID, userID, note string) error {
+	unlock := s.Lock(questID)
+	defer unlock()
+
+	snap, err := s.capture(ctx, questID)
+	if err != nil {
+		return err
+	}
+	_, err = s.store(ctx, questID, userID, snap, nil, note, nil)
+	return err
+}
