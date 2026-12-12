@@ -424,7 +424,7 @@ func (h *Handler) ObjectiveSettingsPost(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	h.handleSuccess(w, r, "Settings updated")
+	h.handleUndoable(w, r, "Settings updated")
 }
 
 // ObjectiveDraftTogglePost touches Draft only: the rest of
@@ -457,7 +457,7 @@ func (h *Handler) ObjectiveDraftTogglePost(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	h.handleSuccess(w, r, "Visibility updated")
+	h.handleUndoable(w, r, "Visibility updated")
 }
 
 // ObjectivePassThroughTogglePost touches PassThrough only, the same way the
@@ -496,7 +496,7 @@ func (h *Handler) ObjectivePassThroughTogglePost(w http.ResponseWriter, r *http.
 		return
 	}
 
-	h.handleSuccess(w, r, "Pass-through updated")
+	h.handleUndoable(w, r, "Pass-through updated")
 }
 
 // ObjectiveSecretTogglePost posts from the tree and from the edit page alike.
@@ -534,10 +534,10 @@ func (h *Handler) ObjectiveSecretTogglePost(w http.ResponseWriter, r *http.Reque
 	}
 
 	if objective.Secret {
-		h.handleSuccess(w, r, "Secret: players find it by scanning")
+		h.handleUndoable(w, r, "Secret: players find it by scanning")
 		return
 	}
-	h.handleSuccess(w, r, "No longer secret")
+	h.handleUndoable(w, r, "No longer secret")
 }
 
 // ObjectiveReposition always responds with a flash, never a redirect: the
@@ -564,7 +564,7 @@ func (h *Handler) ObjectiveReposition(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.handleSuccess(w, r, "Objective moved")
+	h.handleUndoable(w, r, "Objective moved")
 }
 
 func (h *Handler) ObjectiveDelete(w http.ResponseWriter, r *http.Request) {
@@ -588,7 +588,7 @@ func (h *Handler) ObjectiveDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.redirect(w, r, "/admin/quest")
+	h.redirectUndoable(w, r, "/admin/quest", "Objective deleted.")
 }
 
 // presentStrPtr names a field only when the form carried it. Routing has no

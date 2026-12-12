@@ -38,5 +38,5 @@ func (h *Handler) QuestSettingsPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.handleSuccess(w, r, "Settings updated")
+	h.handleUndoable(w, r, "Settings updated")
 }

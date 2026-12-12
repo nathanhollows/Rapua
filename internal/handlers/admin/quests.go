@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-chi/chi"
 	"github.com/nathanhollows/Rapua/v8/internal/flash"
+	"github.com/nathanhollows/Rapua/v8/internal/services"
 	templates "github.com/nathanhollows/Rapua/v8/internal/templates/admin"
 	"github.com/nathanhollows/Rapua/v8/models"
 )
@@ -79,6 +80,8 @@ func (h *Handler) QuestsCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.recordCreated(r.Context(), instance.ID, user.ID, services.NoteCreated)
+
 	// Switch to the new instance
 	err = h.userService.SwitchQuest(r.Context(), user, instance.ID)
 	if err != nil {
@@ -117,6 +120,9 @@ func (h *Handler) QuestDuplicate(w http.ResponseWriter, r *http.Request) {
 		)
 		return
 	}
+
+	h.recordCreated(r.Context(), instance.ID, user.ID,
+		h.copiedFrom(r.Context(), "Copied from", id, "Copied from another game"))
 
 	err = h.userService.SwitchQuest(r.Context(), user, instance.ID)
 	if err != nil {
@@ -278,21 +284,19 @@ func (h *Handler) QuestDelete(w http.ResponseWriter, r *http.Request) {
 	h.redirect(w, r, "/admin/quests")
 }
 
-// getInstanceByID retrieves an instance by ID from various sources (param, form).
+// getInstanceByID prefers the URL id over the form's because history is recorded
+// against the URL. Others' games read as not found so ids are not disclosed.
 func (h *Handler) getInstanceByID(
 	w http.ResponseWriter,
 	r *http.Request,
 ) (*models.Quest, bool) {
-	var id string
+	user := h.UserFromContext(r.Context())
 
-	// Check form value (for POST requests)
-	if err := r.ParseForm(); err == nil {
-		id = r.Form.Get("id")
-	}
-
-	// Fallback to URL param if not found in form
+	id := chi.URLParam(r, "id")
 	if id == "" {
-		id = chi.URLParam(r, "id")
+		if err := r.ParseForm(); err == nil {
+			id = r.Form.Get("id")
+		}
 	}
 
 	if id == "" {
@@ -301,8 +305,9 @@ func (h *Handler) getInstanceByID(
 	}
 
 	instance, err := h.questService.GetByID(r.Context(), id)
-	if err != nil {
-		h.handleError(w, r, "InstanceName: getting instance", "Error getting instance", "error", err)
+	if err != nil || instance.UserID != user.ID {
+		h.handleError(w, r, "InstanceName: getting instance", "Error getting instance",
+			"error", err, "quest_id", id, "user_id", user.ID)
 		return nil, false
 	}
 

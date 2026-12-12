@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	version    = "v8.0.0"
+	version    = "v8.1.0"
 	uploadsDir = "static/uploads/"
 )
 
@@ -94,6 +94,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	notificationRepo := repositories.NewNotificationRepository(dbc)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
 	objectiveContextCompletionRepo := repositories.NewObjectiveContextCompletionRepository(dbc)
+	questEditRepo := repositories.NewQuestEditRepository(dbc)
 	runEventRepo := repositories.NewRunEventRepository(dbc)
 	runVariableRepo := repositories.NewRunVariableRepository(dbc)
 
@@ -168,6 +169,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	importService := services.NewImportService(
 		logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo,
 	)
+	historyService := services.NewHistoryService(questEditRepo, exportService, importService, transactor, logger)
 
 	sessions.Start()
 
@@ -204,7 +206,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	adminHandler := admin.NewAdminHandler(
 		logger, accessService, assetGenerator, identityService, blockService, lintService,
 		variableService, creditService, creditPurchaseRepo, deleteService, duplicationService,
-		exportService, importService, facilitatorService, gameScheduleService,
+		exportService, importService, historyService, facilitatorService, gameScheduleService,
 		instanceRepo, questService, instanceSettingsService,
 		objectiveService, notificationService,
 		runService, templateService, uploadService, userService,

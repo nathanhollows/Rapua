@@ -280,6 +280,7 @@ type Handler struct {
 	duplicationService      DuplicationService
 	exportService           *services.ExportService
 	importService           *services.ImportService
+	historyService          HistoryService
 	facilitatorService      FacilitatorService
 	gameScheduleService     GameScheduleService
 	questLoader             QuestLoader
@@ -309,6 +310,7 @@ func NewAdminHandler(
 	duplicationService DuplicationService,
 	exportService *services.ExportService,
 	importService *services.ImportService,
+	historyService HistoryService,
 	facilitatorService FacilitatorService,
 	gameScheduleService GameScheduleService,
 	questLoader QuestLoader,
@@ -337,6 +339,7 @@ func NewAdminHandler(
 		duplicationService:      duplicationService,
 		exportService:           exportService,
 		importService:           importService,
+		historyService:          historyService,
 		facilitatorService:      facilitatorService,
 		gameScheduleService:     gameScheduleService,
 		questLoader:             questLoader,

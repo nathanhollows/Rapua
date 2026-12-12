@@ -15,9 +15,10 @@ func init() { //nolint:gochecknoinits // gob.Register must run before any flash 
 //
 //nolint:recvcheck // Save uses value receiver for immutability, builder methods use pointer receiver
 type Message struct {
-	Title   string
-	Message string
-	Style   Style
+	Title     string
+	Message   string
+	Style     Style
+	UndoEntry int64
 }
 
 // Style represents the visual style of a flash message.
