@@ -444,3 +444,11 @@ func TestToast_OffersToUndoWhenItNamesARow(t *testing.T) {
 	assert.Contains(t, with, `id="toast-undo"`)
 	assert.NotContains(t, without, "toast-undo")
 }
+
+// The Start and Complete pages have no drawer, but a toast's Undo there still
+// answers with an event that only the history script handles.
+func TestSystemPageEditor_CarriesTheScriptThatAnswersAToastUndo(t *testing.T) {
+	page := renderComponent(t, SystemPageEditor(services.QuestLint{}, "", EditPageData{PageType: "start"}))
+
+	assert.Contains(t, page, "history-undone")
+}
