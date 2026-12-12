@@ -171,6 +171,10 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	)
 	historyService := services.NewHistoryService(questEditRepo, exportService, importService, transactor, logger)
 
+	historyConsolidationService := services.NewHistoryConsolidationService(
+		questEditRepo, transactor, historyService, logger,
+	)
+
 	sessions.Start()
 
 	jobs := scheduler.NewScheduler(logger)
@@ -186,6 +190,8 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		},
 		scheduler.NextDaily,
 	)
+
+	jobs.AddJob("Quest History Consolidation", historyConsolidationService.Run, scheduler.NextDaily)
 
 	sessionKey := os.Getenv("SESSION_KEY")
 	if sessionKey == "" {
