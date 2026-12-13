@@ -8,8 +8,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi"
+	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/flash"
 	"github.com/nathanhollows/Rapua/v8/internal/middlewares"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
@@ -20,7 +23,8 @@ import (
 type HistoryService interface {
 	middlewares.QuestEditRecorder
 
-	List(ctx context.Context, questID, objectiveID string) ([]services.HistoryEntry, error)
+	QuestPage(ctx context.Context, questID string) ([]services.HistoryEntry, error)
+	ObjectivePage(ctx context.Context, questID, objectiveID string) ([]services.HistoryEntry, error)
 	RecordCreated(ctx context.Context, questID, userID, note string) error
 	Undo(ctx context.Context, questID, userID string, rowID int64) (*services.UndoResult, error)
 	OfferUndo(ctx context.Context, questID, userID string) (int64, bool)
@@ -48,7 +52,13 @@ func (h *Handler) History(w http.ResponseWriter, r *http.Request) {
 	user := h.UserFromContext(r.Context())
 	objectiveID := r.URL.Query().Get("objective")
 
-	entries, err := h.historyService.List(r.Context(), user.CurrentQuestID, objectiveID)
+	var entries []services.HistoryEntry
+	var err error
+	if objectiveID == "" {
+		entries, err = h.historyService.QuestPage(r.Context(), user.CurrentQuestID)
+	} else {
+		entries, err = h.historyService.ObjectivePage(r.Context(), user.CurrentQuestID, objectiveID)
+	}
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "History: listing", "quest_id", user.CurrentQuestID, "error", err)
 		http.Error(w, "The history could not be loaded.", http.StatusInternalServerError)
@@ -71,6 +81,8 @@ func historyRow(entry *services.HistoryEntry, objective bool) templates.HistoryR
 	row := templates.HistoryRow{
 		Name:      entry.Name,
 		Summary:   entry.Summary,
+		Text:      entry.Sentence,
+		Origin:    entry.Origin,
 		At:        entry.At,
 		Label:     entry.Summary,
 		Entry:     entry.ActID,
@@ -80,6 +92,11 @@ func historyRow(entry *services.HistoryEntry, objective bool) templates.HistoryR
 	if row.Entry == 0 {
 		row.Entry = entry.ID
 	}
+	// An objective's own page knows which objective, so it can say "it".
+	if objective || row.Text == "" {
+		row.Text = entry.Summary
+	}
+	row.Tone, row.Icon = historyMark(entry.Lead())
 	switch entry.State {
 	case "undone":
 		row.Status, row.StatusAt, row.Verb = "Undone", entry.StateAt, "Redo"
@@ -98,6 +115,7 @@ func historyRow(entry *services.HistoryEntry, objective bool) templates.HistoryR
 		row.Label = fmt.Sprintf("%s: %s", entry.Name, row.Label)
 	}
 	row.Blocked = entry.Blocked
+	row.BlockedNote = blockedNote(entry.Blocked)
 	if entry.Undone {
 		row.Undone = true
 	}
@@ -115,6 +133,37 @@ func historyRow(entry *services.HistoryEntry, objective bool) templates.HistoryR
 		}
 	}
 	return row
+}
+
+// historyMark picks a row's colour and icon. The colours are the page's
+// preview marks: amber changes in place, blue moves, red removes, green adds.
+func historyMark(kind game.ChangeKind, field string) (string, string) {
+	const edit = "edit"
+	switch kind {
+	case game.ChangeObjectiveMoved:
+		return "move", "corner-down-right"
+	case game.ChangeSiblingsReordered, game.ChangeBlocksReordered:
+		return "move", "arrow-down-up"
+	case game.ChangeObjectiveRemoved:
+		return "remove", "trash-2"
+	case game.ChangeBlockRemoved:
+		return "remove", "minus"
+	case game.ChangeObjectiveAdded, game.ChangeBlockAdded:
+		return "add", "plus"
+	case game.ChangeSetting:
+		return edit, "settings-2"
+	case game.ChangeField:
+		switch field {
+		case game.FieldTitle:
+			return edit, "type"
+		case game.FieldDescription:
+			return edit, "text"
+		}
+		return edit, "pencil"
+	case game.ChangeBlockField:
+		return edit, "pencil"
+	}
+	return edit, "circle-help"
 }
 
 // recordCreated only logs failure because the quest already exists.
@@ -172,7 +221,7 @@ func (h *Handler) HistoryUndo(w http.ResponseWriter, r *http.Request) {
 		h.handleError(w, r, "HistoryUndo: encoding the result", "Could not undo that change", "error", err)
 		return
 	}
-	w.Header().Set("Hx-Trigger", string(event))
+	w.Header().Set("Hx-Trigger", asciiJSON(event))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -200,8 +249,44 @@ func (h *Handler) redirectUndoable(w http.ResponseWriter, r *http.Request, path,
 		if err != nil {
 			h.logger.ErrorContext(r.Context(), "redirectUndoable: encoding the offer", "error", err)
 		} else {
-			w.Header().Set("Hx-Trigger", string(event))
+			w.Header().Set("Hx-Trigger", asciiJSON(event))
 		}
 	}
 	h.redirect(w, r, path)
+}
+
+// maxBMP is the last rune JSON can write as a single \u escape.
+const maxBMP = 0xFFFF
+
+// asciiJSON escapes everything past ASCII, because browsers read header bytes
+// as Latin-1 and would garble the curly quotes around names.
+func asciiJSON(encoded []byte) string {
+	var out strings.Builder
+	for _, r := range string(encoded) {
+		switch {
+		case r < utf8.RuneSelf:
+			out.WriteRune(r)
+		case r > maxBMP:
+			high, low := utf16.EncodeRune(r)
+			fmt.Fprintf(&out, `\u%04x\u%04x`, high, low)
+		default:
+			fmt.Fprintf(&out, `\u%04x`, r)
+		}
+	}
+	return out.String()
+}
+
+// blockedNote is the row's one line. The full reason, with what to do about it,
+// shows when the row is opened and in a refused undo.
+func blockedNote(reason string) string {
+	switch reason {
+	case services.ReasonChangedAgain:
+		return "Blocked by a later change ({time})."
+	case services.ReasonChangedInside:
+		return "Blocked by a change inside an objective ({time})."
+	case services.ReasonChangedOnQuest:
+		return "Blocked by a change on the quest page ({time})."
+	default:
+		return reason
+	}
 }

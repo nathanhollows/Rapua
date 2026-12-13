@@ -2,6 +2,7 @@ package server //nolint:testpackage // The router is assembled by an unexported 
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -321,8 +322,9 @@ func TestHistoryRoutes_TheListIsServedForTheOpenGame(t *testing.T) {
 	rec := h.request(http.MethodGet, "/admin/history", nil)
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Contains(t, rec.Body.String(), "Renamed it to “Pick a parrot”")
-	assert.Contains(t, rec.Body.String(), "History starts here")
+	assert.Contains(t, rec.Body.String(), "Renamed <b>Pick a bird</b> to <b>Pick a parrot</b>",
+		"one sentence naming both, with no heading above it")
+	assert.Contains(t, rec.Body.String(), "data-history-start")
 }
 
 func TestHistoryRoutes_AnObjectivesListIsOnlyItsOwn(t *testing.T) {
@@ -408,12 +410,26 @@ func TestHistoryRoutes_QuickEditsToOneFieldAreOneRow(t *testing.T) {
 		})
 	}
 
-	body := h.request(http.MethodGet, "/admin/history", nil).Body.String()
+	objectives, err := repositories.NewObjectiveRepository(h.dbc).FindByQuestID(context.Background(), h.questID)
+	require.NoError(t, err)
+	var birdID string
+	for _, objective := range objectives {
+		if objective.ParentID != "" {
+			birdID = objective.ID
+		}
+	}
+
+	body := h.request(http.MethodGet, "/admin/history?objective="+url.QueryEscape(birdID), nil).Body.String()
 
 	assert.Contains(t, body, ">2 edits<")
 	assert.Contains(t, body, "“AB”")
 	assert.Contains(t, body, "“A”")
-	assert.Equal(t, 1, strings.Count(body, "data-history-row")-1, "the burst is one row, beside where the log begins")
+	assert.Equal(t, 1, strings.Count(body, "data-history-row"), "the burst is one row")
+
+	quest := h.request(http.MethodGet, "/admin/history", nil).Body.String()
+	assert.NotContains(t, quest, "“AB”", "the quest page does not list text it does not show")
+	assert.Equal(t, 0, strings.Count(quest, "data-history-row"))
+	assert.Equal(t, 1, strings.Count(quest, "data-history-start"), "only where the log begins")
 }
 
 func TestHistoryRoutes_ARenameComesBackWithItsPreview(t *testing.T) {
@@ -669,12 +685,21 @@ func TestHistoryRoutes_UndoPutsTheEditBackAndTellsThePage(t *testing.T) {
 	assert.Equal(t, "Pick a bird", h.birdTitle())
 	trigger := rec.Header().Get("Hx-Trigger")
 	assert.Contains(t, trigger, "history-undone")
-	assert.Contains(t, trigger, "Undid: Renamed it to")
+	var event struct {
+		Undone struct {
+			Summary string `json:"summary"`
+		} `json:"history-undone"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(trigger), &event))
+	assert.Equal(t, "Undid: Renamed “Pick a bird” to “Pick a parrot”", event.Undone.Summary,
+		"the drawer's note names what it undid")
+	assert.NotContains(t, trigger, "“", "header bytes are read as Latin-1, so names travel escaped")
 
 	list := h.request(http.MethodGet, "/admin/history", nil).Body.String()
 	assert.Contains(t, list, "Undone", "said on the change itself")
 	assert.NotContains(t, list, "Undid:", "and not as a row of its own")
-	assert.Equal(t, 2, strings.Count(list, "data-history-row"), "the change, and where the log begins")
+	assert.Equal(t, 1, strings.Count(list, "data-history-row"), "the change")
+	assert.Contains(t, list, "data-history-start", "and where the log begins")
 	assert.Contains(t, list, `data-verb="Redo"`, "acting on it is a redo")
 }
 
