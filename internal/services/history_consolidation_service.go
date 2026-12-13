@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
 	"time"
 
 	"github.com/nathanhollows/Rapua/v8/game"
@@ -30,6 +31,7 @@ type ConsolidationStats struct {
 
 type HistoryConsolidationService struct {
 	editRepo   repositories.QuestEditRepository
+	events     repositories.RunEventRepository
 	transactor db.Transactor
 	history    *HistoryService
 	logger     *slog.Logger
@@ -38,12 +40,13 @@ type HistoryConsolidationService struct {
 
 func NewHistoryConsolidationService(
 	editRepo repositories.QuestEditRepository,
+	events repositories.RunEventRepository,
 	transactor db.Transactor,
 	history *HistoryService,
 	logger *slog.Logger,
 ) *HistoryConsolidationService {
 	return &HistoryConsolidationService{
-		editRepo: editRepo, transactor: transactor, history: history, logger: logger, now: time.Now,
+		editRepo: editRepo, events: events, transactor: transactor, history: history, logger: logger, now: time.Now,
 	}
 }
 
@@ -84,6 +87,31 @@ func (s *HistoryConsolidationService) ConsolidateQuest(
 		return ConsolidationStats{}, nil
 	}
 
+	book, rows := readLog(edits)
+	stacks := settledStacks(rows, s.now().Add(-recentWindow))
+	if len(stacks) == 0 {
+		return ConsolidationStats{}, nil
+	}
+	from, to := spanOf(stacks, book)
+	played, err := s.events.TimesBetween(ctx, questID, from, to)
+	if err != nil {
+		return ConsolidationStats{}, fmt.Errorf("reading when teams played: %w", err)
+	}
+
+	plan := s.plan(stacks, book, played)
+	if len(plan.merges) == 0 && len(plan.deletes) == 0 {
+		return ConsolidationStats{}, nil
+	}
+
+	if err := s.apply(ctx, plan); err != nil {
+		return ConsolidationStats{}, err
+	}
+	return ConsolidationStats{Merged: len(plan.merges), Deleted: len(plan.deletes)}, nil
+}
+
+// readLog expects edits newest first. Protected entries get no stack key, so
+// they join no stack.
+func readLog(edits []models.QuestEdit) (ledger, []HistoryEntry) {
 	// The recorded document points at the newest entry, and "Undid: ..." rows
 	// need both ends of an undo.
 	protected := map[int64]bool{edits[0].ID: true}
@@ -96,49 +124,45 @@ func (s *HistoryConsolidationService) ConsolidateQuest(
 			protected[edits[i].ID] = true
 			protected[*edits[i].Undoes] = true
 		}
-		// Its changes are a first step, not a net change, so they compose with nothing.
+		// Holds a first step, not a net change, so it composes with nothing.
 		if edits[i].Abandoned {
 			protected[edits[i].ID] = true
 		}
 	}
 
-	changesOf := make(map[int64][]game.Change, len(edits))
-	startOf := make(map[int64]time.Time, len(edits))
+	book := ledger{
+		changes: make(map[int64][]game.Change, len(edits)),
+		start:   make(map[int64]time.Time, len(edits)),
+		end:     make(map[int64]time.Time, len(edits)),
+		merged:  make(map[int64]int, len(edits)),
+	}
 	rows := make([]HistoryEntry, 0, len(edits))
 	for i := range edits {
-		startOf[edits[i].ID] = edits[i].CreatedAt
+		id := edits[i].ID
+		book.end[id] = edits[i].CreatedAt
+		book.start[id] = edits[i].CreatedAt
 		if !edits[i].FirstAt.IsZero() {
-			startOf[edits[i].ID] = edits[i].FirstAt
+			book.start[id] = edits[i].FirstAt
 		}
+		book.merged[id] = max(edits[i].Merged, 1)
 
 		var changes []game.Change
 		// Merging an unreadable entry would lose it.
 		if err := json.Unmarshal(edits[i].Changes, &changes); err != nil {
-			protected[edits[i].ID] = true
+			protected[id] = true
 		}
-		changesOf[edits[i].ID] = changes
+		book.changes[id] = changes
 
 		row := HistoryEntry{
-			ID: edits[i].ID, IDs: []int64{edits[i].ID}, At: edits[i].CreatedAt, UserID: edits[i].UserID,
-			oldest: edits[i].CreatedAt, Merged: max(edits[i].Merged, 1),
+			ID: id, IDs: []int64{id}, At: edits[i].CreatedAt, UserID: edits[i].UserID,
+			oldest: edits[i].CreatedAt, Merged: book.merged[id],
 		}
-		// No key keeps protected entries out of every stack.
-		if !protected[edits[i].ID] {
+		if !protected[id] {
 			row.key = stackKey(changes)
 		}
 		rows = append(rows, row)
 	}
-
-	now := s.now()
-	plan := s.plan(rows, changesOf, startOf, now.Add(-recentWindow))
-	if len(plan.merges) == 0 && len(plan.deletes) == 0 {
-		return ConsolidationStats{}, nil
-	}
-
-	if err := s.apply(ctx, plan); err != nil {
-		return ConsolidationStats{}, err
-	}
-	return ConsolidationStats{Merged: len(plan.merges), Deleted: len(plan.deletes)}, nil
+	return book, rows
 }
 
 type merge struct {
@@ -154,34 +178,87 @@ type consolidation struct {
 	deletes []int64
 }
 
-// plan expects rows newest first. A burst reaching into the recent window is
-// left whole rather than split.
-//
-// The kept entry is the run's newest, so ordering by id still says what was
-// finished first and firstAt says what was started first.
+type ledger struct {
+	changes map[int64][]game.Change
+	start   map[int64]time.Time
+	end     map[int64]time.Time
+	merged  map[int64]int
+}
+
+// settledStacks leaves a burst reaching into the recent window whole rather
+// than splitting it.
+func settledStacks(rows []HistoryEntry, settledBefore time.Time) []HistoryEntry {
+	var stacks []HistoryEntry
+	for _, row := range stackEntries(rows, consolidationGap) {
+		if len(row.IDs) > 1 && row.At.Before(settledBefore) {
+			stacks = append(stacks, row)
+		}
+	}
+	return stacks
+}
+
+// spanOf bounds the event lookup, so already merged history costs nothing.
+func spanOf(stacks []HistoryEntry, book ledger) (time.Time, time.Time) {
+	from, to := book.end[stacks[0].IDs[len(stacks[0].IDs)-1]], stacks[0].At
+	for _, stack := range stacks[1:] {
+		if oldest := book.end[stack.IDs[len(stack.IDs)-1]]; oldest.Before(from) {
+			from = oldest
+		}
+		if stack.At.After(to) {
+			to = stack.At
+		}
+	}
+	return from, to
+}
+
+// splitAtPlay cuts a stack wherever a team played between two edits, so the
+// history can still say what the team saw. Ids are newest first, played oldest.
+func splitAtPlay(ids []int64, book ledger, played []time.Time) [][]int64 {
+	var runs [][]int64
+	current := []int64{ids[0]}
+	for i := 1; i < len(ids); i++ {
+		older, newer := ids[i], ids[i-1]
+		// An event at the older edit's own time saw it.
+		next := sort.Search(len(played), func(j int) bool { return !played[j].Before(book.end[older]) })
+		if next < len(played) && played[next].Before(book.end[newer]) {
+			runs = append(runs, current)
+			current = nil
+		}
+		current = append(current, older)
+	}
+	return append(runs, current)
+}
+
+// plan keeps each run's newest entry, so id order says what was finished
+// first and firstAt what was started first.
 func (s *HistoryConsolidationService) plan(
-	rows []HistoryEntry, changesOf map[int64][]game.Change, startOf map[int64]time.Time, settledBefore time.Time,
+	stacks []HistoryEntry, book ledger, played []time.Time,
 ) consolidation {
 	var plan consolidation
-	for _, row := range stackEntries(rows, consolidationGap) {
-		if len(row.IDs) < 2 || !row.At.Before(settledBefore) {
-			continue
-		}
+	for _, stack := range stacks {
+		for _, ids := range splitAtPlay(stack.IDs, book, played) {
+			if len(ids) == 1 {
+				continue
+			}
 
-		oldest := row.IDs[len(row.IDs)-1]
-		run := make([][]game.Change, 0, len(row.IDs))
-		for i := len(row.IDs) - 1; i >= 0; i-- {
-			run = append(run, changesOf[row.IDs[i]])
-		}
-		m := merge{keep: row.ID, changes: game.ComposeChanges(run...), merged: row.Merged, firstAt: startOf[oldest]}
+			oldest := ids[len(ids)-1]
+			run := make([][]game.Change, 0, len(ids))
+			merged := 0
+			for i := len(ids) - 1; i >= 0; i-- {
+				run = append(run, book.changes[ids[i]])
+				merged += book.merged[ids[i]]
+			}
+			m := merge{
+				keep: ids[0], changes: game.ComposeChanges(run...), merged: merged, firstAt: book.start[oldest],
+			}
 
-		// A run that came to nothing is still a change the author tried, so
-		// its first step stands in for it.
-		if len(m.changes) == 0 {
-			m.changes, m.abandoned = changesOf[oldest], true
+			// A run that came to nothing was still tried, so its first step stands in.
+			if len(m.changes) == 0 {
+				m.changes, m.abandoned = book.changes[oldest], true
+			}
+			plan.merges = append(plan.merges, m)
+			plan.deletes = append(plan.deletes, ids[1:]...)
 		}
-		plan.merges = append(plan.merges, m)
-		plan.deletes = append(plan.deletes, row.IDs[1:]...)
 	}
 	return plan
 }

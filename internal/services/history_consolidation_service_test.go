@@ -9,6 +9,7 @@ import (
 
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
+	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/stretchr/testify/assert"
@@ -18,16 +19,35 @@ import (
 type consolidationHarness struct {
 	*historyHarness
 	consolidation *services.HistoryConsolidationService
+	events        repositories.RunEventRepository
+	runCode       string
 }
 
 func newConsolidationHarness(t *testing.T) (*consolidationHarness, func()) {
 	t.Helper()
 	h, cleanup := newHistoryHarness(t)
-	ch := &consolidationHarness{historyHarness: h}
+	ch := &consolidationHarness{historyHarness: h, events: repositories.NewRunEventRepository(h.dbc)}
 	ch.consolidation = services.NewHistoryConsolidationService(
-		h.edits, db.NewTransactor(h.dbc), h.history, slog.New(slog.DiscardHandler),
+		h.edits, ch.events, db.NewTransactor(h.dbc), h.history, slog.New(slog.DiscardHandler),
 	)
 	return ch, cleanup
+}
+
+// played records a team doing something in the quest that long ago.
+func (h *consolidationHarness) played(age time.Duration) {
+	h.t.Helper()
+	ctx := context.Background()
+	if h.runCode == "" {
+		h.runCode = "PLAYED"
+		_, err := h.dbc.NewInsert().Model(&models.Run{
+			ID: "run-played", Code: h.runCode, Name: "Team", QuestID: h.questID,
+		}).Exec(ctx)
+		require.NoError(h.t, err)
+	}
+	require.NoError(h.t, h.events.Record(ctx, &models.RunEvent{
+		RunCode: h.runCode, QuestID: h.questID, Type: models.EventObjectiveViewed,
+		CreatedAt: time.Now().UTC().Add(-age),
+	}))
 }
 
 type entry struct {
@@ -431,4 +451,48 @@ func TestConsolidation_AQuestWithNothingOldIsLeftAlone(t *testing.T) {
 	require.NoError(t, h.consolidation.Run(context.Background()))
 
 	assert.Len(t, h.stored(), 2)
+}
+
+func TestConsolidation_PlayBetweenTwoEditsSplitsTheBurst(t *testing.T) {
+	h, cleanup := newConsolidationHarness(t)
+	defer cleanup()
+	ids := h.burst(settled, "a", "ab", "abc")
+	h.played(settled + 7*time.Second)
+	h.newest()
+
+	stats := h.consolidate()
+
+	assert.Equal(t, services.ConsolidationStats{Merged: 1, Deleted: 1}, stats)
+	stored := h.stored()
+	require.Contains(t, stored, ids[0], "the edit the team played against stands alone")
+	assert.Equal(t, 1, stored[ids[0]].Merged)
+	assert.NotContains(t, stored, ids[1])
+	require.Contains(t, stored, ids[2])
+	assert.Equal(t, 2, stored[ids[2]].Merged)
+}
+
+func TestConsolidation_PlayOutsideABurstLeavesItWhole(t *testing.T) {
+	h, cleanup := newConsolidationHarness(t)
+	defer cleanup()
+	ids := h.burst(settled, "a", "ab", "abc")
+	h.played(settled + 30*time.Second)
+	h.played(settled - 30*time.Second)
+	h.newest()
+
+	stats := h.consolidate()
+
+	assert.Equal(t, services.ConsolidationStats{Merged: 1, Deleted: 2}, stats)
+	assert.Equal(t, 3, h.stored()[ids[2]].Merged)
+}
+
+func TestConsolidation_PlayInEveryGapLeavesEveryEdit(t *testing.T) {
+	h, cleanup := newConsolidationHarness(t)
+	defer cleanup()
+	h.burst(settled, "a", "ab", "abc")
+	h.played(settled + 7*time.Second)
+	h.played(settled + 2*time.Second)
+	h.newest()
+
+	assert.Zero(t, h.consolidate())
+	assert.Len(t, h.stored(), 4)
 }

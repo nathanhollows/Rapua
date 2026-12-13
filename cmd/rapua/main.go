@@ -172,7 +172,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	historyService := services.NewHistoryService(questEditRepo, exportService, importService, transactor, logger)
 
 	historyConsolidationService := services.NewHistoryConsolidationService(
-		questEditRepo, transactor, historyService, logger,
+		questEditRepo, runEventRepo, transactor, historyService, logger,
 	)
 
 	sessions.Start()

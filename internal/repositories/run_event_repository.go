@@ -35,6 +35,9 @@ type RunEventRepository interface {
 		ctx context.Context, questID string, types []models.EventType, since time.Time,
 	) (map[string][]time.Time, error)
 
+	// TimesBetween is oldest first, from inclusive and to exclusive.
+	TimesBetween(ctx context.Context, questID string, from, to time.Time) ([]time.Time, error)
+
 	// RunCompleted reports whether the run has recorded its completion, for
 	// callers with no transaction and no race to lose.
 	RunCompleted(ctx context.Context, runCode string) (bool, error)
@@ -178,6 +181,24 @@ func (r *runEventRepository) TimesByType(
 
 	for _, event := range events {
 		times[event.RunCode] = append(times[event.RunCode], event.CreatedAt)
+	}
+	return times, nil
+}
+
+func (r *runEventRepository) TimesBetween(
+	ctx context.Context, questID string, from, to time.Time,
+) ([]time.Time, error) {
+	var times []time.Time
+	err := r.db.NewSelect().
+		Model((*models.RunEvent)(nil)).
+		Column("created_at").
+		Where("quest_id = ?", questID).
+		Where("created_at >= ?", from).
+		Where("created_at < ?", to).
+		Order("created_at").
+		Scan(ctx, &times)
+	if err != nil {
+		return nil, err
 	}
 	return times, nil
 }

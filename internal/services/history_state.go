@@ -27,7 +27,8 @@ func (e *RewindError) Error() string {
 }
 
 // StateAt reverses later entries from the current quest, as old documents are
-// not kept. A consolidated entry counts as made at its newest edit.
+// not kept. A consolidated entry counts as made at its newest edit, which is
+// exact whenever a team played, as consolidation never merges across play.
 func (s *HistoryService) StateAt(ctx context.Context, questID string, at time.Time) (*game.GameDoc, error) {
 	// No edit may land between reading the quest and the log.
 	unlock := s.Lock(questID)
@@ -57,6 +58,10 @@ func (s *HistoryService) StateAt(ctx context.Context, questID string, at time.Ti
 	for i := range entries {
 		if !entries[i].CreatedAt.After(at) {
 			break
+		}
+		// Its step was put back, so the game never kept it.
+		if entries[i].Abandoned {
+			continue
 		}
 		doc, err = rewindEntry(doc, &entries[i])
 		if err != nil {

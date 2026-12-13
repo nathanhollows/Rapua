@@ -8,6 +8,7 @@ import (
 
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
+	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -180,4 +181,27 @@ func TestStateAt_ALogBegunAgainCannotBeRewoundPast(t *testing.T) {
 	var refused *services.RewindError
 	require.ErrorAs(t, err, &refused)
 	assert.Contains(t, refused.Reason, "begun again")
+}
+
+func TestStateAt_APutBackRunIsSteppedOver(t *testing.T) {
+	h, cleanup := newHistoryHarness(t)
+	defer cleanup()
+	ctx := context.Background()
+	h.request(h.userID, titleEditTo("Pick a parrot"))
+	at := time.Now().UTC()
+	_, then := exportBytes(t, h)
+	time.Sleep(4 * time.Millisecond)
+	tried, err := json.Marshal([]game.Change{{
+		Kind: game.ChangeSetting, Field: game.SettingName, Before: "The zoo trip", After: "The reef trip",
+	}})
+	require.NoError(t, err)
+	require.NoError(t, h.edits.Create(ctx, &models.QuestEdit{
+		QuestID: h.questID, UserID: h.userID, CreatedAt: time.Now().UTC(), Hash: "h",
+		Changes: tried, Merged: 2, Abandoned: true,
+	}))
+
+	rebuilt, err := h.history.StateAt(ctx, h.questID, at)
+
+	require.NoError(t, err)
+	assert.Equal(t, then, marshalDoc(t, rebuilt))
 }
