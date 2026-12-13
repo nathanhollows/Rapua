@@ -41,6 +41,16 @@ func getPolicy() *bluemonday.Policy {
 	return policy
 }
 
+// youtubeEmbed matches src only, so links stay as written. Sanitized output
+// always double-quotes attributes.
+var youtubeEmbed = regexp.MustCompile(`src="https?://(?:www\.)?youtube\.com/embed/`)
+
+// privateEmbeds keeps YouTube out of a player's browser until a video is
+// played. Rewriting on render leaves the stored URL alone, so authors never see it.
+func privateEmbeds(sanitized []byte) []byte {
+	return youtubeEmbed.ReplaceAll(sanitized, []byte(`src="https://www.youtube-nocookie.com/embed/`))
+}
+
 // SanitizeHTML sanitizes HTML using the shared bluemonday policy.
 func SanitizeHTML(input []byte) []byte {
 	return getPolicy().SanitizeBytes(input)
@@ -74,7 +84,7 @@ func MarkdownToHTML(s string, logger *slog.Logger) (template.HTML, error) {
 	}
 
 	// #nosec G203 - SanitizeHTML uses bluemonday to sanitize, safe from XSS
-	return template.HTML(SanitizeHTML(buf.Bytes())), nil
+	return template.HTML(privateEmbeds(SanitizeHTML(buf.Bytes()))), nil
 }
 
 // MarkdownToHTMLFull converts markdown to sanitized HTML using the full GFM
@@ -109,5 +119,5 @@ func MarkdownToHTMLFull(s string) (template.HTML, error) {
 	}
 
 	//nolint:gosec // HTML is sanitized with bluemonday policy
-	return template.HTML(SanitizeHTML(buf.Bytes())), nil
+	return template.HTML(privateEmbeds(SanitizeHTML(buf.Bytes()))), nil
 }

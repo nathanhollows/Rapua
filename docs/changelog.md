@@ -22,7 +22,8 @@ Every edit to a quest can now be undone.
 ### Changed
 
 - Files uploaded to a deleted block are kept until the team or quest is deleted, so restoring the block brings them back.
-- Turndown and hyperscript are served by Rapua instead of unpkg.
+- YouTube videos play from YouTube's privacy-enhanced domain, which stores nothing in a player's browser until the video is played. Existing videos switch over without any change to the game.
+- Turndown, hyperscript and Charts.css are served by Rapua instead of unpkg and jsDelivr.
 
 ### Fixed
 
