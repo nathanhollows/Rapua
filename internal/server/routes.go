@@ -409,14 +409,21 @@ func setupPublicRoutes(
 	router.NotFound(publicHandler.NotFound)
 }
 
+// editRecording is a type, not a closure, so its wrap has one code pointer on
+// every route and a test can find which routes record their edits.
+type editRecording struct {
+	logger  *slog.Logger
+	history middlewares.QuestEditRecorder
+	questOf middlewares.QuestOf
+}
+
+func (e editRecording) wrap(next http.Handler) http.Handler {
+	return middlewares.RecordQuestEdits(e.logger, e.history, e.questOf, next)
+}
+
 func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admin.Handler) {
-	recordEdits := func(questOf middlewares.QuestOf) func(http.Handler) http.Handler {
-		return func(next http.Handler) http.Handler {
-			return middlewares.RecordQuestEdits(logger, adminHandler.GetHistoryService(), questOf, next)
-		}
-	}
-	recordOpenQuest := recordEdits(middlewares.CurrentQuest)
-	recordNamedQuest := recordEdits(adminHandler.QuestInURL)
+	recordOpenQuest := editRecording{logger, adminHandler.GetHistoryService(), middlewares.CurrentQuest}.wrap
+	recordNamedQuest := editRecording{logger, adminHandler.GetHistoryService(), adminHandler.QuestInURL}.wrap
 
 	router.Route("/admin", func(r chi.Router) {
 		r.Use(func(next http.Handler) http.Handler {
@@ -431,7 +438,7 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 
 		r.Get("/", adminHandler.Activity)
 		r.Get("/history", adminHandler.History)
-		// Not wrapped in recordEdits: undo records itself and takes the same lock.
+		// Not wrapped in editRecording: undo records itself and takes the same lock.
 		r.Group(func(r chi.Router) {
 			r.Use(func(next http.Handler) http.Handler {
 				return middlewares.QuestEditableMiddleware(logger, adminHandler.QuestRunningToast, next)
