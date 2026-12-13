@@ -52,8 +52,11 @@ func RecordQuestEdits(
 		// A client that gives up must not leave its edit out of the log.
 		ctx := context.WithoutCancel(r.Context())
 
+		// Refusing the edit instead would lock the author out of any quest that
+		// cannot be exported, so a failure only costs this edit its undo.
 		if err := recorder.EnsureBaseline(ctx, questID, user.ID); err != nil {
-			logger.ErrorContext(ctx, "history: beginning the log", "quest_id", questID, "error", err)
+			logger.ErrorContext(ctx, "history: beginning the log; this edit cannot be undone",
+				"quest_id", questID, "error", err)
 		}
 		next.ServeHTTP(w, r)
 		if _, err := recorder.Record(ctx, questID, user.ID); err != nil {
