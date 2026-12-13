@@ -2,6 +2,7 @@ package templates
 
 import (
 	"fmt"
+	"github.com/nathanhollows/Rapua/v8/internal/assets"
 	"github.com/nathanhollows/Rapua/v8/internal/config"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/models"
@@ -48,7 +49,7 @@ templ SettingsCreditUsage(freeCredits, paidCredits, recurring int, topups []mode
 						<input class="join-item btn btn-sm" type="radio" name="period" value="year" if period == "year" { checked } aria-label="Year" autocomplete="off"/>
 					</form>
 				</h2>
-				<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/charts.css/dist/charts.min.css"/>
+				<link rel="stylesheet" href={ assets.URL("/static/css/charts-1.2.0.min.css") }/>
 				<div id="my-chart">
 					@CreditUsageChart(usage, period)
 				</div>
