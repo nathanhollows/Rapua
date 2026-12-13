@@ -11,6 +11,7 @@ import (
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
+	"github.com/nathanhollows/Rapua/v8/models"
 )
 
 const (
@@ -95,11 +96,21 @@ func (s *HistoryConsolidationService) ConsolidateQuest(
 			protected[edits[i].ID] = true
 			protected[*edits[i].Undoes] = true
 		}
+		// Its changes are a first step, not a net change, so they compose with nothing.
+		if edits[i].Abandoned {
+			protected[edits[i].ID] = true
+		}
 	}
 
 	changesOf := make(map[int64][]game.Change, len(edits))
+	startOf := make(map[int64]time.Time, len(edits))
 	rows := make([]HistoryEntry, 0, len(edits))
 	for i := range edits {
+		startOf[edits[i].ID] = edits[i].CreatedAt
+		if !edits[i].FirstAt.IsZero() {
+			startOf[edits[i].ID] = edits[i].FirstAt
+		}
+
 		var changes []game.Change
 		// Merging an unreadable entry would lose it.
 		if err := json.Unmarshal(edits[i].Changes, &changes); err != nil {
@@ -119,7 +130,7 @@ func (s *HistoryConsolidationService) ConsolidateQuest(
 	}
 
 	now := s.now()
-	plan := s.plan(rows, changesOf, now.Add(-recentWindow))
+	plan := s.plan(rows, changesOf, startOf, now.Add(-recentWindow))
 	if len(plan.merges) == 0 && len(plan.deletes) == 0 {
 		return ConsolidationStats{}, nil
 	}
@@ -131,9 +142,11 @@ func (s *HistoryConsolidationService) ConsolidateQuest(
 }
 
 type merge struct {
-	keep    int64
-	changes []game.Change
-	merged  int
+	keep      int64
+	changes   []game.Change
+	merged    int
+	firstAt   time.Time
+	abandoned bool
 }
 
 type consolidation struct {
@@ -143,8 +156,11 @@ type consolidation struct {
 
 // plan expects rows newest first. A burst reaching into the recent window is
 // left whole rather than split.
+//
+// The kept entry is the run's newest, so ordering by id still says what was
+// finished first and firstAt says what was started first.
 func (s *HistoryConsolidationService) plan(
-	rows []HistoryEntry, changesOf map[int64][]game.Change, settledBefore time.Time,
+	rows []HistoryEntry, changesOf map[int64][]game.Change, startOf map[int64]time.Time, settledBefore time.Time,
 ) consolidation {
 	var plan consolidation
 	for _, row := range stackEntries(rows, consolidationGap) {
@@ -152,17 +168,19 @@ func (s *HistoryConsolidationService) plan(
 			continue
 		}
 
+		oldest := row.IDs[len(row.IDs)-1]
 		run := make([][]game.Change, 0, len(row.IDs))
 		for i := len(row.IDs) - 1; i >= 0; i-- {
 			run = append(run, changesOf[row.IDs[i]])
 		}
-		composed := game.ComposeChanges(run...)
+		m := merge{keep: row.ID, changes: game.ComposeChanges(run...), merged: row.Merged, firstAt: startOf[oldest]}
 
-		if len(composed) == 0 {
-			plan.deletes = append(plan.deletes, row.IDs...)
-			continue
+		// A run that came to nothing is still a change the author tried, so
+		// its first step stands in for it.
+		if len(m.changes) == 0 {
+			m.changes, m.abandoned = changesOf[oldest], true
 		}
-		plan.merges = append(plan.merges, merge{keep: row.ID, changes: composed, merged: row.Merged})
+		plan.merges = append(plan.merges, m)
 		plan.deletes = append(plan.deletes, row.IDs[1:]...)
 	}
 	return plan
@@ -186,7 +204,10 @@ func (s *HistoryConsolidationService) apply(ctx context.Context, plan consolidat
 		if err != nil {
 			return fail("encoding merged changes", err)
 		}
-		if err := s.editRepo.UpdateMergedTx(ctx, tx, m.keep, encoded, m.merged); err != nil {
+		edit := &models.QuestEdit{
+			ID: m.keep, Changes: encoded, Merged: m.merged, FirstAt: m.firstAt, Abandoned: m.abandoned,
+		}
+		if err := s.editRepo.UpdateMergedTx(ctx, tx, edit); err != nil {
 			return fail("updating merged entry", err)
 		}
 	}

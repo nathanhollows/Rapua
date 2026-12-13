@@ -180,7 +180,14 @@ func TestQuestEditRepository_ConsolidationRewritesAndDeletes(t *testing.T) {
 
 	tx, err := db.NewTransactor(dbc).BeginTx(ctx, nil)
 	require.NoError(t, err)
-	require.NoError(t, repo.UpdateMergedTx(ctx, tx, before[0].ID, json.RawMessage(`[{"kind":"field"}]`), 7))
+	firstAt := before[0].CreatedAt.Add(-time.Hour).Truncate(time.Second)
+	merged := before[0]
+	merged.Changes = json.RawMessage(`[{"kind":"field"}]`)
+	merged.Merged = 7
+	merged.FirstAt = firstAt
+	merged.Abandoned = true
+	merged.Hash = "ignored"
+	require.NoError(t, repo.UpdateMergedTx(ctx, tx, &merged))
 	require.NoError(t, repo.DeleteTx(ctx, tx, []int64{before[2].ID}))
 	require.NoError(t, tx.Commit())
 
@@ -189,6 +196,9 @@ func TestQuestEditRepository_ConsolidationRewritesAndDeletes(t *testing.T) {
 	require.Len(t, after, 3)
 	assert.Equal(t, 7, after[0].Merged)
 	assert.JSONEq(t, `[{"kind":"field"}]`, string(after[0].Changes))
+	assert.True(t, firstAt.Equal(after[0].FirstAt), "first_at: got %v", after[0].FirstAt)
+	assert.True(t, after[0].Abandoned)
+	assert.Equal(t, before[0].Hash, after[0].Hash, "only the merge's own columns are written")
 	for _, edit := range after {
 		assert.NotEqual(t, before[2].ID, edit.ID)
 	}

@@ -37,6 +37,11 @@ func (s *HistoryService) rows(ctx context.Context, questID string) ([]HistoryEnt
 
 	entries := make([]HistoryEntry, 0, len(edits))
 	for i := range edits {
+		// Before consolidation the same run shows as a row that changed nothing,
+		// which offers no undo either, so leaving it out loses the reader nothing.
+		if edits[i].Abandoned {
+			continue
+		}
 		var changes []game.Change
 		if err := json.Unmarshal(edits[i].Changes, &changes); err != nil {
 			// One unreadable entry should not hide the rest of the log.

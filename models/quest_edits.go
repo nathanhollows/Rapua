@@ -19,6 +19,13 @@ type QuestEdit struct {
 	Undoes  *int64          `bun:"undoes"`
 	// Merged exceeds one when consolidation has folded edits into this entry.
 	Merged int `bun:"merged,nullzero,notnull,default:1"`
+	// FirstAt is when a merged entry's first edit was made, as CreatedAt is its
+	// last. It is zero for an entry that was never merged.
+	FirstAt time.Time `bun:"first_at,nullzero"`
+	// Abandoned marks a run its author put back as it was. Changes then holds
+	// the run's first step, so what was tried is still known, and the history
+	// leaves it out as there is nothing to undo.
+	Abandoned bool `bun:"abandoned,notnull,default:false"`
 	// Note describes an entry with no changes.
 	Note string `bun:"note,notnull,type:varchar(255)"`
 }

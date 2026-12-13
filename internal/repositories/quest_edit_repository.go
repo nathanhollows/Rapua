@@ -3,7 +3,6 @@ package repositories
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -21,7 +20,8 @@ type QuestEditRepository interface {
 	List(ctx context.Context, questID string, limit int) ([]models.QuestEdit, error)
 
 	QuestIDsWithEditsBefore(ctx context.Context, before time.Time) ([]string, error)
-	UpdateMergedTx(ctx context.Context, tx *bun.Tx, id int64, changes json.RawMessage, merged int) error
+	// UpdateMergedTx writes Changes, Merged, FirstAt and Abandoned onto the entry with edit.ID.
+	UpdateMergedTx(ctx context.Context, tx *bun.Tx, edit *models.QuestEdit) error
 	DeleteTx(ctx context.Context, tx *bun.Tx, ids []int64) error
 }
 
@@ -95,14 +95,11 @@ func (r *questEditRepository) QuestIDsWithEditsBefore(ctx context.Context, befor
 	return ids, nil
 }
 
-func (r *questEditRepository) UpdateMergedTx(
-	ctx context.Context, tx *bun.Tx, id int64, changes json.RawMessage, merged int,
-) error {
+func (r *questEditRepository) UpdateMergedTx(ctx context.Context, tx *bun.Tx, edit *models.QuestEdit) error {
 	_, err := tx.NewUpdate().
-		Model((*models.QuestEdit)(nil)).
-		Set("changes = ?", string(changes)).
-		Set("merged = ?", merged).
-		Where("id = ?", id).
+		Model(edit).
+		Column("changes", "merged", "first_at", "abandoned").
+		WherePK().
 		Exec(ctx)
 	return err
 }

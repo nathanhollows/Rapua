@@ -31,12 +31,13 @@ func newConsolidationHarness(t *testing.T) (*consolidationHarness, func()) {
 }
 
 type entry struct {
-	quest   string
-	user    string
-	age     time.Duration
-	changes []game.Change
-	note    string
-	undoes  *int64
+	quest     string
+	user      string
+	age       time.Duration
+	changes   []game.Change
+	note      string
+	undoes    *int64
+	abandoned bool
 }
 
 func (h *consolidationHarness) add(e entry) int64 {
@@ -51,7 +52,7 @@ func (h *consolidationHarness) add(e entry) int64 {
 	require.NoError(h.t, err)
 	edit := &models.QuestEdit{
 		QuestID: e.quest, UserID: e.user, CreatedAt: time.Now().UTC().Add(-e.age),
-		Hash: "h", Changes: encoded, Note: e.note, Undoes: e.undoes,
+		Hash: "h", Changes: encoded, Note: e.note, Undoes: e.undoes, Abandoned: e.abandoned,
 	}
 	require.NoError(h.t, h.edits.Create(context.Background(), edit))
 	return edit.ID
@@ -199,16 +200,80 @@ func TestConsolidation_AnotherAuthorsEditIsNotMergedIn(t *testing.T) {
 	assert.Zero(t, h.consolidate())
 }
 
-func TestConsolidation_ABurstThatUndidItselfLeavesNothingBehind(t *testing.T) {
+func TestConsolidation_AMergedEntryRemembersWhenItsRunBegan(t *testing.T) {
+	h, cleanup := newConsolidationHarness(t)
+	defer cleanup()
+	ids := h.burst(settled, "F", "Fi", "Fin")
+	h.newest()
+	began := h.stored()[ids[0]].CreatedAt
+
+	h.consolidate()
+
+	kept := h.stored()[ids[2]]
+	assert.True(t, began.Equal(kept.FirstAt), "first_at: want %v, got %v", began, kept.FirstAt)
+	assert.True(t, kept.CreatedAt.After(kept.FirstAt), "created_at stays the run's end")
+	assert.False(t, kept.Abandoned)
+}
+
+func TestConsolidation_AnEntryNeverMergedHasNoStart(t *testing.T) {
+	h, cleanup := newConsolidationHarness(t)
+	defer cleanup()
+	lone := h.add(entry{age: settled, changes: typedChange("a")})
+	h.newest()
+
+	h.consolidate()
+
+	assert.True(t, h.stored()[lone].FirstAt.IsZero())
+}
+
+func TestConsolidation_ABurstThatPutItselfBackIsKeptAsWhatWasTried(t *testing.T) {
+	h, cleanup := newConsolidationHarness(t)
+	defer cleanup()
+	ids := h.burst(settled, "F", "Fi", "")
+	h.newest()
+	began := h.stored()[ids[0]].CreatedAt
+
+	stats := h.consolidate()
+
+	assert.Equal(t, services.ConsolidationStats{Merged: 1, Deleted: 2}, stats)
+	stored := h.stored()
+	require.Contains(t, stored, ids[2])
+	kept := stored[ids[2]]
+	assert.True(t, kept.Abandoned)
+	assert.Equal(t, 3, kept.Merged)
+	assert.True(t, began.Equal(kept.FirstAt))
+
+	var changes []game.Change
+	require.NoError(t, json.Unmarshal(kept.Changes, &changes))
+	require.Len(t, changes, 1)
+	assert.Equal(t, "bird", changes[0].Unit, "what was tried")
+	assert.Equal(t, "F", changes[0].After, "the first step")
+}
+
+func TestConsolidation_WhatWasTriedStaysOutOfTheHistory(t *testing.T) {
 	h, cleanup := newConsolidationHarness(t)
 	defer cleanup()
 	h.burst(settled, "F", "")
 	h.newest()
+	h.consolidate()
 
-	stats := h.consolidate()
+	entries, err := h.history.List(context.Background(), h.questID, "")
 
-	assert.Equal(t, services.ConsolidationStats{Deleted: 2}, stats)
-	assert.Len(t, h.stored(), 1, "only the newest entry")
+	require.NoError(t, err)
+	require.Len(t, entries, 1, "only the newest entry")
+}
+
+func TestConsolidation_WhatWasTriedIsNeverMergedAgain(t *testing.T) {
+	h, cleanup := newConsolidationHarness(t)
+	defer cleanup()
+	tried := h.add(entry{age: settled + 10*time.Second, changes: typedChange("a"), abandoned: true})
+	next := h.add(entry{age: settled, changes: typedChange("b")})
+	h.newest()
+
+	assert.Zero(t, h.consolidate())
+	stored := h.stored()
+	assert.Contains(t, stored, tried)
+	assert.Contains(t, stored, next)
 }
 
 func TestConsolidation_TheNewestEntryIsNeverTouchedHoweverOld(t *testing.T) {
