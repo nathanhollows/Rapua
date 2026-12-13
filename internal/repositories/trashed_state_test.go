@@ -132,25 +132,30 @@ func TestTrashedState_ADeletedTeamTakesItsSetAsideAnswersWithIt(t *testing.T) {
 	assert.Equal(t, 1, rig.trashed(t), "only the upload's link, which belongs to no team")
 }
 
-func TestTrashedState_ExpiringLetsGoOfUploadsThatNeverCameBack(t *testing.T) {
+// The orphan cleanup must not take an upload an undo could still bring back,
+// however long ago its block was deleted.
+func TestTrashedState_ASetAsideUploadIsNotAnOrphan(t *testing.T) {
 	rig, uploads := newTrashRig(t)
 	rig.deleteBlock(t)
+	_, err := rig.dbc.NewUpdate().Model((*models.TrashedState)(nil)).
+		Set("trashed_at = ?", time.Now().AddDate(-2, 0, 0)).
+		Where("1 = 1").Exec(context.Background())
+	require.NoError(t, err)
 
-	got, err := uploads.ExpireTrashedState(context.Background(), time.Now().Add(time.Hour))
+	orphans, err := uploads.GetOrphanedUploads(context.Background())
 
 	require.NoError(t, err)
-	require.Len(t, got, 1)
-	assert.Equal(t, rig.upload, got[0].ID)
-	assert.Zero(t, rig.trashed(t))
+	assert.Empty(t, orphans)
+	assert.Equal(t, 2, rig.trashed(t), "the team's answer and the upload's link are both kept")
 }
 
-func TestTrashedState_ExpiringKeepsWhatIsStillRecent(t *testing.T) {
-	rig, uploads := newTrashRig(t)
+func TestTrashedState_ADeletedQuestTakesItsSetAsideUploadLinksWithIt(t *testing.T) {
+	rig, _ := newTrashRig(t)
 	rig.deleteBlock(t)
 
-	got, err := uploads.ExpireTrashedState(context.Background(), time.Now().Add(-time.Hour))
-
+	_, err := rig.dbc.NewDelete().Model((*models.Quest)(nil)).Where("id = ?", rig.questID).
+		Exec(context.Background())
 	require.NoError(t, err)
-	assert.Empty(t, got)
-	assert.Equal(t, 2, rig.trashed(t))
+
+	assert.Zero(t, rig.trashed(t))
 }

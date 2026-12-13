@@ -16,12 +16,12 @@ Every edit to a quest can now be undone.
 
 - **Edit history:** a History button on the quest page and on each objective lists what changed, in plain words. Typing is grouped into one entry.
 - **Undo and redo:** undo any one change without losing what came after it. Pointing at a change first shows what undoing it would do on the page behind. Reordering and moving have to be undone newest first.
-- Deleted objectives and blocks can be restored, along with the progress teams had made on them, for 30 days. After that they still come back, without the progress.
+- Deleted objectives and blocks can be restored, along with the progress teams had made on them.
 - The message after a move, delete or toggle has its own Undo button.
 
 ### Changed
 
-- Files uploaded to a deleted block are kept for 30 days, so restoring the block brings them back.
+- Files uploaded to a deleted block are kept until the team or quest is deleted, so restoring the block brings them back.
 - Turndown and hyperscript are served by Rapua instead of unpkg.
 
 ### Fixed

@@ -7,13 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 )
-
-// trashRetention limits how long an undo can restore uploads and run progress.
-const trashRetention = 30 * 24 * time.Hour
 
 type OrphanedUploadsCleanupService struct {
 	uploadsRepo repositories.UploadsRepository
@@ -34,6 +30,9 @@ func NewOrphanedUploadsCleanupService(
 }
 
 // CleanupOrphanedUploads finds and removes upload records and files for deleted blocks.
+//
+// An upload set aside by a block deletion is left for an undo to bring back:
+// it goes with its run, or with its quest when it belongs to no run.
 func (s *OrphanedUploadsCleanupService) CleanupOrphanedUploads(ctx context.Context) error {
 	s.logger.InfoContext(ctx, "Starting orphaned uploads cleanup")
 
@@ -42,11 +41,6 @@ func (s *OrphanedUploadsCleanupService) CleanupOrphanedUploads(ctx context.Conte
 	if err != nil {
 		return fmt.Errorf("failed to fetch orphaned uploads: %w", err)
 	}
-	expired, err := s.uploadsRepo.ExpireTrashedState(ctx, time.Now().Add(-trashRetention))
-	if err != nil {
-		return fmt.Errorf("failed to expire deleted blocks' state: %w", err)
-	}
-	orphanedUploads = append(orphanedUploads, expired...)
 
 	if len(orphanedUploads) == 0 {
 		s.logger.InfoContext(ctx, "No orphaned uploads found")

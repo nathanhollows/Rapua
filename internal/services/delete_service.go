@@ -180,8 +180,8 @@ func deleteUploadRows(ctx context.Context, tx *bun.Tx, uploads []*models.Upload)
 	return nil
 }
 
-// DeleteBlock keeps run progress and uploads so an undo can restore them. The
-// orphaned uploads cleanup removes them later.
+// DeleteBlock keeps run progress and uploads so an undo can restore them. They
+// go when their run or quest does.
 func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
 	tx, err := s.transactor.BeginTx(ctx, &sql.TxOptions{})
 	if err != nil {
@@ -259,7 +259,6 @@ func (s *DeleteService) DeleteQuest(ctx context.Context, userID, questID string)
 		}
 	}()
 
-	// Before the blocks go: the link to them is cleared when they do.
 	if err = deleteUploadRows(ctx, tx, onBlocks); err != nil {
 		_ = tx.Rollback()
 		return err
