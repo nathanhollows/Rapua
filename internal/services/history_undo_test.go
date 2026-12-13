@@ -42,7 +42,7 @@ func TestUndoing_PutsBackWhatTheEditChanged(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Pick a bird", birdTitle(t, h))
 	assert.False(t, result.Redo)
-	assert.Equal(t, "Undid: Renamed it to “Pick a parrot”", result.Summary)
+	assert.Equal(t, "Undid: Renamed “Pick a bird” to “Pick a parrot”", result.Summary)
 }
 
 func TestUndoing_IsRecordedAsAnEntryThatNamesWhatItUndid(t *testing.T) {
@@ -85,7 +85,7 @@ func TestUndoing_TheUndoIsTheRedo(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, redo.Redo)
 	assert.Equal(t, "Pick a parrot", birdTitle(t, h))
-	assert.Equal(t, "Redid: Renamed it to “Pick a parrot”", redo.Summary)
+	assert.Equal(t, "Redid: Renamed “Pick a bird” to “Pick a parrot”", redo.Summary)
 
 	rows, err := h.history.List(ctx, h.questID, "")
 	require.NoError(t, err)
@@ -95,6 +95,23 @@ func TestUndoing_TheUndoIsTheRedo(t *testing.T) {
 	assert.Equal(t, "redone", edit.State)
 	assert.Equal(t, redo.EntryID, edit.ActID, "acting on it undoes the redo")
 	assert.Empty(t, edit.Blocked, "and undoable once more")
+}
+
+func TestUndoing_UndoingARedoIsAnUndo(t *testing.T) {
+	h, cleanup := newHistoryHarness(t)
+	defer cleanup()
+	ctx := context.Background()
+	h.request(h.userID, titleEditTo("Pick a parrot"))
+	undo, err := h.history.Undo(ctx, h.questID, h.userID, newestRow(t, h).ID)
+	require.NoError(t, err)
+	redo, err := h.history.Undo(ctx, h.questID, h.userID, undo.EntryID)
+	require.NoError(t, err)
+
+	again, err := h.history.Undo(ctx, h.questID, h.userID, redo.EntryID)
+
+	require.NoError(t, err)
+	assert.False(t, again.Redo, "it reverses an undo, but what it does is undo the rename")
+	assert.Equal(t, "Pick a bird", birdTitle(t, h))
 }
 
 func TestUndoing_ABurstGoesBackToBeforeItsFirstEdit(t *testing.T) {
@@ -458,7 +475,11 @@ func TestUndoing_ABlockMovedBetweenProofAndRevealIsNotLost(t *testing.T) {
 		proof, reveal := node.Proof.Blocks, node.Reveal.Blocks
 		node.Proof.Blocks, node.Reveal.Blocks = reveal, proof
 	})
-	_, err := h.history.Undo(ctx, h.questID, h.userID, newestRow(t, h).ID)
+	// Block edits are not on the quest page's list, only on the objective's.
+	own, err := h.history.List(ctx, h.questID, findNode(doc, "pick-a-bird").ID)
+	require.NoError(t, err)
+	require.NotEmpty(t, own)
+	_, err = h.history.Undo(ctx, h.questID, h.userID, own[0].ID)
 
 	require.NoError(t, err)
 	after, _ := exportBytes(t, h)

@@ -294,3 +294,69 @@ func TestFold_KeepsEveryOtherRowAndItsOrder(t *testing.T) {
 	}
 	assert.Equal(t, []int64{4, 2, 1}, ids, "newest first, with the undo gone from among them")
 }
+
+func TestQuestLevel_LeavesOutWhatOnlyChangesInsideAnObjective(t *testing.T) {
+	block := game.Change{Kind: game.ChangeBlockField, Unit: "a", UnitTitle: "a"}
+	moved := game.Change{Kind: game.ChangeObjectiveMoved, Unit: "a", UnitTitle: "a"}
+	rows := []HistoryEntry{
+		row(4, 4, setField("a", game.FieldTitle)),
+		row(3, 3, setField("a", game.FieldDescription)),
+		row(2, 2, block, moved),
+		row(1, 1, block),
+		{ID: 0, Origin: true},
+	}
+
+	kept := questLevel(rows)
+
+	ids := make([]int64, 0, len(kept))
+	for i := range kept {
+		ids = append(ids, kept[i].ID)
+	}
+	assert.Equal(t, []int64{4, 2, 0}, ids, "a title and a mixed change stay, the description and the block edit go")
+}
+
+func TestQuestLevel_SaysWhereToLookWhenAHiddenEditHoldsARowUp(t *testing.T) {
+	rows := judged(
+		row(1, 1, setField("a", game.FieldDescription), setField("a", game.FieldTitle)),
+		row(2, 2, setField("a", game.FieldDescription)),
+	)
+
+	kept := questLevel(rows)
+
+	for i := range kept {
+		if kept[i].ID == 1 {
+			assert.Equal(t, ReasonChangedInside, kept[i].Blocked)
+		}
+	}
+}
+
+func TestObjectiveLevel_LeavesOutReorderingWhatIsInsideIt(t *testing.T) {
+	reorder := game.Change{Kind: game.ChangeSiblingsReordered, Unit: "a", UnitTitle: "a"}
+	rows := []HistoryEntry{
+		row(4, 4, setField("a", game.FieldTitle)),
+		row(3, 3, reorder),
+		row(2, 2, reorder, setField("a", game.FieldDescription)),
+		{ID: 0, Origin: true},
+	}
+
+	kept := objectiveLevel(rows, "a")
+
+	ids := make([]int64, 0, len(kept))
+	for i := range kept {
+		ids = append(ids, kept[i].ID)
+	}
+	assert.Equal(t, []int64{4, 2, 0}, ids, "only the quest page shows the order, so a bare reorder goes")
+}
+
+func TestObjectiveLevel_SaysWhereToLookWhenAHiddenReorderHoldsARowUp(t *testing.T) {
+	reorder := game.Change{Kind: game.ChangeSiblingsReordered, Unit: "a", UnitTitle: "a"}
+	rows := judged(
+		row(1, 1, reorder, setField("a", game.FieldTitle)),
+		row(2, 2, reorder),
+	)
+
+	kept := objectiveLevel(rows, "a")
+
+	require.Len(t, kept, 1)
+	assert.Equal(t, ReasonChangedOnQuest, kept[0].Blocked)
+}

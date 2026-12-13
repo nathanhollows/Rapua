@@ -105,6 +105,7 @@ func describeStacks(entries []HistoryEntry) []HistoryEntry {
 		}
 		described := describeChanges(composed, blocks.NameForType)
 		entry.Name, entry.Summary, entry.Units = described.Name, described.Summary, described.Units
+		entry.Sentence = described.Sentence
 		entry.Preview = previewOf(composed, blocks.NameForType)
 	}
 	return entries

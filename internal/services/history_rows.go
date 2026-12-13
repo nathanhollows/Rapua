@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/nathanhollows/Rapua/v8/blocks"
@@ -19,6 +20,10 @@ const (
 	reasonSeveral    = "This change also touched other things. Undo it from the game's history."
 	// ReasonChangedAgain leaves {time} for the page, which knows the reader's timezone.
 	ReasonChangedAgain = "Changed again later ({time}). Undo that first."
+	// ReasonChangedInside is for a row held up by an edit that only the objective's own history lists.
+	ReasonChangedInside = "Changed inside an objective since ({time}). Open its history to undo that first."
+	// ReasonChangedOnQuest is for a row held up by an edit that only the quest's history lists.
+	ReasonChangedOnQuest = "Changed on the quest page since ({time}). Undo that there first."
 )
 
 const opaqueSummary = "Changed something the history has no words for"
@@ -46,11 +51,14 @@ func (s *HistoryService) rows(ctx context.Context, questID string) ([]HistoryEnt
 		switch {
 		case len(changes) == 0 && edits[i].Note != "":
 			entry.Name, entry.Summary, entry.Origin = theGame, edits[i].Note, true
+			entry.Sentence = entry.Summary
 		case len(changes) == 0:
 			entry.Name, entry.Summary, entry.Opaque = theGame, opaqueSummary, true
+			entry.Sentence = entry.Summary
 		default:
 			described := describeChanges(changes, blocks.NameForType)
 			entry.Name, entry.Summary, entry.Units = described.Name, described.Summary, described.Units
+			entry.Sentence = described.Sentence
 			entry.runs = [][]game.Change{changes}
 			entry.net = changes
 			entry.Preview = previewOf(changes, blocks.NameForType)
@@ -90,6 +98,7 @@ func (s *HistoryService) List(ctx context.Context, questID, objectiveID string) 
 			part := changesOf(row.net, objectiveID)
 			described := describeChanges(part, blocks.NameForType)
 			row.Name, row.Summary, row.Units = described.Name, described.Summary, described.Units
+			row.Sentence = described.Sentence
 			row.Preview = Preview{}
 			if row.Blocked == "" {
 				row.Blocked = reasonSeveral
@@ -98,6 +107,86 @@ func (s *HistoryService) List(ctx context.Context, questID, objectiveID string) 
 		own = append(own, row)
 	}
 	return own, nil
+}
+
+// QuestPage is List for the quest's own page, which leaves out edits that only
+// change what is inside an objective, as nothing there shows them.
+func (s *HistoryService) QuestPage(ctx context.Context, questID string) ([]HistoryEntry, error) {
+	rows, err := s.List(ctx, questID, "")
+	if err != nil {
+		return nil, err
+	}
+	return questLevel(rows), nil
+}
+
+// questLevel keeps a row that is empty, such as the origin, or touches anything the quest page shows.
+func questLevel(rows []HistoryEntry) []HistoryEntry {
+	kept := make([]HistoryEntry, 0, len(rows))
+	shown := map[time.Time]bool{}
+	for i := range rows {
+		if len(rows[i].net) > 0 && !slices.ContainsFunc(rows[i].net, showsOnQuestPage) {
+			continue
+		}
+		kept = append(kept, rows[i])
+		shown[rows[i].At] = true
+	}
+
+	// A hidden edit can hold a visible row up, so the page has to say where to look.
+	for i := range kept {
+		if kept[i].Blocked == ReasonChangedAgain && !shown[kept[i].BlockedAt] {
+			kept[i].Blocked = ReasonChangedInside
+		}
+	}
+	return kept
+}
+
+// ObjectivePage is List for an objective's own page, which leaves out
+// reordering what is inside it, as only the quest page shows that order.
+func (s *HistoryService) ObjectivePage(ctx context.Context, questID, objectiveID string) ([]HistoryEntry, error) {
+	rows, err := s.List(ctx, questID, objectiveID)
+	if err != nil {
+		return nil, err
+	}
+	return objectiveLevel(rows, objectiveID), nil
+}
+
+func objectiveLevel(rows []HistoryEntry, objectiveID string) []HistoryEntry {
+	kept := make([]HistoryEntry, 0, len(rows))
+	shown := map[time.Time]bool{}
+	for i := range rows {
+		own := changesOf(rows[i].net, objectiveID)
+		if len(own) > 0 && !slices.ContainsFunc(own, showsOnObjectivePage) {
+			continue
+		}
+		kept = append(kept, rows[i])
+		shown[rows[i].At] = true
+	}
+
+	// A hidden reorder can hold a visible row up, so the page has to say where to look.
+	for i := range kept {
+		if kept[i].Blocked == ReasonChangedAgain && !shown[kept[i].BlockedAt] {
+			kept[i].Blocked = ReasonChangedOnQuest
+		}
+	}
+	return kept
+}
+
+func showsOnObjectivePage(change game.Change) bool {
+	return change.Kind != game.ChangeSiblingsReordered
+}
+
+// The tree rows show an objective's title, routing and flags, but not its text or address.
+func showsOnQuestPage(change game.Change) bool {
+	blockKinds := []game.ChangeKind{
+		game.ChangeBlockAdded, game.ChangeBlockRemoved, game.ChangeBlockField, game.ChangeBlocksReordered,
+	}
+	if slices.Contains(blockKinds, change.Kind) {
+		return false
+	}
+	if change.Kind == game.ChangeField {
+		return change.Field != game.FieldDescription && change.Field != game.FieldSlug
+	}
+	return true
 }
 
 const (
@@ -200,7 +289,7 @@ func judge(rows []HistoryEntry) {
 
 	for i := range rows {
 		if rows[i].Undoes != nil {
-			rows[i].Summary = undoSummary(&rows[i], byID)
+			rows[i].Summary, rows[i].Sentence = undoSummary(&rows[i], byID)
 		}
 	}
 }
@@ -250,21 +339,41 @@ func blockReason(row *HistoryEntry, touched map[string]time.Time) (string, time.
 	return "", time.Time{}
 }
 
-func undoSummary(row *HistoryEntry, byID map[int64]*HistoryEntry) string {
+// undoDepth counts the undos down to the original edit, which may be outside
+// the list: odd undoes it, even redoes it.
+func undoDepth(row *HistoryEntry, byID map[int64]*HistoryEntry) (int, *HistoryEntry) {
 	depth := 1
 	base := byID[*row.Undoes]
 	for base != nil && base.Undoes != nil {
 		depth++
 		base = byID[*base.Undoes]
 	}
+	return depth, base
+}
+
+// redoes says whether an undo that deep puts the original edit back.
+func redoes(depth int) bool { return depth&1 == 0 }
+
+// undoSummary returns the summary and the sentence.
+func undoSummary(row *HistoryEntry, byID map[int64]*HistoryEntry) (string, string) {
+	depth, base := undoDepth(row, byID)
 	verb := "Undid"
-	if depth%2 == 0 {
+	if redoes(depth) {
 		verb = "Redid"
 	}
 	if base == nil {
-		return verb + " an earlier change"
+		return verb + " an earlier change", verb + " an earlier change"
 	}
-	return verb + ": " + base.Summary
+	return verb + ": " + base.Summary, verb + ": " + base.Sentence
 }
 
 func (e *HistoryEntry) IsUndo() bool { return e.Undoes != nil }
+
+// Lead is the change a row's icon stands for. An empty kind means the row
+// changed nothing it can describe.
+func (e *HistoryEntry) Lead() (game.ChangeKind, string) {
+	if len(e.net) == 0 {
+		return "", ""
+	}
+	return e.net[0].Kind, e.net[0].Field
+}

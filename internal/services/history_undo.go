@@ -100,7 +100,14 @@ func (s *HistoryService) recordUndo(
 	}
 	result := &UndoResult{EntryID: edit.ID, Redo: undone.IsUndo()}
 	if row := rowByID(rows, edit.ID); row != nil {
-		result.Summary = row.Summary
+		result.Summary = row.Sentence
+		// Undoing a redo reverses an undo too, so only the chain's depth tells.
+		byID := make(map[int64]*HistoryEntry, len(rows))
+		for i := range rows {
+			byID[rows[i].ID] = &rows[i]
+		}
+		depth, _ := undoDepth(row, byID)
+		result.Redo = redoes(depth)
 	}
 	return result, nil
 }

@@ -43,6 +43,8 @@ type HistoryEntry struct {
 	Merged  int
 	Name    string
 	Summary string
+	// Sentence is Summary with every objective named, so it reads without Name.
+	Sentence string
 	// Units uses the empty string for the quest itself.
 	Units   []string
 	Preview Preview

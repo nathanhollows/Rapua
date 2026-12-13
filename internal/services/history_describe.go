@@ -20,6 +20,8 @@ type historyDescription struct {
 	Name string
 	// Summary is for museum designers, so it avoids field names.
 	Summary string
+	// Sentence names every objective, for a list that has no heading per row.
+	Sentence string
 	// Units uses the empty string for the quest itself.
 	Units []string
 }
@@ -29,7 +31,15 @@ func describeChanges(changes []game.Change, blockName func(blockType string) str
 	// With one unit the row heading already names it.
 	explicit := len(units) > 1
 
-	words := &wording{explicit: explicit, blockName: blockName, titles: titles}
+	return historyDescription{
+		Name:     nameOf(units, titles),
+		Summary:  sentence(phrasesOf(changes, &wording{explicit: explicit, blockName: blockName, titles: titles})),
+		Sentence: sentence(phrasesOf(changes, &wording{explicit: true, blockName: blockName, titles: titles})),
+		Units:    units,
+	}
+}
+
+func phrasesOf(changes []game.Change, words *wording) []string {
 	var phrases []string
 	seen := map[string]bool{}
 	for i := range changes {
@@ -40,12 +50,7 @@ func describeChanges(changes []game.Change, blockName func(blockType string) str
 		seen[phrase] = true
 		phrases = append(phrases, phrase)
 	}
-
-	return historyDescription{
-		Name:    nameOf(units, titles),
-		Summary: sentence(phrases),
-		Units:   units,
-	}
+	return phrases
 }
 
 func unitsOf(changes []game.Change) ([]string, map[string]string) {
@@ -75,7 +80,7 @@ func nameOf(units []string, titles map[string]string) string {
 }
 
 func titleOrGame(title string) string {
-	if title == "" {
+	if title = strings.TrimSpace(title); title == "" {
 		return theGame
 	}
 	return title
@@ -118,13 +123,13 @@ func (w *wording) subject(change *game.Change) string {
 }
 
 func titleOrObjective(title string) string {
-	if title == "" {
+	if title = strings.TrimSpace(title); title == "" {
 		return "an objective"
 	}
 	return title
 }
 
-func quoted(title string) string { return "“" + title + "”" }
+func quoted(title string) string { return "“" + strings.TrimSpace(title) + "”" }
 
 func (w *wording) it(change *game.Change) string {
 	if w.explicit {
@@ -193,7 +198,12 @@ func onOff(value any) string {
 func (w *wording) fieldPhrase(change *game.Change, all []game.Change) string {
 	switch change.Field {
 	case game.FieldTitle:
-		return fmt.Sprintf("renamed %s to %s", w.it(change), quoted(fmt.Sprint(change.After)))
+		// The unit's title is already the new one, so the old comes from the change.
+		subject := w.it(change)
+		if before, _ := change.Before.(string); w.explicit && strings.TrimSpace(before) != "" {
+			subject = quoted(before)
+		}
+		return fmt.Sprintf("renamed %s to %s", subject, quoted(fmt.Sprint(change.After)))
 	case game.FieldSlug:
 		// A new title makes a new address, so the rename covers it.
 		if hasField(all, change.Unit, game.FieldTitle) {
