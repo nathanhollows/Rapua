@@ -1071,3 +1071,50 @@ func TestDeleteService_DeleteObjective_RepeatDeleteLeavesOtherQuestsAlone(t *tes
 		assert.Equal(t, i, position, "and untouched")
 	}
 }
+
+// An image uploaded to a block is tied to the block alone, so nothing cascades
+// from the quest to it, and it must not outlive the quest.
+func TestDeleteService_DeleteQuest_RemovesImagesOnItsBlocks(t *testing.T) {
+	svc, dbc, cleanup := setupDeleteService(t)
+	defer cleanup()
+	ctx := context.Background()
+
+	user := &models.User{ID: gofakeit.UUID(), Name: gofakeit.Name(), Email: gofakeit.Email()}
+	_, err := dbc.NewInsert().Model(user).Exec(ctx)
+	require.NoError(t, err)
+	quest := &models.Quest{ID: gofakeit.UUID(), UserID: user.ID, Name: "With images"}
+	_, err = dbc.NewInsert().Model(quest).Exec(ctx)
+	require.NoError(t, err)
+	objective := &models.Objective{ID: gofakeit.UUID(), QuestID: quest.ID, Slug: "owl", Title: "Owl"}
+	_, err = dbc.NewInsert().Model(objective).Exec(ctx)
+	require.NoError(t, err)
+	block := &models.Block{ID: gofakeit.UUID(), OwnerID: objective.ID, Type: "image", Data: json.RawMessage(`{}`)}
+	_, err = dbc.NewInsert().Model(block).Exec(ctx)
+	require.NoError(t, err)
+
+	onBlock := &models.Upload{
+		ID: gofakeit.UUID(), BlockID: block.ID, Type: models.MediaTypeImage, Storage: "local",
+		OriginalURL: "/static/uploads/2025/01/02/live.jpg",
+	}
+	deleted := &models.Upload{
+		ID: gofakeit.UUID(), Type: models.MediaTypeImage, Storage: "local",
+		OriginalURL: "/static/uploads/2025/01/02/deleted.jpg",
+	}
+	_, err = dbc.NewInsert().Model(onBlock).Exec(ctx)
+	require.NoError(t, err)
+	_, err = dbc.NewInsert().Model(deleted).Exec(ctx)
+	require.NoError(t, err)
+	link, err := json.Marshal(map[string]string{"id": deleted.ID})
+	require.NoError(t, err)
+	_, err = dbc.NewInsert().Model(&models.TrashedState{
+		QuestID: quest.ID, Kind: models.TrashedUploadLink, RefID: gofakeit.UUID(), Data: link,
+	}).Exec(ctx)
+	require.NoError(t, err)
+
+	require.NoError(t, svc.DeleteQuest(ctx, user.ID, quest.ID))
+
+	left, err := dbc.NewSelect().Model((*models.Upload)(nil)).
+		Where("id IN (?)", bun.In([]string{onBlock.ID, deleted.ID})).Count(ctx)
+	require.NoError(t, err)
+	assert.Zero(t, left, "neither the image on a block nor the one on a deleted block is left behind")
+}

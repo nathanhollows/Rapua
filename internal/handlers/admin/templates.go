@@ -11,21 +11,19 @@ import (
 	"github.com/nathanhollows/Rapua/v8/models"
 )
 
-// getTemplateByID retrieves a template by ID from various sources (param, form).
+// getTemplateByID prefers the URL id over the form's because history is recorded
+// against the URL. Others' templates read as not found so ids are not disclosed.
 func (h *Handler) getTemplateByID(
 	w http.ResponseWriter,
 	r *http.Request,
 ) (*models.Quest, bool) {
-	var id string
+	user := h.UserFromContext(r.Context())
 
-	// Check form value (for POST requests)
-	if err := r.ParseForm(); err == nil {
-		id = r.Form.Get("id")
-	}
-
-	// Fallback to URL param if not found in form
+	id := chi.URLParam(r, "id")
 	if id == "" {
-		id = chi.URLParam(r, "id")
+		if err := r.ParseForm(); err == nil {
+			id = r.Form.Get("id")
+		}
 	}
 
 	if id == "" {
@@ -34,8 +32,9 @@ func (h *Handler) getTemplateByID(
 	}
 
 	template, err := h.templateService.GetByID(r.Context(), id)
-	if err != nil {
-		h.handleError(w, r, "TemplateName: getting template", "Error getting template", "error", err)
+	if err != nil || template.UserID != user.ID {
+		h.handleError(w, r, "TemplateName: getting template", "Error getting template",
+			"error", err, "template_id", id, "user_id", user.ID)
 		return nil, false
 	}
 
@@ -63,7 +62,7 @@ func (h *Handler) TemplatesCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err := h.templateService.CreateFromInstance(r.Context(), user.ID, id, name)
+	template, err := h.templateService.CreateFromInstance(r.Context(), user.ID, id, name)
 	if err != nil {
 		h.handleError(
 			w,
@@ -77,6 +76,9 @@ func (h *Handler) TemplatesCreate(w http.ResponseWriter, r *http.Request) {
 		)
 		return
 	}
+
+	h.recordCreated(r.Context(), template.ID, user.ID,
+		h.copiedFrom(r.Context(), "Copied from", id, "Copied from another game"))
 
 	err = templates.Toast(*flash.NewSuccess("Template created")).Render(r.Context(), w)
 	if err != nil {
@@ -143,6 +145,9 @@ func (h *Handler) TemplatesLaunch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.recordCreated(r.Context(), newGame.ID, user.ID,
+		h.copiedFrom(r.Context(), "Started from the template", id, "Started from a template"))
+
 	// Switch to the new instance
 	err = h.userService.SwitchQuest(r.Context(), user, newGame.ID)
 	if err != nil {
@@ -202,6 +207,8 @@ func (h *Handler) TemplatesLaunchFromLink(w http.ResponseWriter, r *http.Request
 		)
 		return
 	}
+
+	h.recordCreated(r.Context(), newGame.ID, user.ID, "Started from a shared template")
 
 	// Switch to the new instance
 	err = h.userService.SwitchQuest(r.Context(), user, newGame.ID)

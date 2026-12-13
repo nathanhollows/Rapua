@@ -117,7 +117,7 @@ templ header(title string) {
 		<!-- JS -->
 		<script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-geocoder/v5.0.3/mapbox-gl-geocoder.min.js"></script>
 		<script src={ assets.URL("/static/js/htmx-response-targets.js") } defer></script>
-		<script src="https://unpkg.com/turndown@latest/dist/turndown.js"></script>
+		<script src={ assets.URL("/static/js/turndown-7.2.5.js") }></script>
 		<script src="https://api.mapbox.com/mapbox-gl-js/v2.10.0/mapbox-gl.js"></script>
 		<script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js"></script>
 		<script src={ assets.URL("/static/js/Sortable.min.js") }></script>
@@ -126,7 +126,7 @@ templ header(title string) {
 		<script src={ assets.URL("/static/js/app.js") }></script>
 		<script src={ assets.URL("/static/js/mapbox-satellite-view.js") }></script>
 		<script src={ assets.URL("/static/js/geofence-picker.js") } defer></script>
-		<script src="https://unpkg.com/hyperscript.org@0.9.13"></script>
+		<script src={ assets.URL("/static/js/hyperscript-0.9.13.min.js") }></script>
 		if os.Getenv("IS_PROD") != "1" {
 			<script>
 				htmx.on("htmx:syntaxError", (evt) => {

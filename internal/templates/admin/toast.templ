@@ -31,6 +31,16 @@ templ Toast(messages ...flash.Message) {
 					}
 					{ message.Message }
 				</span>
+				if message.UndoEntry != 0 {
+					<button
+						type="button"
+						id="toast-undo"
+						class="btn btn-sm btn-ghost"
+						hx-post="/admin/history/undo"
+						hx-vals={ fmt.Sprintf(`{"entry": %d}`, message.UndoEntry) }
+						hx-swap="none"
+					>Undo</button>
+				}
 				<button
 					type="button"
 					class="btn btn-sm btn-ghost btn-circle"

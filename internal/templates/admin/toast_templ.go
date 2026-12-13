@@ -89,12 +89,35 @@ func Toast(messages ...flash.Message) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</span> <button type=\"button\" class=\"btn btn-sm btn-ghost btn-circle\" data-dismiss=\"alert\" aria-label=\"Close\" onclick=\"this.parentElement.remove();\"><div class=\"radial-progress alert-progress\" style=\"--value:0; --size:1rem;\" role=\"progressbar\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-x w-3 h-3\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg></div></button></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</span> ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if message.UndoEntry != 0 {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<button type=\"button\" id=\"toast-undo\" class=\"btn btn-sm btn-ghost\" hx-post=\"/admin/history/undo\" hx-vals=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var6 string
+				templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprintf(`{"entry": %d}`, message.UndoEntry))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/toast.templ`, Line: 40, Col: 63}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" hx-swap=\"none\">Undo</button> ")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<button type=\"button\" class=\"btn btn-sm btn-ghost btn-circle\" data-dismiss=\"alert\" aria-label=\"Close\" onclick=\"this.parentElement.remove();\"><div class=\"radial-progress alert-progress\" style=\"--value:0; --size:1rem;\" role=\"progressbar\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-x w-3 h-3\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg></div></button></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<script>\n(function() {\n  document.querySelectorAll('.alert').forEach((alert) => {\n    function startTimer(alertElement) {\n      const progressElement = alertElement.querySelector('.alert-progress');\n      if (!progressElement) return;\n\n\t  let duration = 5; // seconds\n\n      let remainingTime = duration; // seconds\n      const updateInterval = 100; // milliseconds\n      let timer;\n\n      const updateProgress = () => {\n        const percentage = ((duration - remainingTime) / duration) * 100;\n        progressElement.style.setProperty('--value', Math.max(0, percentage));\n        remainingTime -= updateInterval / 1000;\n\n        if (remainingTime < 0) {\n          clearInterval(timer);\n\t\t  // Fade out the alert\n\t\t  alertElement.style.transition = 'opacity 0.2s';\n\t\t  alertElement.style.opacity = 0;\n\t\t  setTimeout(() => {\n\t\t\talertElement.remove(); // Remove the alert once the timer finishes\n\t\t  }, 200);\n        }\n      };\n\n      const start = () => {\n        timer = setInterval(updateProgress, updateInterval);\n      };\n\n      const stop = () => {\n        clearInterval(timer);\n      };\n\n      // Start the timer initially\n      start();\n\n      // Pause the timer when the #alerts container is hovered\n      const alertsContainer = document.getElementById('alerts');\n      if (alertsContainer) {\n        alertsContainer.addEventListener('mouseenter', stop);\n        alertsContainer.addEventListener('mouseleave', start);\n      }\n    }\n\n    // Initialize the timer for the alert element\n    startTimer(alert);\n  });\n})();\n</script></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<script>\n(function() {\n  document.querySelectorAll('.alert').forEach((alert) => {\n    function startTimer(alertElement) {\n      const progressElement = alertElement.querySelector('.alert-progress');\n      if (!progressElement) return;\n\n\t  let duration = 5; // seconds\n\n      let remainingTime = duration; // seconds\n      const updateInterval = 100; // milliseconds\n      let timer;\n\n      const updateProgress = () => {\n        const percentage = ((duration - remainingTime) / duration) * 100;\n        progressElement.style.setProperty('--value', Math.max(0, percentage));\n        remainingTime -= updateInterval / 1000;\n\n        if (remainingTime < 0) {\n          clearInterval(timer);\n\t\t  // Fade out the alert\n\t\t  alertElement.style.transition = 'opacity 0.2s';\n\t\t  alertElement.style.opacity = 0;\n\t\t  setTimeout(() => {\n\t\t\talertElement.remove(); // Remove the alert once the timer finishes\n\t\t  }, 200);\n        }\n      };\n\n      const start = () => {\n        timer = setInterval(updateProgress, updateInterval);\n      };\n\n      const stop = () => {\n        clearInterval(timer);\n      };\n\n      // Start the timer initially\n      start();\n\n      // Pause the timer when the #alerts container is hovered\n      const alertsContainer = document.getElementById('alerts');\n      if (alertsContainer) {\n        alertsContainer.addEventListener('mouseenter', stop);\n        alertsContainer.addEventListener('mouseleave', start);\n      }\n    }\n\n    // Initialize the timer for the alert element\n    startTimer(alert);\n  });\n})();\n</script></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

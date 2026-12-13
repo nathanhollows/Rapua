@@ -327,7 +327,7 @@ func (h *Handler) BlockDelete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.refreshLintPanel(w, r, block.GetOwnerID(), blockContext)
-	h.handleSuccess(w, r, "Block deleted")
+	h.handleUndoable(w, r, "Block deleted")
 }
 
 // BlockList lists blocks with optional filtering.
@@ -433,7 +433,7 @@ func (h *Handler) BlockReorder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.handleSuccess(w, r, "Blocks reordered")
+	h.handleUndoable(w, r, "Blocks reordered")
 }
 
 // BlockMove puts a block in the other half of its objective, and saves the

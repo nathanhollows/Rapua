@@ -179,3 +179,50 @@ func TestMarkdownToHTMLFull(t *testing.T) {
 		})
 	}
 }
+
+func TestYouTubeEmbedsUseTheNoCookieDomain(t *testing.T) {
+	const noCookie = `src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"`
+	tests := []struct {
+		name   string
+		render func(string) (string, error)
+		input  string
+		want   string
+	}{
+		{"a video block's watch address", block, "![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)", noCookie},
+		{"a short address", block, "![](https://youtu.be/dQw4w9WgXcQ)", noCookie},
+		{"a page's video", full, "![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)", noCookie},
+		{
+			"an iframe written by hand", full,
+			`<iframe src="https://youtube.com/embed/dQw4w9WgXcQ"></iframe>`, noCookie,
+		},
+		{
+			"a link", block, "[Watch](https://www.youtube.com/embed/dQw4w9WgXcQ)",
+			`href="https://www.youtube.com/embed/dQw4w9WgXcQ"`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			html, err := tt.render(tt.input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(html, tt.want) {
+				t.Errorf("missing %s\ngot: %s", tt.want, html)
+			}
+			if strings.Contains(html, `src="https://www.youtube.com/`) {
+				t.Errorf("still embeds from youtube.com\ngot: %s", html)
+			}
+		})
+	}
+}
+
+func block(s string) (string, error) {
+	html, err := render.MarkdownToHTML(s, nil)
+	return string(html), err
+}
+
+func full(s string) (string, error) {
+	html, err := render.MarkdownToHTMLFull(s)
+	return string(html), err
+}

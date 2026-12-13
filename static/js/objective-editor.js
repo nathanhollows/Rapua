@@ -102,6 +102,15 @@
 		screen.scrollBy({ top: a.top - b.top - (b.height - a.height) / 2, behavior: reduced ? 'auto' : 'smooth' });
 	}
 
+	// Exposed for the history drawer.
+	window.objectiveEditor = {
+		reveal(el) {
+			const list = el.closest('[data-rail]');
+			if (list) scrollRailTo(list.dataset.rail, el);
+			else scrollPhoneTo(el);
+		},
+	};
+
 	function totals() {
 		const enabled = pointsEnabled();
 		let all = 0;

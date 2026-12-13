@@ -4,9 +4,6 @@ import (
 	"github.com/nathanhollows/Rapua/v8/internal/assets"
 )
 
-// Off because the editor has no undo to back the card.
-const showEditHistory = false
-
 templ CreatorsPage(authed bool) {
 	@siteDocument("For creators", nil) {
 		@siteHeader(authed, "/creators")
@@ -76,13 +73,9 @@ templ CreatorsPage(authed bool) {
 				<div class="site-wrap">
 					<div class="sec-h">
 						<h2 class="site-h2">See how it went.</h2>
-						if showEditHistory {
-							<p>Every team leaves a trail, and every edit you make is kept.</p>
-						} else {
-							<p>Every team leaves a trail.</p>
-						}
+						<p>Watch what your players did, then change the quest without worrying about breaking it.</p>
 					</div>
-					<div class={ "cards", templ.KV("cards-one", !showEditHistory) }>
+					<div class="cards">
 						<div class="wcol">
 							<h3>See where players get stuck</h3>
 							<p>Each team gets a timeline: what they opened, what they answered, the photos they took, and where they stalled. Players get a journal of their day too.</p>
@@ -98,21 +91,20 @@ templ CreatorsPage(authed bool) {
 								</ol>
 							</div>
 						</div>
-						if showEditHistory {
 						<div class="wcol">
-							<h3>Undo any edit</h3>
-							<p>Every change to a quest is kept. Undo one from an hour ago and everything you've done since stays put. Changed your mind again? Undo the undo.</p>
+							<h3>Undo anything, in any order</h3>
+							<p>Not just your last change: any of them. Deleted three blocks and want the middle one back? Click Undo on that one. Everything else you've done stays exactly as it is.</p>
 							<div class="shot" aria-hidden="true">
 								<div class="tl-head">History</div>
 								<ol class="hist" id="hist">
 									<li><span class="what">Renamed <b>Lions at the library</b></span><time>Just now</time></li>
 									<li><span class="what">Moved <b>The fossil drawer</b> into Gallery</span><time>4 min ago</time></li>
-									<li data-target><span class="what">Changed the quiz answer on <b>The gargoyle</b></span><time>11 min ago</time><span class="undo">Undo</span></li>
-									<li><span class="what">Added <b>The old pier</b></span><time>26 min ago</time></li>
+									<li><span class="what">Changed the quiz answer on <b>The gargoyle</b></span><time>11 min ago</time></li>
+									<li><span class="what">Removed a photo block from <b>The old pier</b></span><time>11 min ago</time></li>
+									<li><span class="what">Added <b>The secret garden</b></span><time>26 min ago</time></li>
 								</ol>
 							</div>
 						</div>
-						}
 					</div>
 				</div>
 			</section>

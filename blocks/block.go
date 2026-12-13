@@ -181,6 +181,15 @@ func CanBlockBeUsedInContext(blockType string, context BlockContext) bool {
 	return false
 }
 
+// NameForType returns empty for an unregistered type.
+func NameForType(blockType string) string {
+	registration := blockRegistry[blockType]
+	if registration == nil {
+		return ""
+	}
+	return registration.Prototype.GetName()
+}
+
 // IconSVGForType returns the icon a block type draws itself with, for the
 // places that hold a type string rather than a block. Empty for a type nothing
 // registered, which a caller renders as nothing rather than guessing.

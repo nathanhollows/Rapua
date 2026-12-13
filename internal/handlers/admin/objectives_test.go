@@ -90,6 +90,15 @@ func newObjectiveTestHandler(t *testing.T, dbc *bun.DB) *Handler {
 			blocks.Registry(),
 		),
 		variableService: services.NewVariableService(objectiveRepo, blockRepo),
+		historyService: services.NewHistoryService(
+			repositories.NewQuestEditRepository(dbc),
+			services.NewExportService(instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo),
+			services.NewImportService(
+				logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo,
+			),
+			transactor,
+			logger,
+		),
 	}
 }
 

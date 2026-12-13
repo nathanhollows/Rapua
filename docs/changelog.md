@@ -3,10 +3,31 @@ title: "Changelog"
 sidebar: true
 order: 100
 tag: updated
-tag_until: 2026-12-23
+tag_until: 2027-01-07
 ---
 
 # Changelog
+
+## 8.1.0 (2026-12-13)
+
+Every edit to a quest can now be undone.
+
+### Added
+
+- History on the quest page and each objective lists what changed. Typing is grouped into one entry.
+- Undo any change without losing later ones, with a preview first. Moves undo newest first.
+- Deleted objectives and blocks can be restored with their team progress.
+- Moves, deletes and toggles offer Undo in their message.
+
+### Changed
+
+- Uploads to a deleted block are kept until the team or quest is deleted.
+- YouTube videos use YouTube's privacy-enhanced domain.
+- Turndown, hyperscript and Charts.css are served by Rapua, not unpkg and jsDelivr.
+
+### Fixed
+
+- Signed-in users could see and rename another user's quest or template by its ID.
 
 ## 8.0.1 (2026-11-26)
 

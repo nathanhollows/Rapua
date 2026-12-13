@@ -409,7 +409,22 @@ func setupPublicRoutes(
 	router.NotFound(publicHandler.NotFound)
 }
 
+// editRecording is a type, not a closure, so its wrap has one code pointer on
+// every route and a test can find which routes record their edits.
+type editRecording struct {
+	logger  *slog.Logger
+	history middlewares.QuestEditRecorder
+	questOf middlewares.QuestOf
+}
+
+func (e editRecording) wrap(next http.Handler) http.Handler {
+	return middlewares.RecordQuestEdits(e.logger, e.history, e.questOf, next)
+}
+
 func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admin.Handler) {
+	recordOpenQuest := editRecording{logger, adminHandler.GetHistoryService(), middlewares.CurrentQuest}.wrap
+	recordNamedQuest := editRecording{logger, adminHandler.GetHistoryService(), adminHandler.QuestInURL}.wrap
+
 	router.Route("/admin", func(r chi.Router) {
 		r.Use(func(next http.Handler) http.Handler {
 			return middlewares.AdminAuthMiddleware(
@@ -422,6 +437,14 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 		r.Use(middlewares.AdminCheckInstanceMiddleware)
 
 		r.Get("/", adminHandler.Activity)
+		r.Get("/history", adminHandler.History)
+		// Not wrapped in editRecording: undo records itself and takes the same lock.
+		r.Group(func(r chi.Router) {
+			r.Use(func(next http.Handler) http.Handler {
+				return middlewares.QuestEditableMiddleware(logger, adminHandler.QuestRunningToast, next)
+			})
+			r.Post("/history/undo", adminHandler.HistoryUndo)
+		})
 		r.Route("/activity", func(r chi.Router) {
 			r.Get("/", adminHandler.Activity)
 			r.Get("/runs", adminHandler.ActivityRunsOverview)
@@ -444,6 +467,7 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 				r.Use(func(next http.Handler) http.Handler {
 					return middlewares.QuestEditableMiddleware(logger, adminHandler.QuestRunningToast, next)
 				})
+				r.Use(recordOpenQuest)
 				r.Post("/settings", adminHandler.QuestSettingsPost)
 			})
 		})
@@ -454,6 +478,7 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 			r.Use(func(next http.Handler) http.Handler {
 				return middlewares.QuestEditableMiddleware(logger, adminHandler.QuestRunningToast, next)
 			})
+			r.Use(recordOpenQuest)
 			r.Post("/new", adminHandler.ObjectiveNew)
 			r.Post("/reposition", adminHandler.ObjectiveReposition)
 			r.Get("/{slug:[a-z0-9-]+}", adminHandler.ObjectiveEdit)
@@ -472,6 +497,7 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 			r.Use(func(next http.Handler) http.Handler {
 				return middlewares.QuestEditableMiddleware(logger, adminHandler.QuestRunningToast, next)
 			})
+			r.Use(recordOpenQuest)
 			// Primary RESTful endpoints
 			r.Post("/", adminHandler.BlockCreate)             // POST /admin/blocks?owner=uuid&context=ctx&type=type
 			r.Get("/", adminHandler.BlockList)                // GET /admin/blocks?owner=uuid&context=ctx
@@ -501,9 +527,9 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 			r.Get("/{id}/switch", adminHandler.QuestSwitch)
 			r.Get("/{id}/name", adminHandler.QuestsName)
 			r.Get("/{id}/edit/name", adminHandler.QuestsNameEdit)
-			r.Post("/{id}/edit/name", adminHandler.QuestsNameEditPost)
+			r.With(recordNamedQuest).Post("/{id}/edit/name", adminHandler.QuestsNameEditPost)
 			r.Get("/{id}/export", adminHandler.ExportQuest)
-			r.Post("/{id}/import", adminHandler.ImportInstanceUpdate)
+			r.With(recordNamedQuest).Post("/{id}/import", adminHandler.ImportInstanceUpdate)
 			r.Post("/delete", adminHandler.QuestDelete)
 			r.Post("/duplicate", adminHandler.QuestDuplicate)
 		})
@@ -537,7 +563,7 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 			// Edit
 			r.Get("/{id}/name", adminHandler.TemplatesName)
 			r.Get("/{id}/edit/name", adminHandler.TemplatesNameEdit)
-			r.Post("/{id}/edit/name", adminHandler.TemplatesNameEditPost)
+			r.With(recordNamedQuest).Post("/{id}/edit/name", adminHandler.TemplatesNameEditPost)
 			// Share
 			r.Get("/{id}/share", adminHandler.TemplatesShare)
 			r.Post("/{id}/share", adminHandler.TemplatesSharePost)

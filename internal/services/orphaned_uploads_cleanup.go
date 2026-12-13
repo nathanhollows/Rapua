@@ -30,6 +30,9 @@ func NewOrphanedUploadsCleanupService(
 }
 
 // CleanupOrphanedUploads finds and removes upload records and files for deleted blocks.
+//
+// An upload set aside by a block deletion is left for an undo to bring back:
+// it goes with its run, or with its quest when it belongs to no run.
 func (s *OrphanedUploadsCleanupService) CleanupOrphanedUploads(ctx context.Context) error {
 	s.logger.InfoContext(ctx, "Starting orphaned uploads cleanup")
 

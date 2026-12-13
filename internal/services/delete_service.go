@@ -80,6 +80,7 @@ func (s *DeleteService) DeleteUser(ctx context.Context, userID string) error {
 		return fmt.Errorf("finding user instances: %w", err)
 	}
 	var uploads []*models.Upload
+	questIDs := make([]string, 0, len(instances))
 	for _, inst := range instances {
 		iu, uploadErr := s.uploadsRepo.SearchByCriteria(ctx, map[string]string{
 			"quest_id": inst.ID,
@@ -88,7 +89,13 @@ func (s *DeleteService) DeleteUser(ctx context.Context, userID string) error {
 			return fmt.Errorf("fetching uploads for instance %s: %w", inst.ID, uploadErr)
 		}
 		uploads = append(uploads, iu...)
+		questIDs = append(questIDs, inst.ID)
 	}
+	onBlocks, err := s.uploadsRepo.FindForQuestContent(ctx, questIDs)
+	if err != nil {
+		return fmt.Errorf("fetching uploads on blocks: %w", err)
+	}
+	uploads = mergeUploads(uploads, onBlocks)
 
 	tx, err := s.transactor.BeginTx(ctx, &sql.TxOptions{})
 	if err != nil {
@@ -118,6 +125,11 @@ func (s *DeleteService) DeleteUser(ctx context.Context, userID string) error {
 		return fmt.Errorf("deleting instance blocks for user: %w", err)
 	}
 
+	if err = deleteUploadRows(ctx, tx, onBlocks); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+
 	// Single DELETE — cascade handles all other children
 	_, err = tx.NewDelete().
 		Model((*models.User)(nil)).
@@ -139,14 +151,38 @@ func (s *DeleteService) DeleteUser(ctx context.Context, userID string) error {
 	return nil
 }
 
-// DeleteBlock deletes a block. Cascade handles states.
-func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
-	// Collect upload file paths before delete
-	uploads, err := s.uploadsRepo.GetByBlockID(ctx, blockID)
-	if err != nil {
-		return fmt.Errorf("fetching uploads: %w", err)
+// mergeUploads drops repeats, as an upload can be found by more than one route.
+func mergeUploads(first, second []*models.Upload) []*models.Upload {
+	seen := make(map[string]bool, len(first)+len(second))
+	merged := make([]*models.Upload, 0, len(first)+len(second))
+	for _, upload := range append(first, second...) {
+		if !seen[upload.ID] {
+			seen[upload.ID] = true
+			merged = append(merged, upload)
+		}
 	}
+	return merged
+}
 
+// deleteUploadRows is for uploads no cascade reaches: tied to a block only, they
+// would outlive the quest as rows nothing owns.
+func deleteUploadRows(ctx context.Context, tx *bun.Tx, uploads []*models.Upload) error {
+	if len(uploads) == 0 {
+		return nil
+	}
+	ids := make([]string, len(uploads))
+	for i, upload := range uploads {
+		ids[i] = upload.ID
+	}
+	if _, err := tx.NewDelete().Model((*models.Upload)(nil)).Where("id IN (?)", bun.In(ids)).Exec(ctx); err != nil {
+		return fmt.Errorf("deleting uploads on blocks: %w", err)
+	}
+	return nil
+}
+
+// DeleteBlock keeps run progress and uploads so an undo can restore them. They
+// go when their run or quest does.
+func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
 	tx, err := s.transactor.BeginTx(ctx, &sql.TxOptions{})
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)
@@ -158,23 +194,11 @@ func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
 		}
 	}()
 
-	// Delete upload records within the transaction (avoids orphaned rows)
-	if len(uploads) > 0 {
-		ids := make([]string, len(uploads))
-		for i, u := range uploads {
-			ids[i] = u.ID
-		}
-		_, err = tx.NewDelete().
-			Model((*models.Upload)(nil)).
-			Where("id IN (?)", bun.In(ids)).
-			Exec(ctx)
-		if err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("deleting upload records: %w", err)
-		}
+	if err = repositories.StashRunStateTx(ctx, tx, nil, []string{blockID}); err != nil {
+		_ = tx.Rollback()
+		return err
 	}
 
-	// Delete block — cascade handles block states
 	_, err = tx.NewDelete().
 		Model((*models.Block)(nil)).
 		Where("id = ?", blockID).
@@ -187,11 +211,6 @@ func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("committing transaction: %w", err)
 	}
-
-	if len(uploads) > 0 {
-		go s.cleanupUploadFiles(context.Background(), uploads)
-	}
-
 	return nil
 }
 
@@ -223,6 +242,12 @@ func (s *DeleteService) DeleteQuest(ctx context.Context, userID, questID string)
 		return fmt.Errorf("fetching uploads for instance %s: %w", questID, err)
 	}
 
+	onBlocks, err := s.uploadsRepo.FindForQuestContent(ctx, []string{questID})
+	if err != nil {
+		return fmt.Errorf("fetching uploads on blocks for instance %s: %w", questID, err)
+	}
+	uploads = mergeUploads(uploads, onBlocks)
+
 	tx, err := s.transactor.BeginTx(ctx, &sql.TxOptions{})
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)
@@ -233,6 +258,11 @@ func (s *DeleteService) DeleteQuest(ctx context.Context, userID, questID string)
 			panic(p)
 		}
 	}()
+
+	if err = deleteUploadRows(ctx, tx, onBlocks); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
 
 	// blocks.owner_id has no FK so they won't be cascade-deleted automatically.
 	_, err = tx.NewDelete().Model((*models.Block)(nil)).
@@ -316,7 +346,11 @@ func (s *DeleteService) DeleteObjective(ctx context.Context, objectiveID string)
 		return err
 	}
 
-	// Delete blocks first: cascade handles run_block_states.
+	// Stash first: deleting blocks cascades run_block_states.
+	if err = s.stashObjectiveState(ctx, tx, objectiveID); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
 	_, err = tx.NewDelete().
 		Model((*models.Block)(nil)).
 		Where("owner_id = ?", objectiveID).
@@ -344,6 +378,15 @@ func (s *DeleteService) DeleteObjective(ctx context.Context, objectiveID string)
 	}
 
 	return tx.Commit()
+}
+
+func (s *DeleteService) stashObjectiveState(ctx context.Context, tx *bun.Tx, objectiveID string) error {
+	var blockIDs []string
+	if err := tx.NewSelect().Model((*models.Block)(nil)).Column("id").
+		Where("owner_id = ?", objectiveID).Scan(ctx, &blockIDs); err != nil {
+		return fmt.Errorf("listing blocks for objective: %w", err)
+	}
+	return repositories.StashRunStateTx(ctx, tx, []string{objectiveID}, blockIDs)
 }
 
 // objectiveBeforeDelete returns the row about to be deleted, or

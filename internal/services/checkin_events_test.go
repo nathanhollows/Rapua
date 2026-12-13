@@ -50,6 +50,10 @@ func (f failingEventRepo) TimesByType(
 	return nil, f.err
 }
 
+func (f failingEventRepo) TimesBetween(context.Context, string, time.Time, time.Time) ([]time.Time, error) {
+	return nil, f.err
+}
+
 func (f failingEventRepo) RunCompleted(context.Context, string) (bool, error) {
 	return false, f.err
 }
