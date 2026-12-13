@@ -28,7 +28,8 @@ func sampleHistory() []HistoryRow {
 	zero := 0
 	rows := []HistoryRow{
 		{
-			Name: sampleBird, Summary: "Edited the quiz question", At: now.Add(-20 * time.Minute),
+			Name: sampleBird, Summary: "Edited the quiz question", Text: "Edited the quiz question on “Pick a bird”",
+			Tone: "edit", Icon: "pencil", At: now.Add(-20 * time.Minute),
 			Label: "Edited the quiz question (10 edits)", EditCount: sampleBurst,
 			Edits: []HistoryEdit{
 				{At: now.Add(-20 * time.Minute), Text: "“Which bird cannot fly?”"},
@@ -42,25 +43,29 @@ func sampleHistory() []HistoryRow {
 			Status: "Redone", StatusAt: now.Add(-8 * time.Minute),
 		},
 		{
-			Name: sampleFish, Summary: "Moved Fish into Pick a bird", At: now.Add(-50 * time.Minute),
+			Name: sampleFish, Summary: "Moved into “Pick a bird”", Text: "Moved “Pick a fish” into “Pick a bird”",
+			Tone: "move", Icon: "corner-down-right", At: now.Add(-50 * time.Minute),
 			Label: "Moved Fish into Pick a bird",
 		},
 		{
-			Name: sampleFish, Summary: "Moved Owl into Pick a bird", At: now.Add(-60 * time.Minute),
+			Name: sampleFish, Summary: "Moved into “Pick a bird”", Text: "Moved “Pick an owl” into “Pick a bird”",
+			Tone: "move", Icon: "corner-down-right", At: now.Add(-60 * time.Minute),
 			Label: "Moved Owl into Pick a bird", Undone: true, Status: "Undone", StatusAt: now.Add(-5 * time.Minute),
 			Verb: "Redo",
 		},
 		{
-			Name: "Pick a reptile", Summary: "Deleted, with 4 inside", At: now.Add(-26 * time.Hour),
+			Name: "Pick a reptile", Summary: "Deleted, with 4 inside", Text: "Deleted “Pick a reptile”, with 4 inside",
+			Tone: "remove", Icon: "trash-2", At: now.Add(-26 * time.Hour),
 			Label: "Deleted Pick a reptile",
 		},
 		{
-			Name: sampleBird, Summary: "Set the description", At: now.Add(-27 * time.Hour),
+			Name: sampleBird, Summary: "Set the description", Text: "Set the description of “Pick a bird”",
+			Icon: "text", At: now.Add(-27 * time.Hour),
 			Blocked: services.ReasonChangedAgain, BlockedAt: now.Add(-25 * time.Minute),
 		},
 		{
 			Name: "The game", Summary: services.NoteHistoryStarts, At: now.Add(-30 * time.Hour),
-			Blocked: "That is where it started.",
+			Blocked: "That is where it started.", Origin: true,
 		},
 	}
 	for i := range rows {
@@ -122,23 +127,38 @@ func TestHistoryDrawer_ObjectiveAsksForItsOwnLogByID(t *testing.T) {
 	html := renderComponent(t, HistoryDrawer("obj-1"))
 
 	assert.Contains(t, html, `hx-get="/admin/history?objective=obj-1"`)
-	assert.Contains(t, html, "History of this objective")
+	assert.Contains(t, html, "This objective only", "fixed words, as autosave would leave a title stale")
 }
 
-func TestHistoryList_QuestLeadsWithTheThingThatChanged(t *testing.T) {
+func TestHistoryList_ARowIsOneSentenceWithItsNamesInBold(t *testing.T) {
 	html := renderComponent(t, HistoryList(sampleHistory(), false))
 
-	assert.Contains(t, html, "Pick a reptile <small")
-	assert.Contains(t, html, `<small class="history-soft block text-xs">Deleted, with 4 inside</small>`)
+	assert.Contains(t, html, `Deleted <b>Pick a reptile</b>, with 4 inside`)
+	assert.NotContains(t, html, "Deleted “Pick a reptile”", "bold sets the name apart, so its quotes go")
 }
 
-func TestHistoryList_ObjectiveLeadsWithWhatHappened(t *testing.T) {
-	html := renderComponent(t, HistoryList(sampleHistory(), true))
+func TestHistoryList_ARowWithNoSentenceShowsItsSummary(t *testing.T) {
+	row := HistoryRow{Name: "x", Summary: "Renamed it to “Pick a parrot”", At: time.Now()}
 
-	assert.Contains(t, html, `Deleted, with 4 inside`)
-	assert.NotContains(t, html, `<small class="history-soft block text-xs">Deleted, with 4 inside</small>`,
-		"the page already says which objective, so the summary is not a second line under a name")
-	assert.NotContains(t, html, "Pick a reptile <small")
+	html := renderComponent(t, HistoryList([]HistoryRow{row}, true))
+
+	assert.Contains(t, html, "Renamed it to <b>Pick a parrot</b>")
+}
+
+func TestHistoryList_ARowIsColouredAsItsMarksOnThePage(t *testing.T) {
+	html := renderComponent(t, HistoryList(sampleHistory(), false))
+
+	assert.Contains(t, html, "history-remove")
+	assert.Contains(t, html, "history-move")
+	assert.Contains(t, html, "history-edit", "a row with no tone reads as a change in place")
+}
+
+func TestHistoryList_WhereTheLogBeginsIsARuleNotARow(t *testing.T) {
+	html := renderComponent(t, HistoryList(sampleHistory(), false))
+
+	assert.Equal(t, 1, strings.Count(html, "data-history-start"))
+	assert.Equal(t, len(sampleHistory())-1, strings.Count(html, "data-history-row"))
+	assert.NotContains(t, html, "That is where it started.")
 }
 
 func TestHistoryList_SaysSoWhenNothingHasChanged(t *testing.T) {
@@ -163,8 +183,8 @@ func TestHistoryList_ABurstIsOnePlainRowWithItsCountSaidOnce(t *testing.T) {
 	assert.NotContains(t, html, `class="stack`, "no layers: the card is not a pile")
 	assert.NotContains(t, html, "badge-ghost badge-sm shrink-0\">10 edits", "no second statement of the count")
 	assert.Equal(t, 1, strings.Count(html, ">10 edits<"), "said once, as the disclosure")
-	assert.Contains(t, html, `<summary class="cursor-pointer">10 edits</summary>`)
-	assert.NotContains(t, html, "Show the")
+	assert.Contains(t, html, `10 edits</summary>`)
+	assert.NotContains(t, html, "Show the 10", "the disclosure is the only way in")
 	assert.Contains(t, html, "7 more, a few seconds apart", "the latest few are listed and the rest counted")
 	assert.Contains(t, html, "“Which bird cannot fly?”")
 	start := strings.Index(html, "<details")
@@ -193,11 +213,27 @@ func TestHistoryList_AnUndoneChangeSaysSoOnItself(t *testing.T) {
 
 	html := renderComponent(t, HistoryList([]HistoryRow{row}, false))
 
-	assert.Contains(t, html, "line-through")
+	assert.NotContains(t, html, "line-through", "a struck-through name reads as deleted")
+	assert.Contains(t, html, "history-undone", "the tile goes hollow")
 	assert.Contains(t, html, `data-verb="Redo"`)
-	assert.Contains(t, html, `Undone <time datetime="2026-10-24T14:55:00Z">14:55</time>`)
-	struck := html[strings.Index(html, "line-through"):strings.Index(html, "</small></span>")]
-	assert.NotContains(t, struck, "Undone", "the status is not struck through with what it says was undone")
+	assert.Contains(t, html, `Undone <time`, "said when the row is opened")
+	assert.Contains(t, html, `data-status`)
+}
+
+func TestHistoryList_ABlockedRowSaysWhyOnItself(t *testing.T) {
+	row := HistoryRow{
+		Name:    "Pick a bird",
+		Summary: "Renamed it",
+		At:      time.Now(),
+		Blocked: "Changed again later ({time}). Undo that first.",
+	}
+
+	html := renderComponent(t, HistoryList([]HistoryRow{row}, false))
+
+	assert.Contains(t, html, `data-blocked="Changed again later ({time}). Undo that first."`)
+	assert.Contains(t, html, "data-blocked-note")
+	assert.Contains(t, html, "data-reason", "the full reason opens under the row")
+	assert.Contains(t, html, "data-show-blocker")
 }
 
 func TestHistoryList_AChangeNeverUndoneSaysNothingOfIt(t *testing.T) {
@@ -224,7 +260,7 @@ func TestHistoryList_ARowsOwnTimeIsMarkedApartFromTheRest(t *testing.T) {
 func TestHistoryList_TheWholeRowIsWhatIsLit(t *testing.T) {
 	html := renderComponent(t, HistoryList(sampleHistory(), false))
 
-	assert.Contains(t, html, `<li class="history-item" data-history-row>`)
+	assert.Regexp(t, `<li class="history-item[^"]*" data-history-row>`, html)
 }
 
 func TestHistoryList_OnlyAnUndoableRowCarriesAPreview(t *testing.T) {
@@ -239,11 +275,21 @@ func TestHistoryList_OnlyAnUndoableRowCarriesAPreview(t *testing.T) {
 	assert.NotContains(t, renderComponent(t, HistoryList([]HistoryRow{blocked}, false)), "data-preview=")
 }
 
-func TestHistoryDrawer_HasARegionForWhatUndoingWouldDo(t *testing.T) {
-	html := renderComponent(t, HistoryDrawer(""))
+func TestHistoryList_AnUndoableRowHoldsWhatUndoingWouldDoBesideItsButton(t *testing.T) {
+	html := renderComponent(t, HistoryList(sampleHistory(), false))
 
-	assert.Contains(t, html, `id="history-detail"`)
-	assert.Contains(t, html, "data-history-objective")
+	assert.Contains(t, html, "data-history-more")
+	assert.Contains(t, html, "data-history-lines")
+	assert.Contains(t, html, "data-history-do")
+	assert.Contains(t, renderComponent(t, HistoryDrawer("")), "data-history-objective")
+}
+
+func TestHistoryList_ABlockedRowOffersNoButton(t *testing.T) {
+	row := HistoryRow{Name: "x", Summary: "y", At: time.Now(), Blocked: "Already undone."}
+
+	html := renderComponent(t, HistoryList([]HistoryRow{row}, false))
+
+	assert.NotContains(t, html, "data-history-do")
 }
 
 func TestEditObjective_FieldsAPreviewCanMarkSayWhichTheyAre(t *testing.T) {
@@ -265,28 +311,33 @@ func TestHistoryList_BlockedRowsExplainThemselves(t *testing.T) {
 func TestHistoryList_ControlsSurviveTheEditingLock(t *testing.T) {
 	html := renderComponent(t, HistoryList(sampleHistory(), false))
 
-	assert.Equal(t, strings.Count(html, "<button"), strings.Count(html, "data-ignore-lock"),
-		"every button opts out of the lock, as the lock re-enables what it finds")
+	assert.Equal(
+		t,
+		strings.Count(html, "<button")-strings.Count(html, "data-history-do"),
+		strings.Count(html, "data-ignore-lock"),
+		"every button opts out of the lock but the ones that undo, as the lock re-enables what it finds",
+	)
 }
 
 func TestHistoryDrawer_UndoIsARealEditTheLockCanDisable(t *testing.T) {
-	html := renderComponent(t, HistoryDrawer(""))
+	drawer := renderComponent(t, HistoryDrawer(""))
+	list := renderComponent(t, HistoryList(sampleHistory(), false))
 
-	assert.Contains(t, html, `hx-post="/admin/history/undo"`)
-	assert.Contains(t, html, `form="history-undo"`)
-	assert.NotContains(t, html, "btn-disabled", "it works now")
+	assert.Contains(t, drawer, `hx-post="/admin/history/undo"`)
+	assert.Contains(t, list, `form="history-undo"`)
+	assert.NotContains(t, list, "btn-disabled", "it works now")
 
-	start := strings.Index(html, `id="history-do"`)
+	start := strings.Index(list, `data-history-do`)
 	require.Positive(t, start)
-	button, _, _ := strings.Cut(html[strings.LastIndex(html[:start], "<button"):], ">")
+	button, _, _ := strings.Cut(list[strings.LastIndex(list[:start], "<button"):], ">")
 	assert.NotContains(t, button, "data-ignore-lock")
 }
 
-func TestHistoryDrawer_EverythingButUndoAndRedoSurvivesTheLock(t *testing.T) {
+func TestHistoryDrawer_ItsOwnButtonsSurviveTheLock(t *testing.T) {
 	html := renderComponent(t, HistoryDrawer(""))
 
-	assert.Equal(t, strings.Count(html, "<button")-2, strings.Count(html, "data-ignore-lock"),
-		"every button is exempt but the two that edit: undo and redo")
+	assert.Equal(t, strings.Count(html, "<button"), strings.Count(html, "data-ignore-lock"),
+		"the drawer itself only opens and closes; undo and redo live on the rows")
 }
 
 func TestHistoryList_ARowCarriesWhatUndoNeeds(t *testing.T) {
@@ -328,7 +379,7 @@ func TestEditObjective_OffersItsOwnHistory(t *testing.T) {
 	html := renderEditor(t)
 
 	assert.Contains(t, html, `data-history-open`)
-	assert.Contains(t, html, "History of this objective")
+	assert.Contains(t, html, "This objective only")
 	assert.Contains(t, html, `hx-get="/admin/history?objective=obj"`)
 }
 
@@ -371,30 +422,27 @@ func TestRenderHistoryDrawerPreview(t *testing.T) {
 // selfTest exercises script behaviour that Go tests cannot see.
 function selfTest(picks) {
   var out = [];
-  var text = function (id) { return document.getElementById(id).textContent; };
   var redo = Array.from(picks).find(function (p) { return p.dataset.verb === 'Redo'; });
   redo.click();
-  out.push('verb=' + text('history-verb'));
-  out.push('button=' + text('history-do'));
-  out.push('entry=' + document.getElementById('history-entry').value);
-  out.push('label=' + text('history-label'));
+  var more = redo.closest('[data-history-row]').querySelector('[data-history-more]');
+  out.push('opened=' + !more.hidden);
+  out.push('button=' + more.querySelector('[data-history-do]').textContent);
+  out.push('entry=' + more.querySelector('[data-history-do]').dataset.entry);
+  out.push('lines=' + more.querySelectorAll('li').length);
   var blocked = Array.from(picks).find(function (p) { return p.dataset.blockedAt; });
-  blocked.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-  out.push('blocked=' + text('history-message'));
+  blocked.click();
+  out.push('blocked=' + blocked.closest('[data-history-row]').querySelector('[data-reason]').textContent);
   out.push('rowTime=' + document.querySelector('[data-history-row] time[data-row-time]').textContent);
   out.push('rowTimeTitle=' + document.querySelector('[data-history-row] time[data-row-time]').title);
-  out.push('status=' + document.querySelector('small time').parentElement.textContent.replace(/\s+/g, ' ').trim());
+  out.push('status=' + document.querySelector('[data-status]').title);
   out.push('edits=' + Array.from(document.querySelectorAll('details time')).map(function (t) { return t.textContent; }).join(' | '));
   out.push('headings=' + document.querySelectorAll('#history-list li[role=presentation]').length);
-  blocked.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
-  out.push('pinnedBack=' + text('history-label'));
+  out.push('redoRowClosed=' + more.hidden);
   sessionStorage.setItem('rapua.history.after', JSON.stringify({ entry: 7, redo: false, drawer: true }));
   document.dispatchEvent(new Event('DOMContentLoaded'));
-  out.push('toast=' + text('history-toast-text') + ' shown=' + !document.getElementById('history-toast').hidden);
-  out.push('redoButton=' + !document.getElementById('history-redo').hidden + ' entry=' + document.getElementById('history-redo').dataset.entry);
-  sessionStorage.setItem('rapua.history.after', JSON.stringify({ entry: 8, redo: true, drawer: true }));
-  document.dispatchEvent(new Event('DOMContentLoaded'));
-  out.push('afterRedo=' + text('history-toast-text') + ' redoButton=' + !document.getElementById('history-redo').hidden);
+  var fromDrawer = document.querySelector('#alerts [role=alert]:last-child');
+  out.push('drawerAlert=' + (fromDrawer ? fromDrawer.textContent : 'nothing') + ' button=' + !!(fromDrawer && fromDrawer.querySelector('button')));
+  document.getElementById('alerts').innerHTML = '';
   document.querySelector('[data-history-close]').click();
   sessionStorage.setItem('rapua.history.after', JSON.stringify({ entry: 9, redo: false }));
   document.dispatchEvent(new Event('DOMContentLoaded'));
@@ -402,7 +450,6 @@ function selfTest(picks) {
   out.push('announced=' + (announced ? announced.textContent : 'nothing'));
   out.push('announcedRedo=' + (announced && announced.querySelector('#toast-undo') ? announced.querySelector('#toast-undo').getAttribute('hx-vals') : 'none'));
   out.push('drawerStayedShut=' + !document.getElementById('history-drawer').hasAttribute('data-open'));
-  out.push('closedToast=' + !document.getElementById('history-toast').hidden);
   var pre = document.createElement('pre');
   pre.id = 'selftest';
   pre.textContent = out.join('\n');

@@ -3,6 +3,7 @@ package templates
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -14,21 +15,30 @@ type HistoryEdit struct {
 type HistoryRow struct {
 	Name    string
 	Summary string
-	At      time.Time
+	// Text is what the row says: names in curly quotes are drawn bold.
+	Text string
+	// Tone is the colour of the page's preview marks: edit, move, remove or add.
+	Tone string
+	Icon string
+	// Origin is where the history begins, drawn as a rule rather than a row.
+	Origin bool
+	At     time.Time
 	// Label completes "Undo: ..." in the action bar.
 	Label string
 	Edits []HistoryEdit
 	// EditCount may exceed len(Edits), which is capped.
 	EditCount int
 	// Blocked is empty when the row can be undone.
-	Blocked   string
-	Undone    bool
-	Status    string
-	StatusAt  time.Time
-	Preview   string
-	Entry     int64
-	Verb      string
-	BlockedAt time.Time
+	Blocked string
+	// BlockedNote is the short form of Blocked, and may hold {time}.
+	BlockedNote string
+	Undone      bool
+	Status      string
+	StatusAt    time.Time
+	Preview     string
+	Entry       int64
+	Verb        string
+	BlockedAt   time.Time
 }
 
 // historyURL uses the id because a rename changes the slug.
@@ -64,14 +74,13 @@ templ HistoryDrawer(objectiveID string) {
 		class="history-drawer fixed inset-y-0 right-0 z-40 hidden w-full flex-col data-[open]:flex sm:w-96"
 		aria-labelledby="history-title"
 	>
-		<div class="flex items-center gap-2 px-4 pt-4 pb-3">
-			<h2 id="history-title" class="history-title min-w-0 truncate focus:outline-none" tabindex="-1">
+		<div class="history-head">
+			<div class="min-w-0">
+				<h2 id="history-title" class="history-title focus:outline-none" tabindex="-1">History</h2>
 				if objectiveID != "" {
-					History of this objective
-				} else {
-					History
+					<p class="history-sub">This objective only</p>
 				}
-			</h2>
+			</div>
 			<span class="grow"></span>
 			<button type="button" class="btn btn-sm btn-square" aria-label="Close history" data-history-close data-ignore-lock>
 				@icon("x", templ.Attributes{"class": "w-4 h-4"})
@@ -79,7 +88,7 @@ templ HistoryDrawer(objectiveID string) {
 		</div>
 		<div
 			id="history-list"
-			class="grow overflow-y-auto px-4 pb-4"
+			class="history-scroll"
 			data-history-objective={ objectiveID }
 			hx-get={ historyURL(objectiveID) }
 			hx-trigger="history-open"
@@ -88,30 +97,9 @@ templ HistoryDrawer(objectiveID string) {
 		>
 			<p class="pt-4 text-sm text-base-content/60">Loading the history.</p>
 		</div>
-		<div
-			id="history-detail"
-			class="history-detail max-h-40 shrink-0 overflow-y-auto"
-			aria-live="polite"
-			hidden
-		></div>
-		<!-- Polite, so keyboard users hear why a row is blocked. -->
-		<div id="history-bar" class="history-bar flex min-h-16 shrink-0 items-center px-4 py-3 text-sm" aria-live="polite">
-			<p id="history-message" class="text-base-content/60">Choose a change to see what undoing it does.</p>
-			<div id="history-selected" class="w-full" hidden>
-				<div class="flex items-center gap-3">
-					<span class="min-w-0 flex-1"><span id="history-verb">Undo</span>: <b id="history-label"></b></span>
-					<!-- Undo is an edit, so the editing lock applies to it. -->
-					<button type="submit" form="history-undo" id="history-do" class="btn btn-primary btn-sm">Undo this change</button>
-				</div>
-			</div>
-		</div>
 		<form id="history-undo" hx-post="/admin/history/undo" hx-swap="none">
 			<input type="hidden" name="entry" id="history-entry"/>
 		</form>
-		<div id="history-toast" class="history-toast flex shrink-0 items-center gap-3 px-4 py-2 text-sm" role="status" hidden>
-			<span id="history-toast-text" class="min-w-0 grow"></span>
-			<button type="button" id="history-redo" class="btn btn-sm" hidden>Redo</button>
-		</div>
 	</aside>
 	@historyScript()
 }
@@ -122,115 +110,241 @@ templ HistoryList(rows []HistoryRow, objective bool) {
 			Nothing has changed yet. Every edit is recorded here as you make it.
 		</p>
 	} else {
-		<ul class="flex flex-col gap-2">
+		<ul class="history-list">
 			for _, row := range rows {
-				@historyRow(row, objective)
+				if row.Origin {
+					@historyStart(row)
+				} else {
+					@historyRow(row)
+				}
 			}
 		</ul>
 	}
 }
 
-// The row is one button so hover, focus, keyboard and touch behave alike.
-templ historyRow(entry HistoryRow, objective bool) {
-	<li class={ historyItemClass(entry) } data-history-row>
-		<button
-			type="button"
-			class={ historyPickClass(entry) }
-			aria-pressed="false"
-			data-history-pick
-			data-label={ entry.Label }
-			data-entry={ fmt.Sprint(entry.Entry) }
-			data-verb={ entry.Verb }
-			if entry.Preview != "" && entry.Blocked == "" {
-				data-preview={ entry.Preview }
-			}
-			if entry.Blocked != "" {
-				aria-disabled="true"
-				data-blocked={ entry.Blocked }
-			}
-			if !entry.BlockedAt.IsZero() {
-				data-blocked-at={ entry.BlockedAt.UTC().Format(time.RFC3339) }
-			}
-			data-ignore-lock
-		>
-			@historyRowText(entry, objective)
-			@historyTime(entry.At)
-		</button>
-		@historyEdits(entry)
+templ historyStart(entry HistoryRow) {
+	<li class="history-start" data-history-start>
+		@icon("flag", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
+		<span>
+			History starts
+			<time datetime={ entry.At.UTC().Format(time.RFC3339) } data-start-time>{ entry.At.UTC().Format("2 Jan, 15:04") }</time>
+		</span>
 	</li>
+}
+
+// The pick is one button so hover, focus, keyboard and touch behave alike. The
+// action sits beside it, in the column the time holds until the row is hovered.
+templ historyRow(entry HistoryRow) {
+	<li
+		class={ "history-item", "history-" + historyTone(entry), templ.KV("history-undone", entry.Undone), templ.KV("history-blocked", entry.Blocked != "") }
+		data-history-row
+	>
+		<div class="history-box">
+		<div class="history-line">
+			<button
+				type="button"
+				class="history-pick"
+				aria-pressed="false"
+				data-history-pick
+				data-label={ entry.Label }
+				data-entry={ fmt.Sprint(entry.Entry) }
+				data-verb={ entry.Verb }
+				if entry.Preview != "" && entry.Blocked == "" {
+					data-preview={ entry.Preview }
+				}
+				if entry.Blocked != "" {
+					aria-disabled="true"
+					data-blocked={ entry.Blocked }
+				}
+				if !entry.BlockedAt.IsZero() {
+					data-blocked-at={ entry.BlockedAt.UTC().Format(time.RFC3339) }
+				}
+				data-ignore-lock
+			>
+				<span class="history-tile" aria-hidden="true">
+					@icon(historyIcon(entry), templ.Attributes{"class": "w-4 h-4"})
+				</span>
+				<span class="history-say">
+					for _, part := range historyParts(historyText(entry)) {
+						if part.Name {
+							<b>{ part.Text }</b>
+						} else {
+							{ part.Text }
+						}
+					}
+				</span>
+			</button>
+			<span class="history-slot">
+				if entry.Blocked != "" {
+					<span class="history-when" data-blocked-note data-note={ blockedNoteOf(entry) } title={ blockedNoteOf(entry) }>
+						@icon("lock", templ.Attributes{"class": "w-3.5 h-3.5"})
+						@historyTime(entry.At)
+					</span>
+					<button type="button" class="history-pill history-jump" title="Go to the later change that is in the way" data-show-blocker data-ignore-lock hidden>
+						@icon("arrow-up", templ.Attributes{"class": "w-3.5 h-3.5"})
+						Jump
+					</button>
+				} else {
+					<span class="history-when">
+						@historyTime(entry.At)
+					</span>
+					<!-- Undo is an edit, so the editing lock applies to it. -->
+					<button type="submit" form="history-undo" class="history-pill" data-history-do data-entry={ fmt.Sprint(entry.Entry) }>
+						@icon(historyVerbIcon(entry), templ.Attributes{"class": "w-3.5 h-3.5"})
+						{ historyVerb(entry) }
+					</button>
+				}
+			</span>
+		</div>
+		@historyEdits(entry)
+		<!-- Opens under the clicked row, so what the change does sits beside the button that does it. -->
+		<div class="history-more" data-history-more hidden>
+			if entry.Status != "" {
+				<p class="history-lead">
+					{ entry.Status }
+					<time datetime={ entry.StatusAt.UTC().Format(time.RFC3339) } data-status>{ entry.StatusAt.UTC().Format("15:04") }</time>.
+				</p>
+			}
+			if entry.Blocked == "" {
+				<ul class="history-lines" data-history-lines aria-live="polite"></ul>
+				<div class="flex justify-end">
+					<button type="submit" form="history-undo" class="btn btn-primary btn-sm" data-history-do data-entry={ fmt.Sprint(entry.Entry) }>
+						@icon(historyVerbIcon(entry), templ.Attributes{"class": "w-4 h-4"})
+						{ historyVerb(entry) } this change
+					</button>
+				</div>
+			} else {
+				<p class="history-reason" data-reason aria-live="polite"></p>
+				<div class="flex justify-end">
+					<button type="button" class="btn btn-sm" data-show-blocker data-ignore-lock hidden>
+						@icon("arrow-up", templ.Attributes{"class": "w-4 h-4"})
+						Show the later change
+					</button>
+				</div>
+			}
+		</div>
+		</div>
+	</li>
+}
+
+type historyPart struct {
+	Text string
+	Name bool
+}
+
+// historyParts splits a sentence at its curly quotes. The quotes go, since bold
+// already sets the name apart.
+func historyParts(text string) []historyPart {
+	var parts []historyPart
+	for text != "" {
+		open := strings.Index(text, "“")
+		if open < 0 {
+			break
+		}
+		closing := strings.Index(text[open:], "”")
+		if closing < 0 {
+			break
+		}
+		if open > 0 {
+			parts = append(parts, historyPart{Text: text[:open]})
+		}
+		parts = append(parts, historyPart{Text: text[open+len("“") : open+closing], Name: true})
+		text = text[open+closing+len("”"):]
+	}
+	if text != "" {
+		parts = append(parts, historyPart{Text: text})
+	}
+	return parts
+}
+
+func historyText(entry HistoryRow) string {
+	if entry.Text == "" {
+		return entry.Summary
+	}
+	return entry.Text
+}
+
+func historyTone(entry HistoryRow) string {
+	if entry.Tone == "" {
+		return "edit"
+	}
+	return entry.Tone
+}
+
+func historyIcon(entry HistoryRow) string {
+	if entry.Icon == "" {
+		return "pencil"
+	}
+	return entry.Icon
+}
+
+func historyVerbIcon(entry HistoryRow) string {
+	if historyVerb(entry) == "Redo" {
+		return "redo-2"
+	}
+	return "undo-2"
 }
 
 templ historyEdits(entry HistoryRow) {
 	if entry.EditCount > 1 {
 		if len(entry.Edits) > 0 {
-			<details class="px-2 pb-2 text-xs text-base-content/60">
-				<summary class="cursor-pointer">{ fmt.Sprint(entry.EditCount) } edits</summary>
-				<ul class="mt-1 flex flex-col gap-0.5">
+			<details class="history-edits">
+				<summary>
+					@icon("chevron-right", templ.Attributes{"class": "w-3.5 h-3.5"})
+					{ fmt.Sprint(entry.EditCount) } edits
+				</summary>
+				<ol>
 					for _, edit := range entry.Edits {
 						<li>
 							@historyEditTime(edit.At)
-							{ edit.Text }
+							<span>{ edit.Text }</span>
 						</li>
 					}
 					if entry.EditCount > len(entry.Edits) {
-						<li class="text-base-content/45">… { fmt.Sprint(entry.EditCount - len(entry.Edits)) } more, a few seconds apart</li>
+						<li class="history-edits-rest">… { fmt.Sprint(entry.EditCount - len(entry.Edits)) } more, a few seconds apart</li>
 					}
-				</ul>
+				</ol>
 			</details>
 		} else {
-			<p class="px-2 pb-2 text-xs text-base-content/60">{ fmt.Sprint(entry.EditCount) } edits</p>
+			<p class="history-edits">{ fmt.Sprint(entry.EditCount) } edits</p>
 		}
 	}
 }
 
-// An objective's own page omits the name, which is already known there.
-templ historyRowText(entry HistoryRow, objective bool) {
-	<span class="min-w-0 flex-1 text-sm font-bold">
-		<span class={ templ.KV("line-through text-base-content/50", entry.Undone) }>
-			if objective {
-				{ entry.Summary }
-			} else {
-				{ entry.Name }
-				<small class="history-soft block text-xs">{ entry.Summary }</small>
-			}
-		</span>
-		if entry.Status != "" {
-			<small class="history-soft block text-xs">
-				{ entry.Status }
-				<time datetime={ entry.StatusAt.UTC().Format(time.RFC3339) }>{ entry.StatusAt.UTC().Format("15:04") }</time>
-			</small>
-		}
-	</span>
-}
-
 templ historyEditTime(at time.Time) {
-	<time class="mr-2 tabular-nums" datetime={ at.UTC().Format(time.RFC3339) }>{ at.UTC().Format("15:04") }</time>
+	<time class="history-edit-time" datetime={ at.UTC().Format(time.RFC3339) }>{ at.UTC().Format("15:04") }</time>
 }
 
 // The server writes UTC because only the script knows the reader's timezone.
 templ historyTime(at time.Time) {
-	<time class="shrink-0 text-xs tabular-nums text-base-content/55" datetime={ at.UTC().Format(time.RFC3339) } data-row-time>
+	<time datetime={ at.UTC().Format(time.RFC3339) } data-row-time>
 		{ at.UTC().Format("15:04") }
 	</time>
 }
 
-func historyItemClass(entry HistoryRow) string {
-	if entry.Blocked != "" {
-		return "history-item history-item-blocked"
+func blockedNoteOf(entry HistoryRow) string {
+	if entry.BlockedNote != "" {
+		return entry.BlockedNote
 	}
-	return "history-item"
+	return entry.Blocked
 }
 
-func historyPickClass(entry HistoryRow) string {
-	class := "history-pick flex w-full items-baseline gap-3 px-3 py-2 text-left"
-	if entry.Blocked != "" {
-		return class + " cursor-default"
+func historyVerb(entry HistoryRow) string {
+	if entry.Verb == "" {
+		return "Undo"
 	}
-	return class + " cursor-pointer"
+	return entry.Verb
 }
 
 templ historyScript() {
 	<script>
+	// Runs while the page parses, before first paint, so the reload after an
+	// undo never shows a frame with the drawer shut.
+	try {
+		const after = JSON.parse(sessionStorage.getItem('rapua.history.after') || 'null');
+		const d = document.getElementById('history-drawer');
+		if (after && after.drawer && d) d.setAttribute('data-open', '');
+	} catch {}
 	// Delegated and bound once: boosted navigation rebuilds the drawer.
 	if (!window.__historyBound) {
 		window.__historyBound = true;
@@ -256,11 +370,6 @@ templ historyScript() {
 		const clearPreview = () => {
 			marked.splice(0).forEach(([el, classes]) => el.classList.remove(...classes));
 			ghosts.splice(0).forEach((el) => el.remove());
-			const detail = document.getElementById('history-detail');
-			if (detail) {
-				detail.hidden = true;
-				detail.replaceChildren();
-			}
 		};
 
 		// Not the whole item, which also holds the children.
@@ -354,20 +463,6 @@ templ historyScript() {
 			});
 			(preview.ghosts || []).forEach(drawGhost);
 			(preview.blockGhosts || []).filter((g) => own && g.unit === own).forEach(drawBlockGhost);
-
-			const detail = document.getElementById('history-detail');
-			const lines = preview.lines || [];
-			if (detail && lines.length) {
-				const items = document.createElement('ul');
-				items.className = 'flex flex-col gap-1';
-				lines.forEach((line) => {
-					const li = document.createElement('li');
-					li.textContent = line;
-					items.append(li);
-				});
-				detail.append(items);
-				detail.hidden = false;
-			}
 		};
 
 		const blockedText = (pick) => {
@@ -376,30 +471,50 @@ templ historyScript() {
 			return pick.dataset.blocked.replace(' ({time})', when);
 		};
 
+		// The row whose edit is in the way, if the list shows it.
+		const blockerRow = (pick) => {
+			const at = pick.dataset.blockedAt;
+			if (!at) return null;
+			const time = Array.from(document.querySelectorAll('#history-list time[data-row-time]'))
+				.find((el) => el.getAttribute('datetime') === at);
+			return time ? time.closest('[data-history-row]') : null;
+		};
+
+		// Opens only the clicked row: opening on hover would move the rows under the pointer.
+		const openRow = (pin) => {
+			document.querySelectorAll('#history-drawer [data-history-more]').forEach((more) => {
+				more.hidden = !pin || more.closest('[data-history-row]') !== pin.closest('[data-history-row]');
+			});
+			if (!pin) return;
+			const more = pin.closest('[data-history-row]').querySelector('[data-history-more]');
+			if (!more) return;
+			const reason = more.querySelector('[data-reason]');
+			if (reason) {
+				let text = blockedText(pin);
+				// What frees a redo is undoing the later change, then redoing.
+				if (pin.dataset.verb === 'Redo') text = text.replace('ndo that first.', 'ndo that, then redo this.');
+				reason.textContent = text;
+				return;
+			}
+			const lines = more.querySelector('[data-history-lines]');
+			if (!lines.children.length) {
+				let preview = null;
+				try {
+					preview = JSON.parse(pin.dataset.preview || 'null');
+				} catch {}
+				((preview && preview.lines) || [pin.dataset.label]).forEach((line) => {
+					const li = document.createElement('li');
+					li.textContent = line;
+					lines.append(li);
+				});
+			}
+		};
+
 		const refresh = (over) => {
-			const message = document.getElementById('history-message');
-			const selected = document.getElementById('history-selected');
-			if (!message || !selected) return;
 			const pin = pinned();
 			const previewing = over && !over.dataset.blocked ? over : pin;
 			if (previewing) showPreview(previewing); else clearPreview();
-			if (over && over.dataset.blocked) {
-				message.textContent = blockedText(over);
-				message.hidden = false;
-				selected.hidden = true;
-			} else if (pin) {
-				const verb = pin.dataset.verb || 'Undo';
-				document.getElementById('history-verb').textContent = verb;
-				document.getElementById('history-label').textContent = pin.dataset.label;
-				document.getElementById('history-do').textContent = verb + ' this change';
-				document.getElementById('history-entry').value = pin.dataset.entry;
-				message.hidden = true;
-				selected.hidden = false;
-			} else {
-				message.textContent = 'Choose a change to see what undoing it does.';
-				message.hidden = false;
-				selected.hidden = true;
-			}
+			openRow(pin);
 		};
 
 		const setOpen = (open) => {
@@ -412,8 +527,6 @@ templ historyScript() {
 				const list = document.getElementById('history-list');
 				if (list && window.htmx) window.htmx.trigger(list, 'history-open');
 			} else {
-				const toast = document.getElementById('history-toast');
-				if (toast) toast.hidden = true;
 				keepTime(false);
 				d.removeAttribute('data-open');
 				d.querySelectorAll('[data-history-pick]').forEach((el) => el.setAttribute('aria-pressed', 'false'));
@@ -435,19 +548,24 @@ templ historyScript() {
 				setOpen(false);
 				return;
 			}
-			const redo = event.target.closest('#history-redo');
-			if (redo) {
-				document.getElementById('history-entry').value = redo.dataset.entry;
-				document.getElementById('history-undo').requestSubmit();
+			// The click runs before the form submits, so the entry is set in time.
+			const act = event.target.closest('#history-drawer [data-history-do]');
+			if (act) {
+				document.getElementById('history-entry').value = act.dataset.entry;
+				return;
+			}
+			const show = event.target.closest('[data-show-blocker]');
+			if (show) {
+				const row = blockerRow(show.closest('[data-history-row]').querySelector('[data-history-pick]'));
+				if (row) {
+					row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+					row.classList.add('history-flash');
+					setTimeout(() => row.classList.remove('history-flash'), 1400);
+				}
 				return;
 			}
 			const pick = event.target.closest('[data-history-pick]');
 			if (!pick) return;
-			// Touch has no hover.
-			if (pick.dataset.blocked) {
-				refresh(pick);
-				return;
-			}
 			const was = pick.getAttribute('aria-pressed') === 'true';
 			document.querySelectorAll('#history-drawer [data-history-pick]').forEach((el) => el.setAttribute('aria-pressed', 'false'));
 			pick.setAttribute('aria-pressed', String(!was));
@@ -455,7 +573,8 @@ templ historyScript() {
 		});
 
 		const track = (entering) => (event) => {
-			const pick = event.target.closest && event.target.closest('#history-drawer [data-history-pick]');
+			const row = event.target.closest && event.target.closest('#history-drawer [data-history-row]');
+			const pick = row && row.querySelector('[data-history-pick]');
 			if (pick) refresh(entering ? pick : null);
 		};
 		document.addEventListener('mouseover', track(true));
@@ -491,19 +610,70 @@ templ historyScript() {
 			weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
 		});
 
+		const clockTime = (at) => at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+		const dayLabel = (at, now) => {
+			const start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+			const days = Math.round((start(now) - start(at)) / 86400000);
+			if (days <= 0) return 'Today';
+			if (days === 1) return 'Yesterday';
+			const options = { weekday: 'short', day: 'numeric', month: 'short' };
+			if (at.getFullYear() !== now.getFullYear()) options.year = 'numeric';
+			return at.toLocaleDateString('en-GB', options);
+		};
+
 		const stamp = (list) => {
 			const now = new Date();
 			list.querySelectorAll('time[datetime]').forEach((time) => {
 				const at = new Date(time.getAttribute('datetime'));
 				if (isNaN(at)) return;
 				time.title = exact(at);
+				if (time.hasAttribute('data-status')) {
+					time.textContent = ago(at, now);
+					return;
+				}
+				if (time.hasAttribute('data-start-time')) {
+					time.textContent = exact(at);
+					return;
+				}
 				const burst = time.closest('details');
 				if (burst) {
 					const newest = new Date(burst.querySelector('time[datetime]').getAttribute('datetime'));
 					time.textContent = earlier(at, newest);
+				} else if (time.hasAttribute('data-row-time') && now - at >= 3600000) {
+					time.textContent = clockTime(at);
 				} else {
 					time.textContent = ago(at, now);
 				}
+			});
+
+			list.querySelectorAll('[data-blocked-note]').forEach((note) => {
+				const pick = note.closest('[data-history-row]').querySelector('[data-history-pick]');
+				const at = new Date(pick.dataset.blockedAt || '');
+				const when = isNaN(at) ? '' : ' (' + ago(at, now) + ')';
+				note.title = note.dataset.note.replace(' ({time})', when);
+			});
+
+			// Jump is offered only when the change in the way is in this list.
+			list.querySelectorAll('[data-show-blocker]').forEach((show) => {
+				show.hidden = !blockerRow(show.closest('[data-history-row]').querySelector('[data-history-pick]'));
+			});
+
+			list.querySelectorAll('[data-history-day]').forEach((el) => el.remove());
+			let last = '';
+			// A group is one block, so a heading never lands inside it.
+			list.querySelectorAll(':scope > ul > li').forEach((row) => {
+				const time = row.querySelector('[data-row-time]');
+				const at = time && new Date(time.getAttribute('datetime'));
+				if (!at || isNaN(at)) return;
+				const label = dayLabel(at, now);
+				if (label === last) return;
+				last = label;
+				const heading = document.createElement('li');
+				heading.setAttribute('data-history-day', '');
+				heading.className = 'history-day';
+				heading.textContent = label;
+				row.before(heading);
 			});
 		};
 
@@ -540,7 +710,10 @@ templ historyScript() {
 			stamp(list);
 			if (repin) {
 				const pick = list.querySelector('[data-history-pick][data-entry="' + CSS.escape(repin) + '"]:not([data-blocked])');
-				if (pick) pick.setAttribute('aria-pressed', 'true');
+				if (pick) {
+					pick.setAttribute('aria-pressed', 'true');
+					pick.scrollIntoView({ block: 'nearest' });
+				}
 				repin = null;
 			}
 			refresh(null);
@@ -556,13 +729,20 @@ templ historyScript() {
 		// An undo can change anything on the page, so reload it.
 		const AFTER = 'rapua.history.after';
 		document.body.addEventListener('history-undone', (event) => {
+			// Picked field by field: htmx adds the form element to the detail, and
+			// its internal data loops, so the whole detail cannot be stored.
+			const given = event.detail || {};
+			const detail = { entry: given.entry, redo: given.redo, summary: given.summary, drawer: given.drawer };
+			// Open stays open, whichever button did the undo.
+			if (drawer() && drawer().hasAttribute('data-open')) detail.drawer = true;
 			try {
-				sessionStorage.setItem(AFTER, JSON.stringify(event.detail || {}));
+				sessionStorage.setItem(AFTER, JSON.stringify(detail));
 			} catch {}
 			window.location.reload();
 		});
 
-		const announce = (detail) => {
+		// offer is false when the drawer's open row already holds the same action.
+		const announce = (detail, offer = true) => {
 			const alerts = document.getElementById('alerts');
 			if (!alerts) return;
 			const alert = document.createElement('div');
@@ -571,7 +751,7 @@ templ historyScript() {
 			const text = document.createElement('span');
 			text.textContent = detail.message || (detail.redo ? 'Redone.' : 'Undone.');
 			alert.append(text);
-			if (detail.message || !detail.redo) {
+			if (offer && (detail.message || !detail.redo)) {
 				const redo = document.createElement('button');
 				redo.type = 'button';
 				redo.id = 'toast-undo';
@@ -584,14 +764,26 @@ templ historyScript() {
 			}
 			alerts.append(alert);
 			if (window.htmx) window.htmx.process(alert);
-			setTimeout(() => alert.remove(), 8000);
+			// Paused while it is being read or focused, so Undo does not vanish under the pointer.
+			let timer = null;
+			const start = () => {
+				clearTimeout(timer);
+				timer = setTimeout(() => alert.remove(), 8000);
+			};
+			const pause = () => clearTimeout(timer);
+			alert.addEventListener('mouseenter', pause);
+			alert.addEventListener('mouseleave', start);
+			alert.addEventListener('focusin', pause);
+			alert.addEventListener('focusout', start);
+			start();
 		};
 
 		// Stored so the offer survives the redirect after a delete.
 		const DELETED = 'rapua.history.deleted';
 		document.body.addEventListener('history-deleted', (event) => {
 			try {
-				sessionStorage.setItem(DELETED, JSON.stringify(event.detail || {}));
+				const given = event.detail || {};
+				sessionStorage.setItem(DELETED, JSON.stringify({ entry: given.entry, message: given.message }));
 			} catch {}
 		});
 
@@ -614,12 +806,11 @@ templ historyScript() {
 				return;
 			}
 
+			// After an undo the row's action is the undo entry itself, so this finds
+			// the row and leaves it open for an easy redo.
+			repin = String(detail.entry);
 			setOpen(true);
-			document.getElementById('history-toast-text').textContent = detail.redo ? 'Redone.' : 'Undone.';
-			const redo = document.getElementById('history-redo');
-			redo.hidden = !!detail.redo;
-			redo.dataset.entry = detail.entry;
-			document.getElementById('history-toast').hidden = false;
+			announce(detail, false);
 		};
 		document.addEventListener('DOMContentLoaded', resume);
 

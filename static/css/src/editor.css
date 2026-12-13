@@ -1187,17 +1187,80 @@ li.nest-target > .objective-row::after {
 .st-card svg { flex: none; width: 2.5rem; height: 2.5rem; margin: 0; padding: .4rem; border-radius: .75rem; background: color-mix(in oklab, var(--color-primary) 24%, var(--color-base-100)); color: color-mix(in oklab, var(--color-primary) 80%, var(--color-base-content)); }
 .st-card b { font-size: 1rem; }
 
-.history-drawer { background: var(--color-base-100); border-left: 1px solid var(--line); border-radius: 24px 0 0 24px; box-shadow: -12px 0 32px -16px rgba(20,10,30,.35); }
-.history-title { font-family: var(--display-font); font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; }
-.history-soft { color: var(--soft); font-weight: 500; }
-.history-item { border: 1.5px solid transparent; border-radius: 16px; background: var(--color-base-200); }
-.history-item:not(.history-item-blocked):hover { box-shadow: inset 0 0 0 100vmax var(--hover-dim); }
-.history-item:has([aria-pressed="true"]) { border-color: var(--color-primary); background: color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100)); box-shadow: 0 0 0 1.5px var(--color-primary); }
-.history-item-blocked { border: 1.5px dashed var(--line-strong); background: transparent; color: var(--soft); }
-.history-pick { border-radius: 14px; }
+.history-drawer { background: var(--color-base-100); border-left: 1px solid var(--line); }
+.history-head { display: flex; align-items: flex-start; gap: .5rem; padding: 1rem 1rem .25rem; }
+.history-title { margin: 0; font-family: var(--display-font); font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; }
+.history-sub { font-size: .8125rem; font-weight: 600; color: var(--soft); }
+.history-scroll { flex: 1; overflow-y: auto; padding: 0 .75rem 1rem; }
+.history-list { display: flex; flex-direction: column; }
+.history-day { position: sticky; top: 0; z-index: 1; padding: .75rem .375rem .375rem; background: var(--color-base-100); font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+
+/* A day is one card, drawn on its rows so the list stays flat for htmx and the
+   script: the first row after a heading opens it, the last before the next closes it. */
+.history-item { position: relative; padding-inline: 4px; border-inline: 1.5px solid var(--line); }
+.history-day + .history-item { padding-top: 4px; border-top: 1.5px solid var(--line); border-radius: 14px 14px 0 0; }
+.history-item:is(:last-child, :has(+ .history-day), :has(+ .history-start)) { padding-bottom: 4px; margin-bottom: .5rem; border-bottom: 1.5px solid var(--line); border-radius: 0 0 14px 14px; }
+.history-day + .history-item:is(:last-child, :has(+ .history-day), :has(+ .history-start)) { border-radius: 14px; }
+
+.history-box { border-radius: 10px; }
+.history-line { display: flex; align-items: center; gap: .25rem; border-radius: 10px; }
+.history-item:is(:hover, :focus-within):not(:has([aria-pressed="true"])) .history-line { background: var(--hover-dim); }
+.history-pick { display: flex; flex: 1; min-width: 0; align-items: center; gap: .625rem; min-height: 40px; padding: 6px 0 6px 8px; border-radius: 10px; text-align: left; cursor: default; }
 .history-pick:focus-visible { outline: 2px solid var(--color-base-content); outline-offset: -2px; }
-.history-detail { padding: .75rem 1rem; border-top: 1px solid var(--line); background: var(--tint-warning); font-size: .875rem; }
-.history-bar { border-top: 1px solid var(--line); }
+.history-tile { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px solid transparent; border-radius: 8px; background: var(--k-tint); color: var(--k-ico); }
+/* Two lines at most: long objective names otherwise make one row three tall. */
+.history-say { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .875rem; font-weight: 600; line-height: 1.3; color: color-mix(in oklab, var(--color-base-content) 85%, transparent); }
+.history-say b { font-weight: 800; color: var(--color-base-content); }
+
+.history-edit   { --k-tint: var(--tint-warning); --k-ico: var(--ico-warning); }
+.history-move   { --k-tint: var(--tint-info);    --k-ico: var(--ico-info); }
+.history-remove { --k-tint: var(--tint-error);   --k-ico: var(--ico-error); }
+.history-add    { --k-tint: var(--tint-success); --k-ico: var(--ico-success); }
+/* Undone is no longer in effect, so the tile goes hollow, at full strength because Redo still works. */
+.history-undone .history-tile { background: transparent; border-style: dashed; border-color: var(--k-ico); }
+/* Blocked is the one dimmed state, lifted when picked so the reason reads. The slot stays bright: it is the way out. */
+.history-blocked:not(:has([aria-pressed="true"])) :is(.history-tile, .history-say) { opacity: .5; }
+
+/* One column holds the time, and the action takes its place on hover. The column
+   has a fixed width, so the swap moves nothing. */
+.history-slot { flex: none; display: flex; justify-content: flex-end; align-items: center; width: 70px; margin-right: 6px; }
+.history-when { display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Only the actions take a pointer: the row itself opens details, it does not act. */
+.history-pill { display: none; align-items: center; justify-content: center; gap: 4px; width: 70px; height: 24px; border: 1.5px solid transparent; border-radius: 999px; background: var(--act); color: var(--act-on); font-size: .75rem; font-weight: 800; cursor: pointer; }
+.history-pill:disabled { opacity: .5; cursor: not-allowed; }
+.history-jump { background: var(--color-base-100); color: var(--color-base-content); border-color: var(--line-strong); }
+.history-item:is(:hover, :focus-within):not(:has([aria-pressed="true"])) .history-slot:has(.history-pill:not([hidden])) .history-when { display: none; }
+.history-item:is(:hover, :focus-within):not(:has([aria-pressed="true"])) .history-pill:not([hidden]) { display: inline-flex; }
+
+/* The picked row and its panel are one block, so the panel reads as part of the row. */
+.history-item:has([aria-pressed="true"]) .history-box { padding-bottom: 2px; background: color-mix(in oklab, var(--color-primary) 13%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-primary) 60%, transparent); }
+/* Neutral, because amber already means a change in place. */
+.history-flash .history-box { animation: history-flash 1.4s ease-out; }
+@keyframes history-flash { 0%, 50% { background: color-mix(in oklab, var(--color-base-content) 14%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-base-content) 55%, transparent); } }
+
+/* The panel lines up with the text, not the tile. Its lines sit on the row's
+   tint, which is the colour of the marks on the page. */
+.history-more { margin: 2px 8px 8px 46px; }
+.history-lead { margin: 0 0 6px; font-size: .75rem; font-weight: 700; color: var(--soft); }
+.history-lines { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--k-tint); font-size: .8125rem; line-height: 1.4; }
+.history-reason { margin: 0 0 10px; font-size: .8125rem; line-height: 1.4; }
+
+/* Opened, a burst times each edit from the latest, as "ago" reads the same for all of them. */
+.history-edits { margin: -2px 4px 4px 46px; font-size: .75rem; font-weight: 600; color: var(--soft); }
+.history-edits summary { display: inline-flex; align-items: center; gap: 4px; list-style: none; cursor: pointer; }
+.history-edits summary::-webkit-details-marker { display: none; }
+.history-edits summary:hover { color: var(--color-base-content); }
+.history-edits summary svg { transition: transform .15s; }
+.history-edits[open] summary svg { transform: rotate(90deg); }
+.history-edits ol { margin: 4px 0 2px 16px; }
+.history-edits li { display: flex; gap: 8px; padding: 1px 0; }
+.history-edit-time { flex: none; min-width: 4.5rem; font-variant-numeric: tabular-nums; }
+.history-edits-rest { opacity: .75; }
+
+.history-start { display: flex; align-items: center; gap: 8px; padding: .875rem .5rem .25rem; font-size: .75rem; font-weight: 700; color: var(--soft); }
+.history-start::before, .history-start::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+.btn[data-history-open][aria-expanded="true"] { border-color: var(--color-primary); background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100)); }
 /* The page makes room for the drawer where there is room, so the changes it previews stay in view. */
 @media (min-width: 64rem) {
   #app { transition: margin-right .2s ease; }
@@ -1221,7 +1284,6 @@ li.nest-target > .objective-row::after {
 @media (prefers-reduced-motion: reduce) {
   #app { transition: none; }
 }
-.history-toast { border-top: 1px solid var(--line); background: var(--tint-success); }
 
 .history-changed { outline: 3px solid var(--ico-warning); outline-offset: 2px; border-radius: 14px; }
 .history-going { outline: 3px dashed var(--ico-error); outline-offset: 2px; border-radius: 14px; }
