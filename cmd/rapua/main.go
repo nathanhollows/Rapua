@@ -12,9 +12,11 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
 	admin "github.com/nathanhollows/Rapua/v8/internal/handlers/admin"
+	"github.com/nathanhollows/Rapua/v8/internal/handlers/api"
 	players "github.com/nathanhollows/Rapua/v8/internal/handlers/players"
 	public "github.com/nathanhollows/Rapua/v8/internal/handlers/public"
 	"github.com/nathanhollows/Rapua/v8/internal/history"
+	"github.com/nathanhollows/Rapua/v8/internal/middlewares"
 	"github.com/nathanhollows/Rapua/v8/internal/migrations"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 	"github.com/nathanhollows/Rapua/v8/internal/scheduler"
@@ -211,6 +213,9 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		navigationService, notificationService, runService, uploadService,
 	)
 	variableService := services.NewVariableService(objectiveRepo, blockRepo)
+	apiTokenService := services.NewAPITokenService(
+		logger, transactor, repositories.NewAPITokenRepository(dbc), userRepo, instanceRepo,
+	)
 	adminHandler := admin.NewAdminHandler(
 		logger, accessService, assetGenerator, identityService, blockService, lintService,
 		variableService, creditService, creditPurchaseRepo, deleteService, duplicationService,
@@ -218,10 +223,16 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		instanceRepo, questService, instanceSettingsService,
 		objectiveService, notificationService,
 		runService, templateService, uploadService, userService,
-		leaderBoardService, stripeService,
+		leaderBoardService, stripeService, apiTokenService,
 	)
 
-	server.Start(logger, publicHandler, playerHandler, adminHandler, jobs)
+	gameAPIService := services.NewGameAPIService(apiTokenService, instanceRepo, exportService)
+	agentAPI := &server.AgentAPI{
+		Handler: api.NewHandler(logger, gameAPIService),
+		Auth:    middlewares.APITokenAuth(logger, apiTokenService, services.ErrAPITokenInvalid),
+	}
+
+	server.Start(logger, publicHandler, playerHandler, adminHandler, agentAPI, jobs)
 }
 
 func initialiseFolders(logger *slog.Logger) {

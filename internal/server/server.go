@@ -32,9 +32,10 @@ func Start(
 	publicHandler *public.Handler,
 	playerHandler *players.PlayerHandler,
 	adminHandler *admin.Handler,
+	agentAPI *AgentAPI,
 	scheduler *scheduler.Scheduler,
 ) {
-	router = setupRouter(logger, publicHandler, playerHandler, adminHandler)
+	router = setupRouter(logger, publicHandler, playerHandler, adminHandler, agentAPI)
 
 	killSig := make(chan os.Signal, 1)
 

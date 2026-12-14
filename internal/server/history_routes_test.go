@@ -135,7 +135,7 @@ func newHistoryRig(t *testing.T) *historyRig {
 		services.NewQuestService(transactor, instanceRepo, settingsRepo, blockRepo, objectiveRepo),
 		services.NewQuestSettingsService(settingsRepo),
 		services.NewObjectiveService(transactor, objectiveRepo),
-		nil, nil, templateService, nil, nil, nil, nil,
+		nil, nil, templateService, nil, nil, nil, nil, nil,
 	)
 	router := chi.NewRouter()
 	setupAdminRoutes(router, logger, handler)

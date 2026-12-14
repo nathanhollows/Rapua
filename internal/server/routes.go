@@ -17,6 +17,7 @@ import (
 	"github.com/nathanhollows/Rapua/v8/internal/contextkeys"
 	"github.com/nathanhollows/Rapua/v8/internal/filesystem"
 	admin "github.com/nathanhollows/Rapua/v8/internal/handlers/admin"
+	"github.com/nathanhollows/Rapua/v8/internal/handlers/api"
 	players "github.com/nathanhollows/Rapua/v8/internal/handlers/players"
 	"github.com/nathanhollows/Rapua/v8/internal/handlers/public"
 	"github.com/nathanhollows/Rapua/v8/internal/handlers/static"
@@ -33,6 +34,7 @@ func setupRouter(
 	publicHandler *public.Handler,
 	playerHandler *players.PlayerHandler,
 	adminHandler *admin.Handler,
+	agentAPI *AgentAPI,
 ) *chi.Mux {
 	// Get CSRF key from environment
 	csrfKey := os.Getenv("CSRF_KEY")
@@ -81,7 +83,7 @@ func setupRouter(
 
 	// Routes that bypass CSRF protection
 	setupWebhookRoutes(router, adminHandler)
-	setupAPIRoutes(router, publicHandler)
+	setupAPIRoutes(router, publicHandler, agentAPI)
 
 	// All other routes with CSRF protection
 	router.Group(func(r chi.Router) {
@@ -584,6 +586,10 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 			})
 			r.Get("/security", adminHandler.SettingsSecurity)
 			r.Post("/security", adminHandler.SettingsSecurityPost)
+			r.Get("/api", adminHandler.SettingsAPI)
+			r.Get("/api/new", adminHandler.SettingsAPINew)
+			r.Post("/api", adminHandler.SettingsAPICreate)
+			r.Post("/api/{id}/revoke", adminHandler.SettingsAPIRevoke)
 			r.Delete("/delete-account", adminHandler.DeleteAccount)
 		})
 
@@ -611,10 +617,35 @@ func setupWebhookRoutes(router chi.Router, adminHandler *admin.Handler) {
 	router.Post("/webhooks/stripe", adminHandler.StripeWebhook)
 }
 
-// setupAPIRoutes sets up public API routes that bypass CSRF protection.
-func setupAPIRoutes(router chi.Router, publicHandler *public.Handler) {
+// AgentAPI is the token-authenticated half of /api/v8. Auth is
+// middlewares.APITokenAuth, built in main where the token service is.
+type AgentAPI struct {
+	Handler *api.Handler
+	Auth    func(http.Handler) http.Handler
+}
+
+const (
+	// apiRequestsPerToken is generous for an agent working through a game and
+	// still stops a runaway loop within a minute.
+	apiRequestsPerToken = 120
+	apiRequestWindow    = time.Minute
+)
+
+// setupAPIRoutes sets up the API routes, which bypass CSRF protection. That is
+// safe only because the authenticated ones accept a bearer token and never a
+// session cookie.
+func setupAPIRoutes(router chi.Router, publicHandler *public.Handler, agentAPI *AgentAPI) {
 	router.Route("/api/v8", func(r chi.Router) {
 		r.Get("/spec", publicHandler.SpecJSON)
 		r.Post("/lint", publicHandler.LintDoc)
+
+		if agentAPI == nil {
+			return
+		}
+		r.Group(func(r chi.Router) {
+			r.Use(agentAPI.Auth)
+			r.Use(middlewares.RateLimitByAPIToken(apiRequestsPerToken, apiRequestWindow))
+			agentAPI.Handler.Register(r)
+		})
 	})
 }
