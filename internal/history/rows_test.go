@@ -1,4 +1,4 @@
-package services //nolint:testpackage // judge is unexported.
+package history //nolint:testpackage // judge is unexported.
 
 import (
 	"fmt"
@@ -12,14 +12,14 @@ import (
 
 var rowsStart = time.Date(2026, 10, 24, 14, 0, 0, 0, time.UTC)
 
-func row(id int64, minutes int, changes ...game.Change) HistoryEntry {
-	return HistoryEntry{
+func row(id int64, minutes int, changes ...game.Change) Entry {
+	return Entry{
 		ID: id, IDs: []int64{id}, Merged: 1, At: rowsStart.Add(time.Duration(minutes) * time.Minute),
 		net: changes, Summary: fmt.Sprintf("edit %d", id),
 	}
 }
 
-func undoOf(entry HistoryEntry, target int64) HistoryEntry {
+func undoOf(entry Entry, target int64) Entry {
 	entry.Undoes = &target
 	return entry
 }
@@ -29,7 +29,7 @@ func setField(unit, field string) game.Change {
 }
 
 // judged takes rows oldest first and reverses them for judge.
-func judged(rows ...HistoryEntry) []HistoryEntry {
+func judged(rows ...Entry) []Entry {
 	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
 		rows[i], rows[j] = rows[j], rows[i]
 	}
@@ -37,13 +37,13 @@ func judged(rows ...HistoryEntry) []HistoryEntry {
 	return rows
 }
 
-func byID(rows []HistoryEntry, id int64) HistoryEntry {
+func byID(rows []Entry, id int64) Entry {
 	for i := range rows {
 		if rows[i].ID == id {
 			return rows[i]
 		}
 	}
-	return HistoryEntry{}
+	return Entry{}
 }
 
 func TestJudge_AnUntouchedEditCanBeUndone(t *testing.T) {
@@ -180,8 +180,8 @@ func TestJudge_ARenameIsNotBlockedByAnEditToAnotherFieldOfTheSameObjective(t *te
 }
 
 func TestVoidPairs_OnlyCancelsWhatIsStillThere(t *testing.T) {
-	rows := []HistoryEntry{undoOf(row(9, 0), 1)}
-	index := map[int64]*HistoryEntry{9: &rows[0]}
+	rows := []Entry{undoOf(row(9, 0), 1)}
+	index := map[int64]*Entry{9: &rows[0]}
 
 	voided := voidPairs(rows, index)
 
@@ -190,7 +190,7 @@ func TestVoidPairs_OnlyCancelsWhatIsStillThere(t *testing.T) {
 }
 
 // folded takes rows oldest first.
-func folded(rows ...HistoryEntry) []HistoryEntry {
+func folded(rows ...Entry) []Entry {
 	return fold(judged(rows...))
 }
 
@@ -298,7 +298,7 @@ func TestFold_KeepsEveryOtherRowAndItsOrder(t *testing.T) {
 func TestQuestLevel_LeavesOutWhatOnlyChangesInsideAnObjective(t *testing.T) {
 	block := game.Change{Kind: game.ChangeBlockField, Unit: "a", UnitTitle: "a"}
 	moved := game.Change{Kind: game.ChangeObjectiveMoved, Unit: "a", UnitTitle: "a"}
-	rows := []HistoryEntry{
+	rows := []Entry{
 		row(4, 4, setField("a", game.FieldTitle)),
 		row(3, 3, setField("a", game.FieldDescription)),
 		row(2, 2, block, moved),
@@ -332,7 +332,7 @@ func TestQuestLevel_SaysWhereToLookWhenAHiddenEditHoldsARowUp(t *testing.T) {
 
 func TestObjectiveLevel_LeavesOutReorderingWhatIsInsideIt(t *testing.T) {
 	reorder := game.Change{Kind: game.ChangeSiblingsReordered, Unit: "a", UnitTitle: "a"}
-	rows := []HistoryEntry{
+	rows := []Entry{
 		row(4, 4, setField("a", game.FieldTitle)),
 		row(3, 3, reorder),
 		row(2, 2, reorder, setField("a", game.FieldDescription)),

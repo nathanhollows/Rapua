@@ -1,4 +1,4 @@
-package services
+package history
 
 import (
 	"bytes"
@@ -16,29 +16,30 @@ import (
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
+	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/models"
 )
 
-const NoteHistoryStarts = "History starts here"
+const NoteStarts = "History starts here"
 
 const NoteCreated = "Created"
 
 const NoteImported = "Imported from a file"
 
-const defaultHistoryLimit = 200
+const defaultLimit = 200
 
-type HistoryEdit struct {
+type Edit struct {
 	At   time.Time
 	Text string
 }
 
-type HistoryEntry struct {
+type Entry struct {
 	// ID is the newest edit in the row; IDs are newest first.
 	ID     int64
 	IDs    []int64
 	At     time.Time
 	UserID string
-	Edits  []HistoryEdit
+	Edits  []Edit
 	// Merged exceeds len(IDs) after consolidation, which drops the folded edits.
 	Merged  int
 	Name    string
@@ -69,15 +70,15 @@ type HistoryEntry struct {
 	net  []game.Change
 }
 
-func (e *HistoryEntry) Count() int { return e.Merged }
+func (e *Entry) Count() int { return e.Merged }
 
-func (e *HistoryEntry) Listable() bool { return len(e.Edits) == e.Merged }
+func (e *Entry) Listable() bool { return len(e.Edits) == e.Merged }
 
-// HistoryService detects edits by hashing the exported quest, because editing
+// Service detects edits by hashing the exported quest, because editing
 // handlers answer 200 even when they refuse an edit.
-type HistoryService struct {
+type Service struct {
 	editRepo   repositories.QuestEditRepository
-	export     *ExportService
+	export     DocumentExporter
 	importer   DocumentImporter
 	transactor db.Transactor
 	logger     *slog.Logger
@@ -88,19 +89,23 @@ type HistoryService struct {
 	stackGap time.Duration
 }
 
+type DocumentExporter interface {
+	ExportInstance(ctx context.Context, questID string) (*game.GameDoc, []string, error)
+}
+
 // DocumentImporter must restore removed things under their old ids, so team
 // progress on them survives an undo.
 type DocumentImporter interface {
 	ImportUpdateRestoring(
 		ctx context.Context, userID, questID string, doc *game.GameDoc, known []game.LintDiag,
-	) (*ImportResult, error)
+	) (*services.ImportResult, error)
 }
 
-func NewHistoryService(
-	editRepo repositories.QuestEditRepository, export *ExportService, importer DocumentImporter,
+func NewService(
+	editRepo repositories.QuestEditRepository, export DocumentExporter, importer DocumentImporter,
 	transactor db.Transactor, logger *slog.Logger,
-) *HistoryService {
-	return &HistoryService{
+) *Service {
+	return &Service{
 		editRepo: editRepo, export: export, importer: importer, transactor: transactor,
 		logger: logger, stackGap: defaultStackGap,
 	}
@@ -108,7 +113,7 @@ func NewHistoryService(
 
 // Lock is separate from EnsureBaseline and Record so one request can hold it
 // across the handler it wraps.
-func (s *HistoryService) Lock(questID string) func() {
+func (s *Service) Lock(questID string) func() {
 	mu, _ := s.locks.LoadOrStore(questID, &sync.Mutex{})
 	lock, _ := mu.(*sync.Mutex)
 	lock.Lock()
@@ -122,7 +127,7 @@ type snapshot struct {
 }
 
 // capture relies on the export being deterministic, as the hash detects change.
-func (s *HistoryService) capture(ctx context.Context, questID string) (*snapshot, error) {
+func (s *Service) capture(ctx context.Context, questID string) (*snapshot, error) {
 	doc, _, err := s.export.ExportInstance(ctx, questID)
 	if err != nil {
 		return nil, fmt.Errorf("history: export: %w", err)
@@ -166,7 +171,7 @@ func gunzipDoc(packed []byte) (*game.GameDoc, error) {
 
 // store writes the entry and state in one transaction, else the next edit would
 // report these changes again.
-func (s *HistoryService) store(
+func (s *Service) store(
 	ctx context.Context, questID, userID string, snap *snapshot, changes []game.Change, note string, undoes *int64,
 ) (*models.QuestEdit, error) {
 	packed, err := gzipBytes(snap.raw)
@@ -214,7 +219,7 @@ func (s *HistoryService) store(
 }
 
 // EnsureBaseline must run before the edit. The caller holds the quest's lock.
-func (s *HistoryService) EnsureBaseline(ctx context.Context, questID, userID string) error {
+func (s *Service) EnsureBaseline(ctx context.Context, questID, userID string) error {
 	state, err := s.editRepo.State(ctx, questID)
 	if err != nil {
 		return fmt.Errorf("history: reading the recorded document: %w", err)
@@ -226,12 +231,12 @@ func (s *HistoryService) EnsureBaseline(ctx context.Context, questID, userID str
 	if err != nil {
 		return err
 	}
-	_, err = s.store(ctx, questID, userID, snap, nil, NoteHistoryStarts, nil)
+	_, err = s.store(ctx, questID, userID, snap, nil, NoteStarts, nil)
 	return err
 }
 
 // Record reports whether anything changed. The caller holds the quest's lock.
-func (s *HistoryService) Record(ctx context.Context, questID, userID string) (bool, error) {
+func (s *Service) Record(ctx context.Context, questID, userID string) (bool, error) {
 	snap, err := s.capture(ctx, questID)
 	if err != nil {
 		return false, err
@@ -241,7 +246,7 @@ func (s *HistoryService) Record(ctx context.Context, questID, userID string) (bo
 		return false, fmt.Errorf("history: reading the recorded document: %w", err)
 	}
 	if state == nil {
-		_, err = s.store(ctx, questID, userID, snap, nil, NoteHistoryStarts, nil)
+		_, err = s.store(ctx, questID, userID, snap, nil, NoteStarts, nil)
 		return true, err
 	}
 	if state.Hash == snap.hash {
@@ -252,14 +257,14 @@ func (s *HistoryService) Record(ctx context.Context, questID, userID string) (bo
 	previous, err := gunzipDoc(state.Doc)
 	if err != nil {
 		s.logger.WarnContext(ctx, "history: the recorded document is unreadable", "quest_id", questID, "error", err)
-		_, err = s.store(ctx, questID, userID, snap, nil, NoteHistoryStarts, nil)
+		_, err = s.store(ctx, questID, userID, snap, nil, NoteStarts, nil)
 		return true, err
 	}
 	_, err = s.store(ctx, questID, userID, snap, game.Diff(previous, snap.doc), "", nil)
 	return true, err
 }
 
-func (s *HistoryService) RecordCreated(ctx context.Context, questID, userID, note string) error {
+func (s *Service) RecordCreated(ctx context.Context, questID, userID, note string) error {
 	unlock := s.Lock(questID)
 	defer unlock()
 

@@ -1,4 +1,4 @@
-package services
+package history
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"github.com/nathanhollows/Rapua/v8/models"
 )
 
-var ErrBeforeHistory = errors.New("that is before the history begins")
+var ErrBeforeStart = errors.New("that is before the history begins")
 
 type RewindError struct {
 	// EntryID is zero when no single entry is at fault.
@@ -29,7 +29,7 @@ func (e *RewindError) Error() string {
 // StateAt reverses later entries from the current quest, as old documents are
 // not kept. A consolidated entry counts as made at its newest edit, which is
 // exact whenever a team played, as consolidation never merges across play.
-func (s *HistoryService) StateAt(ctx context.Context, questID string, at time.Time) (*game.GameDoc, error) {
+func (s *Service) StateAt(ctx context.Context, questID string, at time.Time) (*game.GameDoc, error) {
 	// No edit may land between reading the quest and the log.
 	unlock := s.Lock(questID)
 	defer unlock()
@@ -39,7 +39,7 @@ func (s *HistoryService) StateAt(ctx context.Context, questID string, at time.Ti
 		return nil, fmt.Errorf("history: listing: %w", err)
 	}
 	if len(entries) == 0 || at.Before(entries[len(entries)-1].CreatedAt) {
-		return nil, ErrBeforeHistory
+		return nil, ErrBeforeStart
 	}
 
 	snap, err := s.capture(ctx, questID)

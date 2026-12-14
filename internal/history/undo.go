@@ -1,4 +1,4 @@
-package services
+package history
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
+	"github.com/nathanhollows/Rapua/v8/internal/services"
 )
 
 // UndoRefusedError carries a user-facing reason. Nothing was changed.
@@ -30,7 +31,7 @@ type UndoResult struct {
 //
 // It holds the quest's lock throughout: the import reads the quest before its
 // transaction, so an edit landing in between would be reverted too.
-func (s *HistoryService) Undo(ctx context.Context, questID, userID string, rowID int64) (*UndoResult, error) {
+func (s *Service) Undo(ctx context.Context, questID, userID string, rowID int64) (*UndoResult, error) {
 	// An abandoned request must not change the quest without recording it.
 	ctx = context.WithoutCancel(ctx)
 
@@ -67,7 +68,7 @@ func (s *HistoryService) Undo(ctx context.Context, questID, userID string, rowID
 
 	known := game.Lint(before.doc, blocks.Registry()).Errors
 	if _, err := s.importer.ImportUpdateRestoring(ctx, userID, questID, reverted, known); err != nil {
-		var invalid *InvalidDocumentError
+		var invalid *services.InvalidDocumentError
 		if errors.As(err, &invalid) && len(invalid.Messages) > 0 {
 			return nil, refuse("Undoing this would leave the game unable to run: " + invalid.Messages[0])
 		}
@@ -77,8 +78,8 @@ func (s *HistoryService) Undo(ctx context.Context, questID, userID string, rowID
 	return s.recordUndo(ctx, questID, userID, before, row)
 }
 
-func (s *HistoryService) recordUndo(
-	ctx context.Context, questID, userID string, before *snapshot, undone *HistoryEntry,
+func (s *Service) recordUndo(
+	ctx context.Context, questID, userID string, before *snapshot, undone *Entry,
 ) (*UndoResult, error) {
 	after, err := s.capture(ctx, questID)
 	if err != nil {
@@ -102,7 +103,7 @@ func (s *HistoryService) recordUndo(
 	if row := rowByID(rows, edit.ID); row != nil {
 		result.Summary = row.Sentence
 		// Undoing a redo reverses an undo too, so only the chain's depth tells.
-		byID := make(map[int64]*HistoryEntry, len(rows))
+		byID := make(map[int64]*Entry, len(rows))
 		for i := range rows {
 			byID[rows[i].ID] = &rows[i]
 		}
@@ -112,7 +113,7 @@ func (s *HistoryService) recordUndo(
 	return result, nil
 }
 
-func rowByID(rows []HistoryEntry, id int64) *HistoryEntry {
+func rowByID(rows []Entry, id int64) *Entry {
 	for i := range rows {
 		if rows[i].ID == id {
 			return &rows[i]
@@ -128,7 +129,7 @@ func sayWithoutTime(reason string) string {
 
 // OfferUndo offers only if this request made a new entry, else the button would
 // undo some earlier edit. The caller holds the quest's lock.
-func (s *HistoryService) OfferUndo(ctx context.Context, questID, userID string) (int64, bool) {
+func (s *Service) OfferUndo(ctx context.Context, questID, userID string) (int64, bool) {
 	recorded, err := s.Record(ctx, questID, userID)
 	if err != nil || !recorded {
 		return 0, false

@@ -1,4 +1,4 @@
-package services_test
+package history_test
 
 import (
 	"context"

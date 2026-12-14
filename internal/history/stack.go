@@ -1,4 +1,4 @@
-package services
+package history
 
 import (
 	"fmt"
@@ -62,14 +62,14 @@ func movedKey(change *game.Change) string {
 
 // stacks measures from the row's oldest edit so long typing stays one stack.
 // A negative gap means the clock stepped backwards.
-func (e *HistoryEntry) stacks(older *HistoryEntry, gap time.Duration) bool {
+func (e *Entry) stacks(older *Entry, gap time.Duration) bool {
 	apart := e.oldest.Sub(older.At)
 	return e.key != "" && e.key == older.key && e.UserID == older.UserID && apart >= 0 && apart <= gap
 }
 
 // stackEntries expects entries newest first.
-func stackEntries(entries []HistoryEntry, gap time.Duration) []HistoryEntry {
-	stacked := make([]HistoryEntry, 0, len(entries))
+func stackEntries(entries []Entry, gap time.Duration) []Entry {
+	stacked := make([]Entry, 0, len(entries))
 	for i := range entries {
 		if n := len(stacked); n > 0 && stacked[n-1].stacks(&entries[i], gap) {
 			top := &stacked[n-1]
@@ -87,7 +87,7 @@ func stackEntries(entries []HistoryEntry, gap time.Duration) []HistoryEntry {
 
 // describeStacks words the burst as a whole, as the newest edit alone can
 // mislead. It composes as consolidation does so rows read the same afterwards.
-func describeStacks(entries []HistoryEntry) []HistoryEntry {
+func describeStacks(entries []Entry) []Entry {
 	for i := range entries {
 		entry := &entries[i]
 		if !entry.isStack() {
@@ -158,4 +158,4 @@ func truncate(text string) string {
 }
 
 // isStack is false for a single consolidated entry, whatever its Merged count.
-func (e *HistoryEntry) isStack() bool { return len(e.IDs) > 1 }
+func (e *Entry) isStack() bool { return len(e.IDs) > 1 }

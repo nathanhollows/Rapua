@@ -1,4 +1,4 @@
-package services
+package history
 
 import (
 	"context"
@@ -29,28 +29,28 @@ type ConsolidationStats struct {
 	Deleted int
 }
 
-type HistoryConsolidationService struct {
+type ConsolidationService struct {
 	editRepo   repositories.QuestEditRepository
 	events     repositories.RunEventRepository
 	transactor db.Transactor
-	history    *HistoryService
+	history    *Service
 	logger     *slog.Logger
 	now        func() time.Time
 }
 
-func NewHistoryConsolidationService(
+func NewConsolidationService(
 	editRepo repositories.QuestEditRepository,
 	events repositories.RunEventRepository,
 	transactor db.Transactor,
-	history *HistoryService,
+	history *Service,
 	logger *slog.Logger,
-) *HistoryConsolidationService {
-	return &HistoryConsolidationService{
+) *ConsolidationService {
+	return &ConsolidationService{
 		editRepo: editRepo, events: events, transactor: transactor, history: history, logger: logger, now: time.Now,
 	}
 }
 
-func (s *HistoryConsolidationService) Run(ctx context.Context) error {
+func (s *ConsolidationService) Run(ctx context.Context) error {
 	questIDs, err := s.editRepo.QuestIDsWithEditsBefore(ctx, s.now().Add(-recentWindow))
 	if err != nil {
 		return fmt.Errorf("consolidating history: finding quests: %w", err)
@@ -72,7 +72,7 @@ func (s *HistoryConsolidationService) Run(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-func (s *HistoryConsolidationService) ConsolidateQuest(
+func (s *ConsolidationService) ConsolidateQuest(
 	ctx context.Context, questID string,
 ) (ConsolidationStats, error) {
 	// Stops a request recording an edit mid-pass.
@@ -111,7 +111,7 @@ func (s *HistoryConsolidationService) ConsolidateQuest(
 
 // readLog expects edits newest first. Protected entries get no stack key, so
 // they join no stack.
-func readLog(edits []models.QuestEdit) (ledger, []HistoryEntry) {
+func readLog(edits []models.QuestEdit) (ledger, []Entry) {
 	// The recorded document points at the newest entry, and "Undid: ..." rows
 	// need both ends of an undo.
 	protected := map[int64]bool{edits[0].ID: true}
@@ -136,7 +136,7 @@ func readLog(edits []models.QuestEdit) (ledger, []HistoryEntry) {
 		end:     make(map[int64]time.Time, len(edits)),
 		merged:  make(map[int64]int, len(edits)),
 	}
-	rows := make([]HistoryEntry, 0, len(edits))
+	rows := make([]Entry, 0, len(edits))
 	for i := range edits {
 		id := edits[i].ID
 		book.end[id] = edits[i].CreatedAt
@@ -153,7 +153,7 @@ func readLog(edits []models.QuestEdit) (ledger, []HistoryEntry) {
 		}
 		book.changes[id] = changes
 
-		row := HistoryEntry{
+		row := Entry{
 			ID: id, IDs: []int64{id}, At: edits[i].CreatedAt, UserID: edits[i].UserID,
 			oldest: edits[i].CreatedAt, Merged: book.merged[id],
 		}
@@ -187,8 +187,8 @@ type ledger struct {
 
 // settledStacks leaves a burst reaching into the recent window whole rather
 // than splitting it.
-func settledStacks(rows []HistoryEntry, settledBefore time.Time) []HistoryEntry {
-	var stacks []HistoryEntry
+func settledStacks(rows []Entry, settledBefore time.Time) []Entry {
+	var stacks []Entry
 	for _, row := range stackEntries(rows, consolidationGap) {
 		if len(row.IDs) > 1 && row.At.Before(settledBefore) {
 			stacks = append(stacks, row)
@@ -198,7 +198,7 @@ func settledStacks(rows []HistoryEntry, settledBefore time.Time) []HistoryEntry 
 }
 
 // spanOf bounds the event lookup, so already merged history costs nothing.
-func spanOf(stacks []HistoryEntry, book ledger) (time.Time, time.Time) {
+func spanOf(stacks []Entry, book ledger) (time.Time, time.Time) {
 	from, to := book.end[stacks[0].IDs[len(stacks[0].IDs)-1]], stacks[0].At
 	for _, stack := range stacks[1:] {
 		if oldest := book.end[stack.IDs[len(stack.IDs)-1]]; oldest.Before(from) {
@@ -231,8 +231,8 @@ func splitAtPlay(ids []int64, book ledger, played []time.Time) [][]int64 {
 
 // plan keeps each run's newest entry, so id order says what was finished
 // first and firstAt what was started first.
-func (s *HistoryConsolidationService) plan(
-	stacks []HistoryEntry, book ledger, played []time.Time,
+func (s *ConsolidationService) plan(
+	stacks []Entry, book ledger, played []time.Time,
 ) consolidation {
 	var plan consolidation
 	for _, stack := range stacks {
@@ -263,7 +263,7 @@ func (s *HistoryConsolidationService) plan(
 	return plan
 }
 
-func (s *HistoryConsolidationService) apply(ctx context.Context, plan consolidation) error {
+func (s *ConsolidationService) apply(ctx context.Context, plan consolidation) error {
 	tx, err := s.transactor.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)

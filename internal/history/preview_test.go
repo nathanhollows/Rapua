@@ -1,4 +1,4 @@
-package services //nolint:testpackage // The preview is unexported.
+package history //nolint:testpackage // The preview is unexported.
 
 import (
 	"encoding/json"
@@ -263,7 +263,7 @@ func TestPreview_AStackIsPreviewedAsItsComposedChanges(t *testing.T) {
 	}
 	first := rename("Pick a bird", "Pick a bird B")
 	second := rename("Pick a bird B", "Pick a bird BC")
-	entries := describeStacks([]HistoryEntry{{
+	entries := describeStacks([]Entry{{
 		IDs: []int64{2, 1}, Merged: 2, runs: [][]game.Change{second, first},
 	}})
 

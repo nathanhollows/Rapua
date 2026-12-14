@@ -16,6 +16,7 @@ import (
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
 	"github.com/nathanhollows/Rapua/v8/internal/handlers/admin"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/migrations"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
@@ -39,7 +40,7 @@ type historyRig struct {
 	t                  *testing.T
 	dbc                *bun.DB
 	router             http.Handler
-	history            *services.HistoryService
+	history            *history.Service
 	userID             string
 	questID            string
 	otherID            string
@@ -79,8 +80,11 @@ func newHistoryRig(t *testing.T) *historyRig {
 	runEventRepo := repositories.NewRunEventRepository(dbc)
 
 	exportService := services.NewExportService(instanceRepo, settingsRepo, objectiveRepo, blockRepo)
-	importService := services.NewImportService(logger, transactor, instanceRepo, settingsRepo, objectiveRepo, blockRepo)
-	historyService := services.NewHistoryService(
+	trashedRepo := repositories.NewTrashedStateRepository()
+	importService := services.NewImportService(
+		logger, transactor, instanceRepo, settingsRepo, objectiveRepo, blockRepo, trashedRepo,
+	)
+	historyService := history.NewService(
 		repositories.NewQuestEditRepository(dbc), exportService, importService, transactor, logger,
 	)
 
@@ -121,7 +125,8 @@ func newHistoryRig(t *testing.T) *historyRig {
 		services.NewVariableService(objectiveRepo, blockRepo),
 		nil, nil,
 		services.NewDeleteService(
-			transactor, instanceRepo, teamRepo, uploadRepo, objectiveRepo, runEventRepo, dbc, t.TempDir(), logger,
+			transactor, instanceRepo, teamRepo, uploadRepo, objectiveRepo, runEventRepo, trashedRepo,
+			dbc, t.TempDir(), logger,
 		),
 		nil,
 		exportService, importService, historyService,
@@ -196,14 +201,14 @@ func (h *historyRig) requestWith(
 	return rec
 }
 
-func (h *historyRig) log(questID string) []services.HistoryEntry {
+func (h *historyRig) log(questID string) []history.Entry {
 	h.t.Helper()
 	entries, err := h.history.List(context.Background(), questID, "")
 	require.NoError(h.t, err)
 	return entries
 }
 
-func summaries(entries []services.HistoryEntry) []string {
+func summaries(entries []history.Entry) []string {
 	out := make([]string, 0, len(entries))
 	for i := range entries {
 		out = append(out, entries[i].Summary)
@@ -222,7 +227,7 @@ func TestHistoryRoutes_AddingAnObjectiveIsRecorded(t *testing.T) {
 	got := summaries(h.log(h.questID))
 	require.Len(t, got, 2, "where the history starts, and the objective")
 	assert.Equal(t, "Added", got[0])
-	assert.Equal(t, services.NoteHistoryStarts, got[1])
+	assert.Equal(t, history.NoteStarts, got[1])
 }
 
 func TestHistoryRoutes_EditingAnObjectiveIsRecorded(t *testing.T) {
@@ -296,7 +301,7 @@ func TestHistoryRoutes_ASaveThatChangedNothingRecordsNothing(t *testing.T) {
 	h.request(http.MethodPost, "/admin/quest/settings", url.Values{"enablePoints": {"on"}})
 
 	got := summaries(h.log(h.questID))
-	assert.Equal(t, []string{services.NoteHistoryStarts}, got)
+	assert.Equal(t, []string{history.NoteStarts}, got)
 }
 
 func TestHistoryRoutes_ARefusedEditRecordsNothing(t *testing.T) {

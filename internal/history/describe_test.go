@@ -1,4 +1,4 @@
-package services //nolint:testpackage // The describer is unexported.
+package history //nolint:testpackage // The describer is unexported.
 
 import (
 	"testing"

@@ -5,7 +5,7 @@ import (
 
 	"github.com/go-chi/chi"
 	"github.com/nathanhollows/Rapua/v8/internal/flash"
-	"github.com/nathanhollows/Rapua/v8/internal/services"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	templates "github.com/nathanhollows/Rapua/v8/internal/templates/admin"
 	"github.com/nathanhollows/Rapua/v8/models"
 )
@@ -80,7 +80,7 @@ func (h *Handler) QuestsCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.recordCreated(r.Context(), instance.ID, user.ID, services.NoteCreated)
+	h.recordCreated(r.Context(), instance.ID, user.ID, history.NoteCreated)
 
 	// Switch to the new instance
 	err = h.userService.SwitchQuest(r.Context(), user, instance.ID)

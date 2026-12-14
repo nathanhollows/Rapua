@@ -1,4 +1,4 @@
-package services
+package history
 
 import (
 	"context"
@@ -29,13 +29,13 @@ const (
 const opaqueSummary = "Changed something the history has no words for"
 
 // rows is shared by List and Undo so what is offered and what happens cannot differ.
-func (s *HistoryService) rows(ctx context.Context, questID string) ([]HistoryEntry, error) {
-	edits, err := s.editRepo.List(ctx, questID, defaultHistoryLimit)
+func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
+	edits, err := s.editRepo.List(ctx, questID, defaultLimit)
 	if err != nil {
 		return nil, fmt.Errorf("history: listing: %w", err)
 	}
 
-	entries := make([]HistoryEntry, 0, len(edits))
+	entries := make([]Entry, 0, len(edits))
 	for i := range edits {
 		// Before consolidation the same run shows as a row that changed nothing,
 		// which offers no undo either, so leaving it out loses the reader nothing.
@@ -49,7 +49,7 @@ func (s *HistoryService) rows(ctx context.Context, questID string) ([]HistoryEnt
 			continue
 		}
 
-		entry := HistoryEntry{
+		entry := Entry{
 			ID: edits[i].ID, IDs: []int64{edits[i].ID}, At: edits[i].CreatedAt, UserID: edits[i].UserID,
 			oldest: edits[i].CreatedAt, Merged: max(edits[i].Merged, 1), Undoes: edits[i].Undoes,
 		}
@@ -67,7 +67,7 @@ func (s *HistoryService) rows(ctx context.Context, questID string) ([]HistoryEnt
 			entry.runs = [][]game.Change{changes}
 			entry.net = changes
 			entry.Preview = previewOf(changes, blocks.NameForType)
-			entry.Edits = []HistoryEdit{{At: entry.At, Text: editText(changes)}}
+			entry.Edits = []Edit{{At: entry.At, Text: editText(changes)}}
 			// An undo has no key, else it would stack with the edit it reversed.
 			if entry.Undoes == nil {
 				entry.key = stackKey(changes)
@@ -83,7 +83,7 @@ func (s *HistoryService) rows(ctx context.Context, questID string) ([]HistoryEnt
 
 // List filtered to an objective blocks rows that also touched others, since
 // undoing them here would undo the rest too.
-func (s *HistoryService) List(ctx context.Context, questID, objectiveID string) ([]HistoryEntry, error) {
+func (s *Service) List(ctx context.Context, questID, objectiveID string) ([]Entry, error) {
 	all, err := s.rows(ctx, questID)
 	if err != nil {
 		return nil, err
@@ -93,10 +93,10 @@ func (s *HistoryService) List(ctx context.Context, questID, objectiveID string) 
 		return rows, nil
 	}
 
-	own := make([]HistoryEntry, 0, len(rows))
+	own := make([]Entry, 0, len(rows))
 	for i := range rows {
 		row := rows[i]
-		if !containsString(row.Units, objectiveID) {
+		if !slices.Contains(row.Units, objectiveID) {
 			continue
 		}
 		if len(row.Units) > 1 {
@@ -116,7 +116,7 @@ func (s *HistoryService) List(ctx context.Context, questID, objectiveID string) 
 
 // QuestPage is List for the quest's own page, which leaves out edits that only
 // change what is inside an objective, as nothing there shows them.
-func (s *HistoryService) QuestPage(ctx context.Context, questID string) ([]HistoryEntry, error) {
+func (s *Service) QuestPage(ctx context.Context, questID string) ([]Entry, error) {
 	rows, err := s.List(ctx, questID, "")
 	if err != nil {
 		return nil, err
@@ -125,8 +125,8 @@ func (s *HistoryService) QuestPage(ctx context.Context, questID string) ([]Histo
 }
 
 // questLevel keeps a row that is empty, such as the origin, or touches anything the quest page shows.
-func questLevel(rows []HistoryEntry) []HistoryEntry {
-	kept := make([]HistoryEntry, 0, len(rows))
+func questLevel(rows []Entry) []Entry {
+	kept := make([]Entry, 0, len(rows))
 	shown := map[time.Time]bool{}
 	for i := range rows {
 		if len(rows[i].net) > 0 && !slices.ContainsFunc(rows[i].net, showsOnQuestPage) {
@@ -147,7 +147,7 @@ func questLevel(rows []HistoryEntry) []HistoryEntry {
 
 // ObjectivePage is List for an objective's own page, which leaves out
 // reordering what is inside it, as only the quest page shows that order.
-func (s *HistoryService) ObjectivePage(ctx context.Context, questID, objectiveID string) ([]HistoryEntry, error) {
+func (s *Service) ObjectivePage(ctx context.Context, questID, objectiveID string) ([]Entry, error) {
 	rows, err := s.List(ctx, questID, objectiveID)
 	if err != nil {
 		return nil, err
@@ -155,8 +155,8 @@ func (s *HistoryService) ObjectivePage(ctx context.Context, questID, objectiveID
 	return objectiveLevel(rows, objectiveID), nil
 }
 
-func objectiveLevel(rows []HistoryEntry, objectiveID string) []HistoryEntry {
-	kept := make([]HistoryEntry, 0, len(rows))
+func objectiveLevel(rows []Entry, objectiveID string) []Entry {
+	kept := make([]Entry, 0, len(rows))
 	shown := map[time.Time]bool{}
 	for i := range rows {
 		own := changesOf(rows[i].net, objectiveID)
@@ -200,14 +200,14 @@ const (
 )
 
 // fold leaves an undo as its own row when its original is outside the list.
-func fold(rows []HistoryEntry) []HistoryEntry {
-	byID := make(map[int64]*HistoryEntry, len(rows))
+func fold(rows []Entry) []Entry {
+	byID := make(map[int64]*Entry, len(rows))
 	for i := range rows {
 		byID[rows[i].ID] = &rows[i]
 	}
 
 	// Newest first, so each chain is too, and its head is the latest thing done.
-	chains := map[int64][]*HistoryEntry{}
+	chains := map[int64][]*Entry{}
 	folded := map[int64]bool{}
 	for i := range rows {
 		if rows[i].Undoes == nil {
@@ -219,7 +219,7 @@ func fold(rows []HistoryEntry) []HistoryEntry {
 		}
 	}
 
-	out := make([]HistoryEntry, 0, len(rows))
+	out := make([]Entry, 0, len(rows))
 	for i := range rows {
 		row := rows[i]
 		if folded[row.ID] {
@@ -243,21 +243,12 @@ func fold(rows []HistoryEntry) []HistoryEntry {
 	return out
 }
 
-func baseOf(row *HistoryEntry, byID map[int64]*HistoryEntry) *HistoryEntry {
+func baseOf(row *Entry, byID map[int64]*Entry) *Entry {
 	base := byID[*row.Undoes]
 	for base != nil && base.Undoes != nil {
 		base = byID[*base.Undoes]
 	}
 	return base
-}
-
-func containsString(list []string, want string) bool {
-	for _, item := range list {
-		if item == want {
-			return true
-		}
-	}
-	return false
 }
 
 func changesOf(changes []game.Change, objectiveID string) []game.Change {
@@ -271,8 +262,8 @@ func changesOf(changes []game.Change, objectiveID string) []game.Change {
 }
 
 // judge expects rows newest first.
-func judge(rows []HistoryEntry) {
-	byID := make(map[int64]*HistoryEntry, len(rows))
+func judge(rows []Entry) {
+	byID := make(map[int64]*Entry, len(rows))
 	for i := range rows {
 		byID[rows[i].ID] = &rows[i]
 	}
@@ -301,7 +292,7 @@ func judge(rows []HistoryEntry) {
 
 // voidPairs discounts each undo and its target so they block nothing. Newest
 // first matters: a redo must void its undo before that undo voids the original.
-func voidPairs(rows []HistoryEntry, byID map[int64]*HistoryEntry) map[int64]bool {
+func voidPairs(rows []Entry, byID map[int64]*Entry) map[int64]bool {
 	voided := map[int64]bool{}
 	for i := range rows {
 		row := &rows[i]
@@ -317,7 +308,7 @@ func voidPairs(rows []HistoryEntry, byID map[int64]*HistoryEntry) map[int64]bool
 	return voided
 }
 
-func blockReason(row *HistoryEntry, touched map[string]time.Time) (string, time.Time) {
+func blockReason(row *Entry, touched map[string]time.Time) (string, time.Time) {
 	switch {
 	case row.Origin:
 		return reasonOrigin, time.Time{}
@@ -346,7 +337,7 @@ func blockReason(row *HistoryEntry, touched map[string]time.Time) (string, time.
 
 // undoDepth counts the undos down to the original edit, which may be outside
 // the list: odd undoes it, even redoes it.
-func undoDepth(row *HistoryEntry, byID map[int64]*HistoryEntry) (int, *HistoryEntry) {
+func undoDepth(row *Entry, byID map[int64]*Entry) (int, *Entry) {
 	depth := 1
 	base := byID[*row.Undoes]
 	for base != nil && base.Undoes != nil {
@@ -360,7 +351,7 @@ func undoDepth(row *HistoryEntry, byID map[int64]*HistoryEntry) (int, *HistoryEn
 func redoes(depth int) bool { return depth&1 == 0 }
 
 // undoSummary returns the summary and the sentence.
-func undoSummary(row *HistoryEntry, byID map[int64]*HistoryEntry) (string, string) {
+func undoSummary(row *Entry, byID map[int64]*Entry) (string, string) {
 	depth, base := undoDepth(row, byID)
 	verb := "Undid"
 	if redoes(depth) {
@@ -372,11 +363,11 @@ func undoSummary(row *HistoryEntry, byID map[int64]*HistoryEntry) (string, strin
 	return verb + ": " + base.Summary, verb + ": " + base.Sentence
 }
 
-func (e *HistoryEntry) IsUndo() bool { return e.Undoes != nil }
+func (e *Entry) IsUndo() bool { return e.Undoes != nil }
 
 // Lead is the change a row's icon stands for. An empty kind means the row
 // changed nothing it can describe.
-func (e *HistoryEntry) Lead() (game.ChangeKind, string) {
+func (e *Entry) Lead() (game.ChangeKind, string) {
 	if len(e.net) == 0 {
 		return "", ""
 	}

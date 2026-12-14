@@ -1,4 +1,4 @@
-package services
+package history
 
 import (
 	"fmt"
@@ -172,6 +172,9 @@ func (p *previewBuilder) reordered(change *game.Change) {
 	p.line("what is inside " + quoted(titleOrObjective(change.UnitTitle)) + " goes back to its old order")
 }
 
+// swapped is how many places a straight swap displaces.
+const swapped = 2
+
 // movedIDs uses the longest common subsequence so dragging one row to the top
 // marks that row, not every row it pushed down. A straight swap marks both.
 func movedIDs(before, after []string) []string {
@@ -181,7 +184,7 @@ func movedIDs(before, after []string) []string {
 			displaced = append(displaced, before[i])
 		}
 	}
-	if len(displaced) == 2 {
+	if len(displaced) == swapped {
 		return displaced
 	}
 

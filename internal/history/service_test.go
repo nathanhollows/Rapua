@@ -1,4 +1,4 @@
-package services_test
+package history_test
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"github.com/brianvoe/gofakeit/v7"
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/models"
@@ -22,7 +23,7 @@ import (
 type historyHarness struct {
 	t       *testing.T
 	dbc     *bun.DB
-	history *services.HistoryService
+	history *history.Service
 	export  *services.ExportService
 	imports *services.ImportService
 	edits   repositories.QuestEditRepository
@@ -44,6 +45,7 @@ func newHistoryHarness(t *testing.T) (*historyHarness, func()) {
 	export := services.NewExportService(instanceRepo, settingsRepo, objectiveRepo, blockRepo)
 	imports := services.NewImportService(
 		slog.New(slog.DiscardHandler), db.NewTransactor(dbc), instanceRepo, settingsRepo, objectiveRepo, blockRepo,
+		repositories.NewTrashedStateRepository(),
 	)
 
 	userID := gofakeit.UUID()
@@ -55,7 +57,7 @@ func newHistoryHarness(t *testing.T) (*historyHarness, func()) {
 	return &historyHarness{
 		t:   t,
 		dbc: dbc,
-		history: services.NewHistoryService(
+		history: history.NewService(
 			editRepo, export, imports, db.NewTransactor(dbc), slog.New(slog.DiscardHandler),
 		),
 		export:  export,
@@ -101,7 +103,7 @@ func renameBird() func(*game.GameDoc) {
 }
 
 // Change detection by hash needs a deterministic encoding.
-func TestHistoryService_ACapturedQuestEncodesTheSameEveryTime(t *testing.T) {
+func TestService_ACapturedQuestEncodesTheSameEveryTime(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	ctx := context.Background()
@@ -119,7 +121,7 @@ func TestHistoryService_ACapturedQuestEncodesTheSameEveryTime(t *testing.T) {
 }
 
 // Otherwise saving an unchanged form would look like an edit.
-func TestHistoryService_ImportingAnExportChangesNothing(t *testing.T) {
+func TestService_ImportingAnExportChangesNothing(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	ctx := context.Background()
@@ -138,7 +140,7 @@ func TestHistoryService_ImportingAnExportChangesNothing(t *testing.T) {
 	assert.Equal(t, string(beforeBytes), string(afterBytes))
 }
 
-func TestHistoryService_TheFirstEditHasSomethingToBeComparedWith(t *testing.T) {
+func TestService_TheFirstEditHasSomethingToBeComparedWith(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 
@@ -153,10 +155,10 @@ func TestHistoryService_TheFirstEditHasSomethingToBeComparedWith(t *testing.T) {
 	assert.Equal(t, "Pick a parrot", entries[0].Name)
 	assert.Equal(t, "Renamed it to “Pick a parrot”", entries[0].Summary)
 	assert.Equal(t, "The game", entries[1].Name)
-	assert.Equal(t, services.NoteHistoryStarts, entries[1].Summary)
+	assert.Equal(t, history.NoteStarts, entries[1].Summary)
 }
 
-func TestHistoryService_AnEditThatChangedNothingRecordsNothing(t *testing.T) {
+func TestService_AnEditThatChangedNothingRecordsNothing(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 
@@ -167,7 +169,7 @@ func TestHistoryService_AnEditThatChangedNothingRecordsNothing(t *testing.T) {
 	assert.Equal(t, 2, h.entries())
 }
 
-func TestHistoryService_ABaselineIsNotRepeated(t *testing.T) {
+func TestService_ABaselineIsNotRepeated(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	ctx := context.Background()
@@ -179,7 +181,7 @@ func TestHistoryService_ABaselineIsNotRepeated(t *testing.T) {
 	assert.Equal(t, 1, h.entries())
 }
 
-func TestHistoryService_SettingsAndNameAreEdits(t *testing.T) {
+func TestService_SettingsAndNameAreEdits(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 
@@ -195,7 +197,7 @@ func TestHistoryService_SettingsAndNameAreEdits(t *testing.T) {
 	assert.Contains(t, entries[0].Summary, "Renamed the game to “The aquarium trip”")
 }
 
-func TestHistoryService_AnObjectivesHistoryIsOnlyItsOwn(t *testing.T) {
+func TestService_AnObjectivesHistoryIsOnlyItsOwn(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	ctx := context.Background()
@@ -213,23 +215,23 @@ func TestHistoryService_AnObjectivesHistoryIsOnlyItsOwn(t *testing.T) {
 	assert.Equal(t, "Renamed it to “Pick a parrot”", entries[0].Summary)
 }
 
-func TestHistoryService_ACreatedQuestBeginsItsLogByNamingHow(t *testing.T) {
+func TestService_ACreatedQuestBeginsItsLogByNamingHow(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	ctx := context.Background()
 
-	require.NoError(t, h.history.RecordCreated(ctx, h.questID, h.userID, services.NoteImported))
+	require.NoError(t, h.history.RecordCreated(ctx, h.questID, h.userID, history.NoteImported))
 
 	entries, err := h.history.List(ctx, h.questID, "")
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
-	assert.Equal(t, services.NoteImported, entries[0].Summary)
+	assert.Equal(t, history.NoteImported, entries[0].Summary)
 
 	h.request(h.userID, renameBird())
 	assert.Equal(t, 2, h.entries())
 }
 
-func TestHistoryService_ConcurrentEditsAreAttributedToTheirOwnAuthors(t *testing.T) {
+func TestService_ConcurrentEditsAreAttributedToTheirOwnAuthors(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	ctx := context.Background()
@@ -275,7 +277,7 @@ func typed(unit, field, value string) game.Change {
 	return game.Change{Kind: game.ChangeField, Unit: unit, UnitTitle: "Pick a bird", Field: field, After: value}
 }
 
-func TestHistoryService_ABurstOfEditsIsOneRowWithItsEdits(t *testing.T) {
+func TestService_ABurstOfEditsIsOneRowWithItsEdits(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	ctx := context.Background()
@@ -298,7 +300,7 @@ func TestHistoryService_ABurstOfEditsIsOneRowWithItsEdits(t *testing.T) {
 	assert.Equal(t, 1, entries[1].Count())
 }
 
-func TestHistoryService_AnotherAuthorsEditIsNotFoldedIn(t *testing.T) {
+func TestService_AnotherAuthorsEditIsNotFoldedIn(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	base := time.Date(2026, 10, 24, 14, 0, 0, 0, time.UTC)
@@ -313,7 +315,7 @@ func TestHistoryService_AnotherAuthorsEditIsNotFoldedIn(t *testing.T) {
 }
 
 // Rows must match in both lists so undo means the same from either.
-func TestHistoryService_AnObjectivesRowsAreTheQuestsRows(t *testing.T) {
+func TestService_AnObjectivesRowsAreTheQuestsRows(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	base := time.Date(2026, 10, 24, 14, 0, 0, 0, time.UTC)
@@ -333,13 +335,13 @@ func TestHistoryService_AnObjectivesRowsAreTheQuestsRows(t *testing.T) {
 	assert.Equal(t, quest[2].ID, objective[1].ID)
 }
 
-func TestHistoryService_WhereTheLogBeginsIsNeverStacked(t *testing.T) {
+func TestService_WhereTheLogBeginsIsNeverStacked(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	ctx := context.Background()
 
-	require.NoError(t, h.history.RecordCreated(ctx, h.questID, h.userID, services.NoteCreated))
-	require.NoError(t, h.history.RecordCreated(ctx, h.questID, h.userID, services.NoteImported))
+	require.NoError(t, h.history.RecordCreated(ctx, h.questID, h.userID, history.NoteCreated))
+	require.NoError(t, h.history.RecordCreated(ctx, h.questID, h.userID, history.NoteImported))
 
 	entries, err := h.history.List(ctx, h.questID, "")
 
@@ -354,7 +356,7 @@ func described(before, after string) game.Change {
 	}
 }
 
-func TestHistoryService_ABurstIsWordedByWhatItDidAsAWhole(t *testing.T) {
+func TestService_ABurstIsWordedByWhatItDidAsAWhole(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	base := time.Date(2026, 10, 24, 14, 0, 0, 0, time.UTC)
@@ -369,7 +371,7 @@ func TestHistoryService_ABurstIsWordedByWhatItDidAsAWhole(t *testing.T) {
 	assert.Equal(t, "Set the description", entries[0].Summary)
 }
 
-func TestHistoryService_ABurstOverAnExistingValueRewritesIt(t *testing.T) {
+func TestService_ABurstOverAnExistingValueRewritesIt(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	base := time.Date(2026, 10, 24, 14, 0, 0, 0, time.UTC)
@@ -383,7 +385,7 @@ func TestHistoryService_ABurstOverAnExistingValueRewritesIt(t *testing.T) {
 	assert.Equal(t, "Rewrote the description", entries[0].Summary)
 }
 
-func TestHistoryService_ABurstThatCameToNothingKeepsItsNewestWords(t *testing.T) {
+func TestService_ABurstThatCameToNothingKeepsItsNewestWords(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	base := time.Date(2026, 10, 24, 14, 0, 0, 0, time.UTC)
@@ -402,7 +404,7 @@ func renameBirdTo(title string) func(*game.GameDoc) {
 	return func(doc *game.GameDoc) { doc.Structure.Children[0].Title = title }
 }
 
-func TestHistoryService_AQuestKeepsOneRecordedDocumentAndItIsTheNewest(t *testing.T) {
+func TestService_AQuestKeepsOneRecordedDocumentAndItIsTheNewest(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	ctx := context.Background()
@@ -423,7 +425,7 @@ func TestHistoryService_AQuestKeepsOneRecordedDocumentAndItIsTheNewest(t *testin
 	assert.Equal(t, 1, documents)
 }
 
-func TestHistoryService_TheNextEditIsComparedWithWhatTheLastLeft(t *testing.T) {
+func TestService_TheNextEditIsComparedWithWhatTheLastLeft(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 
@@ -434,7 +436,7 @@ func TestHistoryService_TheNextEditIsComparedWithWhatTheLastLeft(t *testing.T) {
 	assert.Equal(t, "Renamed the game to “A new name”", row.Summary, "not the rename before it as well")
 }
 
-func TestHistoryService_AChangeMadeOutsideTheLogIsReportedWithTheNextEdit(t *testing.T) {
+func TestService_AChangeMadeOutsideTheLogIsReportedWithTheNextEdit(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	h.request(h.userID, renameBirdTo("One"))
@@ -447,7 +449,7 @@ func TestHistoryService_AChangeMadeOutsideTheLogIsReportedWithTheNextEdit(t *tes
 	assert.Contains(t, entries[0].Summary, "Renamed the game to “Changed outside the log”")
 }
 
-func TestHistoryService_ALostRecordedDocumentRestartsTheLog(t *testing.T) {
+func TestService_ALostRecordedDocumentRestartsTheLog(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
 	defer cleanup()
 	ctx := context.Background()
@@ -461,5 +463,5 @@ func TestHistoryService_ALostRecordedDocumentRestartsTheLog(t *testing.T) {
 	entries, err := h.history.List(ctx, h.questID, "")
 	require.NoError(t, err)
 	assert.Equal(t, "Renamed it to “Two”", entries[0].Summary)
-	assert.Equal(t, services.NoteHistoryStarts, entries[1].Summary)
+	assert.Equal(t, history.NoteStarts, entries[1].Summary)
 }

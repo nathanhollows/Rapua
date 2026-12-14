@@ -1,4 +1,4 @@
-package services_test
+package history_test
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
-	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -18,7 +18,7 @@ import (
 
 type consolidationHarness struct {
 	*historyHarness
-	consolidation *services.HistoryConsolidationService
+	consolidation *history.ConsolidationService
 	events        repositories.RunEventRepository
 	runCode       string
 }
@@ -27,7 +27,7 @@ func newConsolidationHarness(t *testing.T) (*consolidationHarness, func()) {
 	t.Helper()
 	h, cleanup := newHistoryHarness(t)
 	ch := &consolidationHarness{historyHarness: h, events: repositories.NewRunEventRepository(h.dbc)}
-	ch.consolidation = services.NewHistoryConsolidationService(
+	ch.consolidation = history.NewConsolidationService(
 		h.edits, ch.events, db.NewTransactor(h.dbc), h.history, slog.New(slog.DiscardHandler),
 	)
 	return ch, cleanup
@@ -113,7 +113,7 @@ func (h *consolidationHarness) stored() map[int64]models.QuestEdit {
 	return byID
 }
 
-func (h *consolidationHarness) consolidate() services.ConsolidationStats {
+func (h *consolidationHarness) consolidate() history.ConsolidationStats {
 	h.t.Helper()
 	stats, err := h.consolidation.ConsolidateQuest(context.Background(), h.questID)
 	require.NoError(h.t, err)
@@ -133,7 +133,7 @@ func TestConsolidation_AnOldBurstBecomesOneEntryThatStillCountsItsEdits(t *testi
 
 	stats := h.consolidate()
 
-	assert.Equal(t, services.ConsolidationStats{Merged: 1, Deleted: 2}, stats)
+	assert.Equal(t, history.ConsolidationStats{Merged: 1, Deleted: 2}, stats)
 	stored := h.stored()
 	require.Contains(t, stored, ids[2], "the newest of the burst survives")
 	assert.NotContains(t, stored, ids[0])
@@ -255,7 +255,7 @@ func TestConsolidation_ABurstThatPutItselfBackIsKeptAsWhatWasTried(t *testing.T)
 
 	stats := h.consolidate()
 
-	assert.Equal(t, services.ConsolidationStats{Merged: 1, Deleted: 2}, stats)
+	assert.Equal(t, history.ConsolidationStats{Merged: 1, Deleted: 2}, stats)
 	stored := h.stored()
 	require.Contains(t, stored, ids[2])
 	kept := stored[ids[2]]
@@ -314,8 +314,8 @@ func TestConsolidation_TheNewestEntryIsNeverTouchedHoweverOld(t *testing.T) {
 func TestConsolidation_WhereTheLogBeginsIsNeverMerged(t *testing.T) {
 	h, cleanup := newConsolidationHarness(t)
 	defer cleanup()
-	first := h.add(entry{age: 200 * 24 * time.Hour, note: services.NoteHistoryStarts})
-	second := h.add(entry{age: 200*24*time.Hour - time.Second, note: services.NoteCreated})
+	first := h.add(entry{age: 200 * 24 * time.Hour, note: history.NoteStarts})
+	second := h.add(entry{age: 200*24*time.Hour - time.Second, note: history.NoteCreated})
 	h.newest()
 
 	stats := h.consolidate()
@@ -462,7 +462,7 @@ func TestConsolidation_PlayBetweenTwoEditsSplitsTheBurst(t *testing.T) {
 
 	stats := h.consolidate()
 
-	assert.Equal(t, services.ConsolidationStats{Merged: 1, Deleted: 1}, stats)
+	assert.Equal(t, history.ConsolidationStats{Merged: 1, Deleted: 1}, stats)
 	stored := h.stored()
 	require.Contains(t, stored, ids[0], "the edit the team played against stands alone")
 	assert.Equal(t, 1, stored[ids[0]].Merged)
@@ -481,7 +481,7 @@ func TestConsolidation_PlayOutsideABurstLeavesItWhole(t *testing.T) {
 
 	stats := h.consolidate()
 
-	assert.Equal(t, services.ConsolidationStats{Merged: 1, Deleted: 2}, stats)
+	assert.Equal(t, history.ConsolidationStats{Merged: 1, Deleted: 2}, stats)
 	assert.Equal(t, 3, h.stored()[ids[2]].Merged)
 }
 

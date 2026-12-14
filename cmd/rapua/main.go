@@ -14,6 +14,7 @@ import (
 	admin "github.com/nathanhollows/Rapua/v8/internal/handlers/admin"
 	players "github.com/nathanhollows/Rapua/v8/internal/handlers/players"
 	public "github.com/nathanhollows/Rapua/v8/internal/handlers/public"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/migrations"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 	"github.com/nathanhollows/Rapua/v8/internal/scheduler"
@@ -103,6 +104,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	runStartLogRepo := repositories.NewRunStartLogRepository(dbc)
 	userRepo := repositories.NewUserRepository(dbc)
 	uploadRepo := repositories.NewUploadRepository(dbc)
+	trashedStateRepo := repositories.NewTrashedStateRepository()
 
 	transactor := db.NewTransactor(dbc)
 	localStorage := storage.NewLocalStorage("static/uploads/")
@@ -112,7 +114,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	uploadService := services.NewUploadService(transactor, uploadRepo, runEventRepo, localStorage)
 	deleteService := services.NewDeleteService(
 		transactor, instanceRepo,
-		teamRepo, uploadRepo, objectiveRepo, runEventRepo, dbc, uploadsDir, logger,
+		teamRepo, uploadRepo, objectiveRepo, runEventRepo, trashedStateRepo, dbc, uploadsDir, logger,
 	)
 	duplicationService := services.NewDuplicationService(
 		logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo,
@@ -167,11 +169,11 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	)
 	exportService := services.NewExportService(instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo)
 	importService := services.NewImportService(
-		logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo,
+		logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo, trashedStateRepo,
 	)
-	historyService := services.NewHistoryService(questEditRepo, exportService, importService, transactor, logger)
+	historyService := history.NewService(questEditRepo, exportService, importService, transactor, logger)
 
-	historyConsolidationService := services.NewHistoryConsolidationService(
+	historyConsolidationService := history.NewConsolidationService(
 		questEditRepo, runEventRepo, transactor, historyService, logger,
 	)
 

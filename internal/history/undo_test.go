@@ -1,11 +1,11 @@
-package services_test
+package history_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/nathanhollows/Rapua/v8/game"
-	"github.com/nathanhollows/Rapua/v8/internal/services"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,7 +19,7 @@ func birdTitle(t *testing.T, h *historyHarness) string {
 	return node.Title
 }
 
-func newestRow(t *testing.T, h *historyHarness) services.HistoryEntry {
+func newestRow(t *testing.T, h *historyHarness) history.Entry {
 	t.Helper()
 	entries, err := h.history.List(context.Background(), h.questID, "")
 	require.NoError(t, err)
@@ -146,7 +146,7 @@ func TestUndoing_ChangesNothingElse(t *testing.T) {
 	assert.Equal(t, "Pick a parrot", findNode(doc, "pick-a-bird").Title, "the later rename was left alone")
 }
 
-func entryNamed(t *testing.T, h *historyHarness, summary string) services.HistoryEntry {
+func entryNamed(t *testing.T, h *historyHarness, summary string) history.Entry {
 	t.Helper()
 	entries, err := h.history.List(context.Background(), h.questID, "")
 	require.NoError(t, err)
@@ -156,7 +156,7 @@ func entryNamed(t *testing.T, h *historyHarness, summary string) services.Histor
 		}
 	}
 	require.FailNow(t, "no row says "+summary)
-	return services.HistoryEntry{}
+	return history.Entry{}
 }
 
 // Undoing would throw the later change away.
@@ -170,7 +170,7 @@ func TestUndoing_IsRefusedWhenTheSameThingChangedAgainLater(t *testing.T) {
 
 	_, err := h.history.Undo(ctx, h.questID, h.userID, first.ID)
 
-	var refused *services.UndoRefusedError
+	var refused *history.UndoRefusedError
 	require.ErrorAs(t, err, &refused)
 	assert.Equal(t, "Changed again later. Undo that first.", refused.Reason)
 	assert.Equal(t, "Pick a heron", birdTitle(t, h), "nothing was changed")
@@ -203,7 +203,7 @@ func TestUndoing_ARowThatIsAlreadyUndoneIsRefused(t *testing.T) {
 
 	_, err = h.history.Undo(ctx, h.questID, h.userID, edit.ID)
 
-	var refused *services.UndoRefusedError
+	var refused *history.UndoRefusedError
 	require.ErrorAs(t, err, &refused)
 	assert.Equal(t, "Already undone.", refused.Reason)
 }
@@ -305,7 +305,7 @@ func TestUndoing_ARowThatIsNotThereIsRefused(t *testing.T) {
 
 	_, err := h.history.Undo(context.Background(), h.questID, h.userID, 987654)
 
-	var refused *services.UndoRefusedError
+	var refused *history.UndoRefusedError
 	require.ErrorAs(t, err, &refused)
 	assert.Contains(t, refused.Reason, "no longer in the history")
 }
@@ -334,7 +334,7 @@ func TestUndoing_ThatWouldLeaveTheGameUnableToRunIsRefusedAndChangesNothing(t *t
 
 	_, err = h.history.Undo(ctx, h.questID, h.userID, clearedMin.ID)
 
-	var refused *services.UndoRefusedError
+	var refused *history.UndoRefusedError
 	require.ErrorAs(t, err, &refused)
 	assert.Contains(t, refused.Reason, "unable to run")
 	_, afterBytes := exportBytes(t, h)

@@ -1,4 +1,4 @@
-package services //nolint:testpackage // Stacking is unexported.
+package history //nolint:testpackage // Stacking is unexported.
 
 import (
 	"strings"
@@ -11,16 +11,16 @@ import (
 
 var stackStart = time.Date(2026, 10, 24, 14, 0, 0, 0, time.UTC)
 
-func edit(id int64, user string, seconds int, changes ...game.Change) HistoryEntry {
+func edit(id int64, user string, seconds int, changes ...game.Change) Entry {
 	at := stackStart.Add(time.Duration(seconds) * time.Second)
-	return HistoryEntry{
+	return Entry{
 		ID: id, IDs: []int64{id}, At: at, UserID: user, oldest: at, Merged: 1,
 		key: stackKey(changes), runs: [][]game.Change{changes},
-		Edits: []HistoryEdit{{At: at, Text: editText(changes)}},
+		Edits: []Edit{{At: at, Text: editText(changes)}},
 	}
 }
 
-func newestFirst(entries ...HistoryEntry) []HistoryEntry {
+func newestFirst(entries ...Entry) []Entry {
 	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
 		entries[i], entries[j] = entries[j], entries[i]
 	}
@@ -31,7 +31,7 @@ func typing(unit, field, value string) game.Change {
 	return game.Change{Kind: game.ChangeField, Unit: unit, UnitTitle: unit, Field: field, After: value}
 }
 
-func ids(entries []HistoryEntry) [][]int64 {
+func ids(entries []Entry) [][]int64 {
 	out := make([][]int64, 0, len(entries))
 	for i := range entries {
 		out = append(out, entries[i].IDs)
@@ -54,7 +54,7 @@ func TestStack_ABurstOnOneFieldIsOneRow(t *testing.T) {
 }
 
 func TestStack_LongTypingThatNeverPausesStaysOneRow(t *testing.T) {
-	var entries []HistoryEntry
+	var entries []Entry
 	for i := range 20 {
 		entries = append(entries, edit(int64(i+1), "u", i*20, typing("bird", "description", "x")))
 	}
@@ -116,9 +116,9 @@ func TestStack_ARowIsOnlyAdjacentEdits(t *testing.T) {
 }
 
 func TestStack_EntriesWithNoChangesNeverStack(t *testing.T) {
-	origin := func(id int64, seconds int) HistoryEntry {
+	origin := func(id int64, seconds int) Entry {
 		at := stackStart.Add(time.Duration(seconds) * time.Second)
-		return HistoryEntry{ID: id, IDs: []int64{id}, At: at, UserID: "u", oldest: at, Merged: 1, Origin: true}
+		return Entry{ID: id, IDs: []int64{id}, At: at, UserID: "u", oldest: at, Merged: 1, Origin: true}
 	}
 
 	got := stackEntries(newestFirst(origin(1, 0), origin(2, 1)), defaultStackGap)

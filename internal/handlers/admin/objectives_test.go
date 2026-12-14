@@ -14,6 +14,7 @@ import (
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/internal/contextkeys"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/migrations"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
@@ -71,6 +72,7 @@ func newObjectiveTestHandler(t *testing.T, dbc *bun.DB) *Handler {
 			teamRepo,
 			uploadsRepo, objectiveRepo,
 			repositories.NewRunEventRepository(dbc),
+			repositories.NewTrashedStateRepository(),
 			dbc,
 			t.TempDir(),
 			logger,
@@ -90,11 +92,12 @@ func newObjectiveTestHandler(t *testing.T, dbc *bun.DB) *Handler {
 			blocks.Registry(),
 		),
 		variableService: services.NewVariableService(objectiveRepo, blockRepo),
-		historyService: services.NewHistoryService(
+		historyService: history.NewService(
 			repositories.NewQuestEditRepository(dbc),
 			services.NewExportService(instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo),
 			services.NewImportService(
 				logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo,
+				repositories.NewTrashedStateRepository(),
 			),
 			transactor,
 			logger,

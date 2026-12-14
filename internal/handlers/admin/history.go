@@ -14,8 +14,8 @@ import (
 	"github.com/go-chi/chi"
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/flash"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/middlewares"
-	"github.com/nathanhollows/Rapua/v8/internal/services"
 	templates "github.com/nathanhollows/Rapua/v8/internal/templates/admin"
 	"github.com/nathanhollows/Rapua/v8/models"
 )
@@ -23,10 +23,10 @@ import (
 type HistoryService interface {
 	middlewares.QuestEditRecorder
 
-	QuestPage(ctx context.Context, questID string) ([]services.HistoryEntry, error)
-	ObjectivePage(ctx context.Context, questID, objectiveID string) ([]services.HistoryEntry, error)
+	QuestPage(ctx context.Context, questID string) ([]history.Entry, error)
+	ObjectivePage(ctx context.Context, questID, objectiveID string) ([]history.Entry, error)
 	RecordCreated(ctx context.Context, questID, userID, note string) error
-	Undo(ctx context.Context, questID, userID string, rowID int64) (*services.UndoResult, error)
+	Undo(ctx context.Context, questID, userID string, rowID int64) (*history.UndoResult, error)
 	OfferUndo(ctx context.Context, questID, userID string) (int64, bool)
 }
 
@@ -52,7 +52,7 @@ func (h *Handler) History(w http.ResponseWriter, r *http.Request) {
 	user := h.UserFromContext(r.Context())
 	objectiveID := r.URL.Query().Get("objective")
 
-	var entries []services.HistoryEntry
+	var entries []history.Entry
 	var err error
 	if objectiveID == "" {
 		entries, err = h.historyService.QuestPage(r.Context(), user.CurrentQuestID)
@@ -77,7 +77,7 @@ func (h *Handler) History(w http.ResponseWriter, r *http.Request) {
 // maxListedEdits stops a long burst becoming hundreds of lines.
 const maxListedEdits = 5
 
-func historyRow(entry *services.HistoryEntry, objective bool) templates.HistoryRow {
+func historyRow(entry *history.Entry, objective bool) templates.HistoryRow {
 	row := templates.HistoryRow{
 		Name:      entry.Name,
 		Summary:   entry.Summary,
@@ -195,7 +195,7 @@ func (h *Handler) HistoryUndo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := h.historyService.Undo(r.Context(), user.CurrentQuestID, user.ID, rowID)
-	var refused *services.UndoRefusedError
+	var refused *history.UndoRefusedError
 	if errors.As(err, &refused) {
 		h.logger.WarnContext(r.Context(), "HistoryUndo: refused",
 			"quest_id", user.CurrentQuestID, "entry_id", rowID, "reason", refused.Reason)
@@ -280,11 +280,11 @@ func asciiJSON(encoded []byte) string {
 // shows when the row is opened and in a refused undo.
 func blockedNote(reason string) string {
 	switch reason {
-	case services.ReasonChangedAgain:
+	case history.ReasonChangedAgain:
 		return "Blocked by a later change ({time})."
-	case services.ReasonChangedInside:
+	case history.ReasonChangedInside:
 		return "Blocked by a change inside an objective ({time})."
-	case services.ReasonChangedOnQuest:
+	case history.ReasonChangedOnQuest:
 		return "Blocked by a change on the quest page ({time})."
 	default:
 		return reason

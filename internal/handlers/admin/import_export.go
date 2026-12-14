@@ -10,8 +10,8 @@ import (
 	"github.com/go-chi/chi"
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/middlewares"
-	"github.com/nathanhollows/Rapua/v8/internal/services"
 	templates "github.com/nathanhollows/Rapua/v8/internal/templates/admin"
 	"github.com/nathanhollows/Rapua/v8/models"
 )
@@ -114,7 +114,7 @@ func (h *Handler) ImportInstanceCreate(w http.ResponseWriter, r *http.Request) {
 		_ = templates.ImportErrorResult(fmt.Sprintf("Import failed: %v", err)).Render(r.Context(), w)
 		return
 	}
-	h.recordCreated(r.Context(), result.QuestID, user.ID, services.NoteImported)
+	h.recordCreated(r.Context(), result.QuestID, user.ID, history.NoteImported)
 
 	h.redirect(w, r, "/admin/quests")
 }

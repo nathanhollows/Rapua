@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nathanhollows/Rapua/v8/internal/flash"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/stretchr/testify/assert"
@@ -61,10 +62,10 @@ func sampleHistory() []HistoryRow {
 		{
 			Name: sampleBird, Summary: "Set the description", Text: "Set the description of “Pick a bird”",
 			Icon: "text", At: now.Add(-27 * time.Hour),
-			Blocked: services.ReasonChangedAgain, BlockedAt: now.Add(-25 * time.Minute),
+			Blocked: history.ReasonChangedAgain, BlockedAt: now.Add(-25 * time.Minute),
 		},
 		{
-			Name: "The game", Summary: services.NoteHistoryStarts, At: now.Add(-30 * time.Hour),
+			Name: "The game", Summary: history.NoteStarts, At: now.Add(-30 * time.Hour),
 			Blocked: "That is where it started.", Origin: true,
 		},
 	}
@@ -72,25 +73,25 @@ func sampleHistory() []HistoryRow {
 		rows[i].Entry = int64(100 - i)
 	}
 
-	rows[0].Preview = mustJSON(services.Preview{
+	rows[0].Preview = mustJSON(history.Preview{
 		Rows:   []string{"bird"},
-		Fields: []services.PreviewField{{Unit: "bird", Field: "description"}},
+		Fields: []history.PreviewField{{Unit: "bird", Field: "description"}},
 		Lines:  []string{"The description of “Pick a bird” goes back to “Find a bird.”"},
 	})
-	rows[1].Preview = mustJSON(services.Preview{
+	rows[1].Preview = mustJSON(history.Preview{
 		Rows:  []string{"bird", "fish"},
 		Lines: []string{"The routing of “Pick a bird” goes back to “free roam”", "“Pick a fish” is published again"},
 	})
-	rows[2].Preview = mustJSON(services.Preview{
+	rows[2].Preview = mustJSON(history.Preview{
 		Rows:   []string{"fish"},
-		Ghosts: []services.PreviewGhost{{ID: "fish", Title: "Pick a fish", Index: &zero, Note: "Moves back here"}},
+		Ghosts: []history.PreviewGhost{{ID: "fish", Title: "Pick a fish", Index: &zero, Note: "Moves back here"}},
 		Lines:  []string{"“Pick a fish” moves back to the top level"},
 	})
-	rows[3].Preview = mustJSON(services.Preview{
+	rows[3].Preview = mustJSON(history.Preview{
 		Rows: []string{"fish"}, Lines: []string{"“Pick a fish” moves back into “Pick a bird”"},
 	})
-	rows[4].Preview = mustJSON(services.Preview{
-		Ghosts: []services.PreviewGhost{{
+	rows[4].Preview = mustJSON(history.Preview{
+		Ghosts: []history.PreviewGhost{{
 			ID: "reptile", Title: "Pick a reptile", Index: &one, Note: "Comes back here, with 4 inside",
 		}},
 		Lines: []string{"“Pick a reptile” comes back at the top level, with 4 inside"},
@@ -98,7 +99,7 @@ func sampleHistory() []HistoryRow {
 	return rows
 }
 
-func mustJSON(preview services.Preview) string {
+func mustJSON(preview history.Preview) string {
 	encoded, err := json.Marshal(preview)
 	if err != nil {
 		panic(err)
@@ -106,7 +107,7 @@ func mustJSON(preview services.Preview) string {
 	return string(encoded)
 }
 
-func previewJSON(t *testing.T, preview services.Preview) string {
+func previewJSON(t *testing.T, preview history.Preview) string {
 	t.Helper()
 	encoded, err := json.Marshal(preview)
 	require.NoError(t, err)
@@ -266,7 +267,7 @@ func TestHistoryList_TheWholeRowIsWhatIsLit(t *testing.T) {
 func TestHistoryList_OnlyAnUndoableRowCarriesAPreview(t *testing.T) {
 	undoable := HistoryRow{
 		Name: "x", Summary: "y", At: time.Now(),
-		Preview: previewJSON(t, services.Preview{Rows: []string{"bird"}, Lines: []string{"“B” goes back to “A”"}}),
+		Preview: previewJSON(t, history.Preview{Rows: []string{"bird"}, Lines: []string{"“B” goes back to “A”"}}),
 	}
 	blocked := undoable
 	blocked.Blocked = "Already undone."
@@ -343,7 +344,7 @@ func TestHistoryDrawer_ItsOwnButtonsSurviveTheLock(t *testing.T) {
 func TestHistoryList_ARowCarriesWhatUndoNeeds(t *testing.T) {
 	row := HistoryRow{
 		Name: "x", Summary: "y", At: time.Now(), Entry: 42, Verb: "Redo",
-		Preview: previewJSON(t, services.Preview{Rows: []string{"bird"}}),
+		Preview: previewJSON(t, history.Preview{Rows: []string{"bird"}}),
 	}
 
 	html := renderComponent(t, HistoryList([]HistoryRow{row}, false))
@@ -356,7 +357,7 @@ func TestHistoryList_ABlockedRowCarriesTheInstantItNames(t *testing.T) {
 	at := time.Date(2026, 10, 24, 14, 41, 0, 0, time.UTC)
 	row := HistoryRow{
 		Name: "x", Summary: "y", At: time.Now(),
-		Blocked: services.ReasonChangedAgain, BlockedAt: at,
+		Blocked: history.ReasonChangedAgain, BlockedAt: at,
 	}
 
 	html := renderComponent(t, HistoryList([]HistoryRow{row}, false))

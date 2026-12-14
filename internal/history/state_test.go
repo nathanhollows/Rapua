@@ -1,4 +1,4 @@
-package services_test
+package history_test
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/nathanhollows/Rapua/v8/game"
-	"github.com/nathanhollows/Rapua/v8/internal/services"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -105,7 +105,7 @@ func TestStateAt_BeforeTheLogBeganIsRefused(t *testing.T) {
 
 	_, err := h.history.StateAt(context.Background(), h.questID, before)
 
-	assert.ErrorIs(t, err, services.ErrBeforeHistory)
+	assert.ErrorIs(t, err, history.ErrBeforeStart)
 }
 
 func TestStateAt_AQuestWithNoLogHasNoPast(t *testing.T) {
@@ -114,7 +114,7 @@ func TestStateAt_AQuestWithNoLogHasNoPast(t *testing.T) {
 
 	_, err := h.history.StateAt(context.Background(), h.questID, time.Now().UTC())
 
-	assert.ErrorIs(t, err, services.ErrBeforeHistory)
+	assert.ErrorIs(t, err, history.ErrBeforeStart)
 }
 
 // What an unrecorded change did is unknown, so it cannot be rewound.
@@ -128,7 +128,7 @@ func TestStateAt_ARefusedWhenTheGameHasChangesTheLogHasNotRecorded(t *testing.T)
 
 	_, err := h.history.StateAt(context.Background(), h.questID, at)
 
-	var refused *services.RewindError
+	var refused *history.RewindError
 	require.ErrorAs(t, err, &refused)
 	assert.Contains(t, refused.Reason, "not recorded")
 }
@@ -146,7 +146,7 @@ func TestStateAt_ARemovalFromBeforeSnapshotsWereKeptStopsTheRebuild(t *testing.T
 
 	_, err := h.history.StateAt(context.Background(), h.questID, at)
 
-	var refused *services.RewindError
+	var refused *history.RewindError
 	require.ErrorAs(t, err, &refused)
 	assert.NotZero(t, refused.EntryID)
 	assert.Contains(t, refused.Reason, "removals were kept")
@@ -162,7 +162,7 @@ func TestStateAt_AnEntryTheHistoryHasNoWordsForStopsTheRebuild(t *testing.T) {
 
 	_, err := h.history.StateAt(context.Background(), h.questID, at)
 
-	var refused *services.RewindError
+	var refused *history.RewindError
 	require.ErrorAs(t, err, &refused)
 	assert.Contains(t, refused.Reason, "no words for")
 }
@@ -174,11 +174,11 @@ func TestStateAt_ALogBegunAgainCannotBeRewoundPast(t *testing.T) {
 	h.request(h.userID, titleEditTo("Pick a parrot"))
 	at := time.Now().UTC()
 	time.Sleep(4 * time.Millisecond)
-	require.NoError(t, h.history.RecordCreated(ctx, h.questID, h.userID, services.NoteImported))
+	require.NoError(t, h.history.RecordCreated(ctx, h.questID, h.userID, history.NoteImported))
 
 	_, err := h.history.StateAt(ctx, h.questID, at)
 
-	var refused *services.RewindError
+	var refused *history.RewindError
 	require.ErrorAs(t, err, &refused)
 	assert.Contains(t, refused.Reason, "begun again")
 }
