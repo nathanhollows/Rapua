@@ -9,13 +9,32 @@ import (
 	"github.com/uptrace/bun"
 )
 
+// TrashedStateRepository sets run progress aside when objectives or blocks are
+// deleted, so undoing the delete can bring it back.
+type TrashedStateRepository interface {
+	// StashRunStateTx must run before the delete, which cascades the rows away.
+	StashRunStateTx(ctx context.Context, tx *bun.Tx, objectiveIDs, blockIDs []string) error
+	// RestoreRunStateTx must run after the blocks and objectives are recreated.
+	// Existing rows win, so newer answers are not overwritten.
+	RestoreRunStateTx(ctx context.Context, tx *bun.Tx, objectiveIDs, blockIDs []string) error
+}
+
+// trashedStateRepository holds no connection: both writes belong to the
+// caller's delete or import transaction.
+type trashedStateRepository struct{}
+
+// NewTrashedStateRepository creates a TrashedStateRepository.
+func NewTrashedStateRepository() TrashedStateRepository {
+	return trashedStateRepository{}
+}
+
 type uploadLink struct {
 	ID string `json:"id"`
 }
 
-// StashRunStateTx saves run progress so an undo can restore it. It must run
-// before the delete, which cascades the rows away.
-func StashRunStateTx(ctx context.Context, tx *bun.Tx, objectiveIDs, blockIDs []string) error {
+func (trashedStateRepository) StashRunStateTx(
+	ctx context.Context, tx *bun.Tx, objectiveIDs, blockIDs []string,
+) error {
 	if len(objectiveIDs) == 0 && len(blockIDs) == 0 {
 		return nil
 	}
@@ -150,9 +169,9 @@ func finishRows(ctx context.Context, tx *bun.Tx, objectiveIDs []string) ([]model
 	return rows, nil
 }
 
-// RestoreRunStateTx must run after the blocks and objectives are recreated.
-// Existing rows win, so newer answers are not overwritten.
-func RestoreRunStateTx(ctx context.Context, tx *bun.Tx, objectiveIDs, blockIDs []string) error {
+func (trashedStateRepository) RestoreRunStateTx(
+	ctx context.Context, tx *bun.Tx, objectiveIDs, blockIDs []string,
+) error {
 	refs := append(append([]string{}, objectiveIDs...), blockIDs...)
 	if len(refs) == 0 {
 		return nil

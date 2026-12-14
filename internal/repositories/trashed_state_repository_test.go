@@ -51,7 +51,7 @@ func (r *trashRig) deleteBlock(t *testing.T) {
 	ctx := context.Background()
 	tx, err := r.dbc.BeginTx(ctx, nil)
 	require.NoError(t, err)
-	require.NoError(t, repositories.StashRunStateTx(ctx, &tx, nil, []string{r.blockID}))
+	require.NoError(t, repositories.NewTrashedStateRepository().StashRunStateTx(ctx, &tx, nil, []string{r.blockID}))
 	_, err = tx.NewDelete().Model((*models.Block)(nil)).Where("id = ?", r.blockID).Exec(ctx)
 	require.NoError(t, err)
 	require.NoError(t, tx.Commit())
@@ -86,7 +86,7 @@ func TestTrashedState_RestoringGivesBackTheAnswerAndTheUploadsLink(t *testing.T)
 
 	tx, err := rig.dbc.BeginTx(ctx, nil)
 	require.NoError(t, err)
-	require.NoError(t, repositories.RestoreRunStateTx(ctx, &tx, nil, []string{"b"}))
+	require.NoError(t, repositories.NewTrashedStateRepository().RestoreRunStateTx(ctx, &tx, nil, []string{"b"}))
 	require.NoError(t, tx.Commit())
 
 	var state models.RunBlockState
@@ -114,7 +114,7 @@ func TestTrashedState_RestoringDoesNotOverwriteWhatTheTeamDidSince(t *testing.T)
 
 	tx, err := rig.dbc.BeginTx(ctx, nil)
 	require.NoError(t, err)
-	require.NoError(t, repositories.RestoreRunStateTx(ctx, &tx, nil, []string{"b"}))
+	require.NoError(t, repositories.NewTrashedStateRepository().RestoreRunStateTx(ctx, &tx, nil, []string{"b"}))
 	require.NoError(t, tx.Commit())
 
 	var state models.RunBlockState

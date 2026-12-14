@@ -39,6 +39,7 @@ type DeleteService struct {
 	uploadsRepo   repositories.UploadsRepository
 	objectiveRepo repositories.ObjectiveRepository
 	runEventRepo  repositories.RunEventRepository
+	trashedRepo   repositories.TrashedStateRepository
 	db            *bun.DB
 	uploadsDir    string
 	logger        *slog.Logger
@@ -52,6 +53,7 @@ func NewDeleteService(
 	uploadsRepo repositories.UploadsRepository,
 	objectiveRepo repositories.ObjectiveRepository,
 	runEventRepo repositories.RunEventRepository,
+	trashedRepo repositories.TrashedStateRepository,
 	db *bun.DB,
 	uploadsDir string,
 	logger *slog.Logger,
@@ -63,6 +65,7 @@ func NewDeleteService(
 		uploadsRepo:   uploadsRepo,
 		objectiveRepo: objectiveRepo,
 		runEventRepo:  runEventRepo,
+		trashedRepo:   trashedRepo,
 		db:            db,
 		uploadsDir:    uploadsDir,
 		logger:        logger,
@@ -194,7 +197,7 @@ func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
 		}
 	}()
 
-	if err = repositories.StashRunStateTx(ctx, tx, nil, []string{blockID}); err != nil {
+	if err = s.trashedRepo.StashRunStateTx(ctx, tx, nil, []string{blockID}); err != nil {
 		_ = tx.Rollback()
 		return err
 	}
@@ -386,7 +389,7 @@ func (s *DeleteService) stashObjectiveState(ctx context.Context, tx *bun.Tx, obj
 		Where("owner_id = ?", objectiveID).Scan(ctx, &blockIDs); err != nil {
 		return fmt.Errorf("listing blocks for objective: %w", err)
 	}
-	return repositories.StashRunStateTx(ctx, tx, []string{objectiveID}, blockIDs)
+	return s.trashedRepo.StashRunStateTx(ctx, tx, []string{objectiveID}, blockIDs)
 }
 
 // objectiveBeforeDelete returns the row about to be deleted, or

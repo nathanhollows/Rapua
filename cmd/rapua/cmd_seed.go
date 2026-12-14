@@ -127,6 +127,7 @@ func seedRun(ctx context.Context, dbc *bun.DB, logger *slog.Logger) error {
 		repositories.NewQuestSettingsRepository(dbc),
 		repositories.NewObjectiveRepository(dbc),
 		repositories.NewBlockRepository(dbc, repositories.NewBlockStateRepository(dbc)),
+		repositories.NewTrashedStateRepository(),
 	)
 	result, err := importer.ImportCreate(ctx, user.ID, doc)
 	if err != nil {

@@ -37,6 +37,7 @@ func setupDeleteService(t *testing.T) (*services.DeleteService, *bun.DB, func())
 		uploadRepo,
 		repositories.NewObjectiveRepository(dbc),
 		repositories.NewRunEventRepository(dbc),
+		repositories.NewTrashedStateRepository(),
 		dbc,
 		uploadsDir,
 		newTLogger(t),

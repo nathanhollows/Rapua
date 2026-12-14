@@ -42,6 +42,7 @@ type ImportService struct {
 	instanceSettingsRepo repositories.QuestSettingsRepository
 	objectiveRepo        repositories.ObjectiveRepository
 	blockRepo            repositories.BlockRepository
+	trashedRepo          repositories.TrashedStateRepository
 }
 
 // NewImportService creates a new ImportService with the provided dependencies.
@@ -52,6 +53,7 @@ func NewImportService(
 	instanceSettingsRepo repositories.QuestSettingsRepository,
 	objectiveRepo repositories.ObjectiveRepository,
 	blockRepo repositories.BlockRepository,
+	trashedRepo repositories.TrashedStateRepository,
 ) *ImportService {
 	return &ImportService{
 		logger:               logger,
@@ -60,6 +62,7 @@ func NewImportService(
 		instanceSettingsRepo: instanceSettingsRepo,
 		objectiveRepo:        objectiveRepo,
 		blockRepo:            blockRepo,
+		trashedRepo:          trashedRepo,
 	}
 }
 
@@ -494,7 +497,7 @@ func (s *ImportService) importUpdate(
 	}
 
 	// Last, because restored rows reference what was just recreated.
-	if err := repositories.RestoreRunStateTx(ctx, tx, state.restoredObjectives, state.restoredBlocks); err != nil {
+	if err := s.trashedRepo.RestoreRunStateTx(ctx, tx, state.restoredObjectives, state.restoredBlocks); err != nil {
 		return nil, err
 	}
 
@@ -556,7 +559,7 @@ func (s *ImportService) deleteOrphans(ctx context.Context, tx *bun.Tx, state *re
 			}
 		}
 	}
-	if err := repositories.StashRunStateTx(ctx, tx, objectiveIDs, blockIDs); err != nil {
+	if err := s.trashedRepo.StashRunStateTx(ctx, tx, objectiveIDs, blockIDs); err != nil {
 		return err
 	}
 
@@ -829,7 +832,7 @@ func (s *ImportService) deleteDroppedBlocks(ctx context.Context, tx *bun.Tx, sta
 			}
 		}
 	}
-	if err := repositories.StashRunStateTx(ctx, tx, nil, dropped); err != nil {
+	if err := s.trashedRepo.StashRunStateTx(ctx, tx, nil, dropped); err != nil {
 		return err
 	}
 	for _, id := range dropped {
