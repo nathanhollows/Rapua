@@ -16,6 +16,7 @@ import (
 	players "github.com/nathanhollows/Rapua/v8/internal/handlers/players"
 	public "github.com/nathanhollows/Rapua/v8/internal/handlers/public"
 	"github.com/nathanhollows/Rapua/v8/internal/history"
+	"github.com/nathanhollows/Rapua/v8/internal/mcpserver"
 	"github.com/nathanhollows/Rapua/v8/internal/middlewares"
 	"github.com/nathanhollows/Rapua/v8/internal/migrations"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
@@ -31,7 +32,7 @@ import (
 )
 
 const (
-	version    = "v8.1.0"
+	version    = "v8.2.0"
 	uploadsDir = "static/uploads/"
 )
 
@@ -199,7 +200,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 
 	sessionKey := os.Getenv("SESSION_KEY")
 	if sessionKey == "" {
-		logger.Warn("SESSION_KEY not set - magic login links will not work")
+		logger.Warn("SESSION_KEY not set - magic login links and API changes to games will not work")
 		sessionKey = "default-key-for-development-only"
 	}
 	magicTokenService := services.NewMagicTokenService([]byte(sessionKey))
@@ -226,9 +227,17 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		leaderBoardService, stripeService, apiTokenService,
 	)
 
-	gameAPIService := services.NewGameAPIService(apiTokenService, instanceRepo, exportService)
+	gameAPIService := services.NewGameAPIService(services.GameAPIDeps{
+		Logger: logger,
+		Tokens: apiTokenService, Quests: instanceRepo, Export: exportService, History: historyService,
+		Importer: importService, Runs: teamRepo, BlockStates: blockStateRepo, Templates: &templateService,
+		// Not sessionKey: its development fallback is public, and a plan signed
+		// with it could be forged.
+		Plans: services.NewPlanTokenService([]byte(os.Getenv("SESSION_KEY"))),
+	})
 	agentAPI := &server.AgentAPI{
 		Handler: api.NewHandler(logger, gameAPIService),
+		MCP:     mcpserver.New(logger, gameAPIService),
 		Auth:    middlewares.APITokenAuth(logger, apiTokenService, services.ErrAPITokenInvalid),
 	}
 

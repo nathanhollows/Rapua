@@ -589,6 +589,7 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 			r.Get("/api", adminHandler.SettingsAPI)
 			r.Get("/api/new", adminHandler.SettingsAPINew)
 			r.Post("/api", adminHandler.SettingsAPICreate)
+			r.Get("/api/{id}/revoke", adminHandler.SettingsAPIRevokeModal)
 			r.Post("/api/{id}/revoke", adminHandler.SettingsAPIRevoke)
 			r.Delete("/delete-account", adminHandler.DeleteAccount)
 		})
@@ -621,7 +622,9 @@ func setupWebhookRoutes(router chi.Router, adminHandler *admin.Handler) {
 // middlewares.APITokenAuth, built in main where the token service is.
 type AgentAPI struct {
 	Handler *api.Handler
-	Auth    func(http.Handler) http.Handler
+	// MCP serves the same operations as tools at /mcp.
+	MCP  http.Handler
+	Auth func(http.Handler) http.Handler
 }
 
 const (
@@ -635,6 +638,9 @@ const (
 // safe only because the authenticated ones accept a bearer token and never a
 // session cookie.
 func setupAPIRoutes(router chi.Router, publicHandler *public.Handler, agentAPI *AgentAPI) {
+	// One limiter for both, or a token could double its allowance by using each.
+	limit := middlewares.RateLimitByAPIToken(apiRequestsPerToken, apiRequestWindow)
+
 	router.Route("/api/v8", func(r chi.Router) {
 		r.Get("/spec", publicHandler.SpecJSON)
 		r.Post("/lint", publicHandler.LintDoc)
@@ -644,8 +650,15 @@ func setupAPIRoutes(router chi.Router, publicHandler *public.Handler, agentAPI *
 		}
 		r.Group(func(r chi.Router) {
 			r.Use(agentAPI.Auth)
-			r.Use(middlewares.RateLimitByAPIToken(apiRequestsPerToken, apiRequestWindow))
+			r.Use(limit)
 			agentAPI.Handler.Register(r)
 		})
 	})
+	if agentAPI != nil && agentAPI.MCP != nil {
+		router.Group(func(r chi.Router) {
+			r.Use(agentAPI.Auth)
+			r.Use(limit)
+			r.Handle("/mcp", agentAPI.MCP)
+		})
+	}
 }
