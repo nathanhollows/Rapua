@@ -3,6 +3,7 @@ package admin
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -52,7 +53,7 @@ func (h *Handler) SettingsAPICreate(w http.ResponseWriter, r *http.Request) {
 	}
 	spec := services.NewAPIToken{
 		Name:      r.FormValue("name"),
-		Scopes:    r.Form["scopes"],
+		Scopes:    chosenScopes(r.Form),
 		AllQuests: r.FormValue("games") != "selected",
 		QuestIDs:  r.Form["quest_ids"],
 	}
@@ -77,6 +78,16 @@ func (h *Handler) SettingsAPICreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.renderAPITokenList(w, r, user.ID)
+}
+
+// chosenScopes uses the checkboxes only for a custom token: they are still sent
+// when another level hides them. An unknown level gives none, which is refused.
+func chosenScopes(form url.Values) []string {
+	level := form.Get("level")
+	if level == models.APITokenCustom {
+		return form["scopes"]
+	}
+	return models.APITokenLevelScopes(level)
 }
 
 // refuseInModal keeps the form as it is, with what was typed, and says why in a

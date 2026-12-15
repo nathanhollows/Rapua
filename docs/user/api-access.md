@@ -8,9 +8,20 @@ order: 16
 
 An API token lets another tool work on your games for you: an AI agent like Claude, or your own scripts. Make one under [Settings → API access](/admin/settings/api).
 
-A token acts as you. It can only do what you tick when you make it, and only to the games you choose.
+A token acts as you. It can only do what you choose when you make it, and only to the games you choose.
 
 ## What a token can do
+
+Pick how far you trust it:
+
+- **Look.** Reads your games and templates, and checks games for problems.
+- **Build.** Also creates games, changes ones that aren't running, and saves games as templates. This suits most tools: its changes can be undone from History, and no team is playing when they're made.
+- **Run.** Also changes games while teams are playing.
+- **Custom.** Choose each permission yourself.
+
+A token keeps the permissions it was made with. If a level gains one later, make a new token to get it.
+
+### Custom permissions
 
 Each permission allows one thing and nothing else.
 

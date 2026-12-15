@@ -32,12 +32,18 @@ func TestAPITokenModal_OffersEveryScope(t *testing.T) {
 	for _, scope := range models.APITokenScopes() {
 		assert.Contains(t, page.String(), `name="scopes" value="`+scope+`"`)
 	}
-	assert.NotContains(t, page.String(), "disabled", "no permission is forced on")
+	for _, level := range []string{
+		models.APITokenLook, models.APITokenBuild, models.APITokenRun, models.APITokenCustom,
+	} {
+		assert.Contains(t, page.String(), `name="level" value="`+level+`"`)
+	}
 }
 
 func TestAPITokenSummary_SaysOnlyWhatItMayDo(t *testing.T) {
 	token := models.APIToken{AllQuests: true, Scopes: models.StrArray{models.ScopeGamesUpdateLive}}
-	assert.Equal(t, "Change running games · All games · Never used", apiTokenSummary(token, nil))
+	assert.Equal(t, "Custom: change running games · All games · Never used", apiTokenSummary(token, nil))
 	token.Scopes = models.StrArray{models.ScopeGamesRead, models.ScopeGamesUpdate}
-	assert.Equal(t, "Read, change · All games · Never used", apiTokenSummary(token, nil))
+	assert.Equal(t, "Custom: read, change · All games · Never used", apiTokenSummary(token, nil))
+	token.Scopes = models.APITokenLevelScopes(models.APITokenBuild)
+	assert.Equal(t, "Build · All games · Never used", apiTokenSummary(token, nil))
 }

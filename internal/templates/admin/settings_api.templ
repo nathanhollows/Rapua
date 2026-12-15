@@ -44,44 +44,53 @@ templ APITokenModal(games []models.Quest) {
 				<input name="name" type="text" class="input w-full" required maxlength="100" placeholder="Claude on my laptop"/>
 				<p class="label">Shown in History beside its changes.</p>
 			</fieldset>
-			<fieldset class="fieldset">
+			<fieldset
+				class="fieldset"
+				_="on change
+					if #api-level-custom.checked remove .hidden from #api-custom else add .hidden to #api-custom end
+					if #api-level-run.checked or (#api-level-custom.checked and #api-scope-live.checked)
+						remove .hidden from #api-live-warning
+					else
+						add .hidden to #api-live-warning
+					end"
+			>
 				<legend class="fieldset-legend">What can it do?</legend>
-				<label class="flex items-center gap-3 py-1 cursor-pointer">
-					<input type="checkbox" name="scopes" value={ models.ScopeGamesRead } class="checkbox checkbox-sm" checked/>
-					Read games
-				</label>
-				<label class="flex items-center gap-3 py-1 cursor-pointer">
-					<input type="checkbox" name="scopes" value={ models.ScopeGamesCreate } class="checkbox checkbox-sm"/>
-					Create games
-				</label>
-				<label class="flex items-center gap-3 py-1 cursor-pointer">
-					<input type="checkbox" name="scopes" value={ models.ScopeGamesUpdate } class="checkbox checkbox-sm"/>
-					Change games that aren't running
-				</label>
-				<label class="flex items-center gap-3 py-1 cursor-pointer">
-					<input
-						type="checkbox"
-						name="scopes"
-						value={ models.ScopeGamesUpdateLive }
-						class="checkbox checkbox-sm"
-						_="on change toggle .hidden on #api-live-warning"
-					/>
-					Change running games
-				</label>
+				@apiTokenLevel(models.APITokenLook, "Look", "Read your games and templates.", false)
+				@apiTokenLevel(models.APITokenBuild, "Build", "Also create games, change ones that aren't running, and save templates.", true)
+				@apiTokenLevel(models.APITokenRun, "Run", "Also change games while teams are playing.", false)
+				@apiTokenLevel(models.APITokenCustom, "Custom", "Choose exactly what it can do.", false)
+				<div id="api-custom" class="hidden grid pl-8">
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input type="checkbox" name="scopes" value={ models.ScopeGamesRead } class="checkbox checkbox-sm" checked/>
+						Read games
+					</label>
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input type="checkbox" name="scopes" value={ models.ScopeGamesCreate } class="checkbox checkbox-sm"/>
+						Create games
+					</label>
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input type="checkbox" name="scopes" value={ models.ScopeGamesUpdate } class="checkbox checkbox-sm"/>
+						Change games that aren't running
+					</label>
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input id="api-scope-live" type="checkbox" name="scopes" value={ models.ScopeGamesUpdateLive } class="checkbox checkbox-sm"/>
+						Change running games
+					</label>
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input type="checkbox" name="scopes" value={ models.ScopeTemplatesRead } class="checkbox checkbox-sm"/>
+						Read templates
+					</label>
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input type="checkbox" name="scopes" value={ models.ScopeTemplatesCreate } class="checkbox checkbox-sm"/>
+						Save games as templates
+					</label>
+				</div>
 				<div id="api-live-warning" role="alert" class="hidden alert alert-warning alert-soft text-sm">
 					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 shrink-0" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
 					<span>
 						Changing a game while teams are playing can break it for them: they may lose progress, or find the objective they were on has gone. Changes can be undone from History.
 					</span>
 				</div>
-				<label class="flex items-center gap-3 py-1 cursor-pointer">
-					<input type="checkbox" name="scopes" value={ models.ScopeTemplatesRead } class="checkbox checkbox-sm"/>
-					Read templates
-				</label>
-				<label class="flex items-center gap-3 py-1 cursor-pointer">
-					<input type="checkbox" name="scopes" value={ models.ScopeTemplatesCreate } class="checkbox checkbox-sm"/>
-					Save games as templates
-				</label>
 			</fieldset>
 			<fieldset class="fieldset">
 				<legend class="fieldset-legend">Which games?</legend>
@@ -122,6 +131,25 @@ templ APITokenModal(games []models.Quest) {
 			</div>
 		</form>
 	</div>
+}
+
+templ apiTokenLevel(level, name, description string, checked bool) {
+	<label class="flex items-start gap-3 py-1 cursor-pointer">
+		<input
+			id={ "api-level-" + level }
+			type="radio"
+			name="level"
+			value={ level }
+			class="radio radio-sm mt-0.5"
+			if checked {
+				checked
+			}
+		/>
+		<span class="grid">
+			<span class="font-bold">{ name }</span>
+			<span>{ description }</span>
+		</span>
+	</label>
 }
 
 // APITokenCreated replaces the form once the token exists. It is the only time
@@ -223,6 +251,23 @@ templ APITokenList(tokens []models.APIToken, games []models.Quest, oob bool) {
 }
 
 func apiTokenSummary(token models.APIToken, games []models.Quest) string {
+	summary := map[string]string{
+		models.APITokenLook:   "Look",
+		models.APITokenBuild:  "Build",
+		models.APITokenRun:    "Run",
+		models.APITokenCustom: "Custom: " + apiTokenAbilities(token),
+	}[token.Level()]
+	parts := []string{summary, apiTokenGames(token, games)}
+	if token.LastUsedAt.Time.IsZero() {
+		parts = append(parts, "Never used")
+	} else {
+		parts = append(parts, "Used "+token.LastUsedAt.Time.Format("2 Jan 2006"))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// apiTokenAbilities spells out a custom token, which has no name to go by.
+func apiTokenAbilities(token models.APIToken) string {
 	var abilities []string
 	if token.Can(models.ScopeGamesRead) {
 		abilities = append(abilities, "read")
@@ -244,17 +289,7 @@ func apiTokenSummary(token models.APIToken, games []models.Quest) string {
 	case token.Can(models.ScopeTemplatesRead):
 		abilities = append(abilities, "read templates")
 	}
-	summary := strings.Join(abilities, ", ")
-	if summary != "" {
-		summary = strings.ToUpper(summary[:1]) + summary[1:]
-	}
-	parts := []string{summary, apiTokenGames(token, games)}
-	if token.LastUsedAt.Time.IsZero() {
-		parts = append(parts, "Never used")
-	} else {
-		parts = append(parts, "Used "+token.LastUsedAt.Time.Format("2 Jan 2006"))
-	}
-	return strings.Join(parts, " · ")
+	return strings.Join(abilities, ", ")
 }
 
 func apiTokenGames(token models.APIToken, games []models.Quest) string {

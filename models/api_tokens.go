@@ -25,6 +25,33 @@ func APITokenScopes() []string {
 	}
 }
 
+// Levels are the sets of scopes a form offers by name. A token stores its
+// scopes and never its level, so a level that later gains a scope does not
+// widen the tokens already made with it.
+const (
+	APITokenLook  = "look"
+	APITokenBuild = "build"
+	APITokenRun   = "run"
+	// APITokenCustom is any other set, chosen scope by scope.
+	APITokenCustom = "custom"
+)
+
+// APITokenLevelScopes are the scopes a level gives, or nil for a custom or
+// unknown one.
+func APITokenLevelScopes(level string) []string {
+	look := []string{ScopeGamesRead, ScopeTemplatesRead}
+	build := slices.Concat(look, []string{ScopeGamesCreate, ScopeGamesUpdate, ScopeTemplatesCreate})
+	switch level {
+	case APITokenLook:
+		return look
+	case APITokenBuild:
+		return build
+	case APITokenRun:
+		return append(build, ScopeGamesUpdateLive)
+	}
+	return nil
+}
+
 // APIToken lets an agent or script act as the admin who made it, within its
 // scopes. A token reaches every game its user has, including ones made later,
 // unless AllQuests is false, when it reaches only those in api_token_quests.
@@ -52,6 +79,17 @@ type APIToken struct {
 // Can reports whether the token has a scope.
 func (t *APIToken) Can(scope string) bool {
 	return slices.Contains(t.Scopes, scope)
+}
+
+// Level is the level whose scopes are exactly the token's, or custom.
+func (t *APIToken) Level() string {
+	for _, level := range []string{APITokenLook, APITokenBuild, APITokenRun} {
+		scopes := APITokenLevelScopes(level)
+		if len(scopes) == len(t.Scopes) && !slices.ContainsFunc(scopes, func(s string) bool { return !t.Can(s) }) {
+			return level
+		}
+	}
+	return APITokenCustom
 }
 
 // Revoked reports whether the token has been withdrawn.
