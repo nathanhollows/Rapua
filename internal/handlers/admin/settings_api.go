@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
@@ -59,6 +60,7 @@ func (h *Handler) SettingsAPICreate(w http.ResponseWriter, r *http.Request) {
 	_, secret, err := h.apiTokenService.Create(r.Context(), user.ID, spec)
 	switch {
 	case errors.Is(err, services.ErrAPITokenName),
+		errors.Is(err, services.ErrAPITokenNoScopes),
 		errors.Is(err, services.ErrAPITokenNoGames),
 		errors.Is(err, services.ErrAPITokenGame),
 		errors.Is(err, services.ErrAPITokenScope):
@@ -82,6 +84,28 @@ func (h *Handler) SettingsAPICreate(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) refuseInModal(w http.ResponseWriter, r *http.Request, logMsg, flashMsg string, err error) {
 	w.Header().Set("Hx-Reswap", "none")
 	h.handleError(w, r, logMsg, flashMsg, "error", err)
+}
+
+// SettingsAPIRevokeModal asks before revoking, saying when the token was last used.
+func (h *Handler) SettingsAPIRevokeModal(w http.ResponseWriter, r *http.Request) {
+	user := h.UserFromContext(r.Context())
+
+	tokens, err := h.apiTokenService.List(r.Context(), user.ID)
+	if err != nil {
+		h.handleError(w, r, "SettingsAPIRevokeModal: listing", "Your tokens could not be loaded.", "error", err)
+		return
+	}
+	id := chi.URLParam(r, "id")
+	for i := range tokens {
+		if tokens[i].ID != id || tokens[i].Revoked() {
+			continue
+		}
+		if err := templates.APITokenRevokeModal(tokens[i], time.Now().UTC()).Render(r.Context(), w); err != nil {
+			h.logger.ErrorContext(r.Context(), "rendering revoke token modal", "error", err)
+		}
+		return
+	}
+	h.handleError(w, r, "SettingsAPIRevokeModal: not found", "That token is already revoked, or is not yours.")
 }
 
 // SettingsAPIRevoke withdraws a token.
