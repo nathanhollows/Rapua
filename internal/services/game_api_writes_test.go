@@ -43,7 +43,13 @@ func (f planFixture) doc(t *testing.T) *game.GameDoc {
 
 func (f planFixture) plan(t *testing.T, doc *game.GameDoc) *services.Plan {
 	t.Helper()
-	plan, err := f.games.PlanUpdate(context.Background(), f.editor, f.questID, doc, false)
+	plan, err := f.games.PlanUpdate(
+		context.Background(),
+		f.editor,
+		f.questID,
+		services.GameChange{Document: doc},
+		false,
+	)
 	require.NoError(t, err)
 	return plan
 }
@@ -74,7 +80,7 @@ func TestPlan_ARenameIsPlannedAndApplied(t *testing.T) {
 	assert.Equal(t, []string{"Renamed “Pick a bird” to “Pick a heron”"}, plan.Changes)
 	require.NotEmpty(t, plan.PlanToken)
 
-	applied, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, doc, plan.PlanToken)
+	applied, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, plan.PlanToken)
 	require.NoError(t, err)
 	assert.NotZero(t, applied.HistoryEntryID)
 	assert.Equal(t, plan.Changes, applied.Changes, "what was planned is what was done")
@@ -89,7 +95,7 @@ func TestPlan_AddsAndRemovesAsTheImportDoes(t *testing.T) {
 
 	plan := f.plan(t, doc)
 	require.NotEmpty(t, plan.PlanToken, plan.Blockers)
-	applied, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, doc, plan.PlanToken)
+	applied, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, plan.PlanToken)
 	require.NoError(t, err)
 
 	assert.Equal(t, plan.Summary, applied.Summary)
@@ -187,13 +193,13 @@ func TestApply_RefusesAPlanForSomethingElse(t *testing.T) {
 
 	altered := f.doc(t)
 	altered.Structure.Children[0].Title = "Pick a crow"
-	_, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, altered, plan.PlanToken)
+	_, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: altered}, plan.PlanToken)
 	require.ErrorIs(t, err, services.ErrPlanInvalid, "another document")
 
 	other := f.principal(t, services.NewAPIToken{
 		Name: "Other", Scopes: []string{models.ScopeGamesRead, models.ScopeGamesUpdate}, AllQuests: true,
 	})
-	_, err = f.games.ApplyUpdate(ctx, other, f.questID, doc, plan.PlanToken)
+	_, err = f.games.ApplyUpdate(ctx, other, f.questID, services.GameChange{Document: doc}, plan.PlanToken)
 	require.ErrorIs(t, err, services.ErrPlanInvalid, "another token")
 }
 
@@ -208,7 +214,7 @@ func TestApply_AnEditSincePlanningMakesItStale(t *testing.T) {
 		Set("name = ?", "Renamed meanwhile").Where("id = ?", f.questID).Exec(ctx)
 	require.NoError(t, err)
 
-	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, doc, plan.PlanToken)
+	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, plan.PlanToken)
 	require.ErrorIs(t, err, services.ErrPlanStale)
 }
 
@@ -222,7 +228,7 @@ func TestApply_PlayIsNotAChangeToTheGame(t *testing.T) {
 	blockID, _ := doc.Structure.Children[0].Proof.Blocks[0]["id"].(string)
 	f.played(t, blockID)
 
-	_, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, doc, plan.PlanToken)
+	_, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, plan.PlanToken)
 	require.NoError(t, err)
 }
 
@@ -249,7 +255,7 @@ func TestPlan_ARunningGameNeedsToBeAskedFor(t *testing.T) {
 	quiet := f.plan(t, doc)
 	f.start(t)
 
-	_, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, doc, quiet.PlanToken)
+	_, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, quiet.PlanToken)
 	require.ErrorIs(t, err, services.ErrAPILiveGame, "it started after the plan")
 
 	plan := f.plan(t, doc)
@@ -257,10 +263,10 @@ func TestPlan_ARunningGameNeedsToBeAskedFor(t *testing.T) {
 	require.Len(t, plan.Blockers, 1)
 	assert.Empty(t, plan.PlanToken)
 
-	asked, err := f.games.PlanUpdate(ctx, f.editor, f.questID, doc, true)
+	asked, err := f.games.PlanUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, true)
 	require.NoError(t, err)
 	assert.Empty(t, asked.Blockers)
-	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, doc, asked.PlanToken)
+	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, asked.PlanToken)
 	require.NoError(t, err)
 }
 
@@ -269,15 +275,15 @@ func TestApply_AskingIsNotEnoughToChangeARunningGame(t *testing.T) {
 	ctx := context.Background()
 	doc := f.doc(t)
 	doc.Structure.Children[0].Title = "Pick a heron"
-	asked, err := f.games.PlanUpdate(ctx, f.editor, f.questID, doc, true)
+	asked, err := f.games.PlanUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, true)
 	require.NoError(t, err)
 	require.NotEmpty(t, asked.PlanToken)
 
 	f.start(t)
 
-	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, doc, asked.PlanToken)
+	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, asked.PlanToken)
 	require.ErrorIs(t, err, services.ErrAPILiveScope, "it started after the plan")
-	_, err = f.games.PlanUpdate(ctx, f.editor, f.questID, doc, true)
+	_, err = f.games.PlanUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, true)
 	require.ErrorIs(t, err, services.ErrAPILiveScope)
 	assert.Equal(t, "Pick a bird", f.doc(t).Structure.Children[0].Title)
 }
@@ -311,11 +317,11 @@ func TestScopes_EachAllowsOneThing(t *testing.T) {
 		return errors.Join(listErr, errors.New("none listed"))
 	}
 	change := func(p services.Principal, questID string, doc *game.GameDoc) error {
-		plan, planErr := f.games.PlanUpdate(ctx, p, questID, doc, true)
+		plan, planErr := f.games.PlanUpdate(ctx, p, questID, services.GameChange{Document: doc}, true)
 		if planErr != nil {
 			return planErr
 		}
-		_, planErr = f.games.ApplyUpdate(ctx, p, questID, doc, plan.PlanToken)
+		_, planErr = f.games.ApplyUpdate(ctx, p, questID, services.GameChange{Document: doc}, plan.PlanToken)
 		return planErr
 	}
 	actions := []struct {
@@ -371,7 +377,13 @@ func TestPlan_NeedsTheUpdatePermission(t *testing.T) {
 		services.NewAPIToken{Name: "Reader", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
 	)
 
-	_, err := f.games.PlanUpdate(context.Background(), reader, f.questID, f.doc(t), false)
+	_, err := f.games.PlanUpdate(
+		context.Background(),
+		reader,
+		f.questID,
+		services.GameChange{Document: f.doc(t)},
+		false,
+	)
 
 	require.ErrorIs(t, err, services.ErrAPIScope)
 }
@@ -419,7 +431,7 @@ func TestSaveAsTemplate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, doc.Structure.Children, 1)
 
-	_, err = f.games.PlanUpdate(ctx, f.editor, template.ID, doc, false)
+	_, err = f.games.PlanUpdate(ctx, f.editor, template.ID, services.GameChange{Document: doc}, false)
 	require.ErrorIs(t, err, services.ErrAPITemplate, "the API never changes a template")
 }
 
@@ -470,7 +482,7 @@ func TestApply_NewItemsInAnExistingBlockGetIDs(t *testing.T) {
 	block["items"] = append(items, map[string]any{"description": "Notebook"})
 	plan := pf.plan(t, doc)
 	require.NotEmpty(t, plan.PlanToken, plan.Blockers)
-	_, err := f.games.ApplyUpdate(ctx, pf.editor, pf.questID, doc, plan.PlanToken)
+	_, err := f.games.ApplyUpdate(ctx, pf.editor, pf.questID, services.GameChange{Document: doc}, plan.PlanToken)
 	require.NoError(t, err)
 
 	saved, _ := pf.doc(t).Structure.Children[0].Proof.Blocks[0]["items"].([]any)
@@ -495,7 +507,7 @@ func TestPlan_AnUntouchedMalformedBlockIsLeftAlone(t *testing.T) {
 	plan := f.plan(t, doc)
 	require.NotEmpty(t, plan.PlanToken, plan.Blockers)
 	assert.Equal(t, "1 objective edited", plan.Summary)
-	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, doc, plan.PlanToken)
+	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, plan.PlanToken)
 	require.NoError(t, err)
 }
 
@@ -572,7 +584,7 @@ func TestApply_AnUndoneChangeIsNotAppliedAgain(t *testing.T) {
 	doc := f.doc(t)
 	doc.Structure.Children[0].Title = "Pick a heron"
 	plan := f.plan(t, doc)
-	applied, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, doc, plan.PlanToken)
+	applied, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, plan.PlanToken)
 	require.NoError(t, err)
 
 	var log *history.Service
@@ -583,7 +595,7 @@ func TestApply_AnUndoneChangeIsNotAppliedAgain(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "Pick a bird", f.doc(t).Structure.Children[0].Title)
 
-	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, doc, plan.PlanToken)
+	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, plan.PlanToken)
 	require.ErrorIs(t, err, services.ErrPlanStale, "the content matches the plan again, but a person undid it")
 	assert.Equal(t, "Pick a bird", f.doc(t).Structure.Children[0].Title)
 }
@@ -604,7 +616,13 @@ func TestApply_AChangeThatWasMadeIsReported(t *testing.T) {
 	doc.Structure.Children[0].Title = "Pick a heron"
 	plan := f.plan(t, doc)
 
-	applied, err := games.ApplyUpdate(context.Background(), f.editor, f.questID, doc, plan.PlanToken)
+	applied, err := games.ApplyUpdate(
+		context.Background(),
+		f.editor,
+		f.questID,
+		services.GameChange{Document: doc},
+		plan.PlanToken,
+	)
 
 	require.NoError(t, err, "an error would make the caller retry a change that was made")
 	assert.Zero(t, applied.HistoryEntryID)

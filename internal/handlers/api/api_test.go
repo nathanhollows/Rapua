@@ -62,6 +62,8 @@ func TestErrors_TheCallerCausedSayWhatToDo(t *testing.T) {
 		{services.ErrAPILiveScope, http.StatusForbidden, "forbidden_scope"},
 		{services.ErrAPIOnlyLiveScope, http.StatusForbidden, "forbidden_scope"},
 		{services.ErrAPITemplate, http.StatusForbidden, "template"},
+		{services.ErrAPIObjectiveNotFound, http.StatusNotFound, "not_found"},
+		{services.ErrAPIOneChange, http.StatusBadRequest, "invalid_request"},
 		{services.ErrAPINameRequired, http.StatusBadRequest, "invalid_request"},
 		{services.ErrPlanInvalid, http.StatusConflict, "plan_invalid"},
 		{services.ErrPlanExpired, http.StatusConflict, "plan_expired"},

@@ -91,7 +91,7 @@ func TestMCP_PlansAndAppliesAChange(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	assert.ElementsMatch(t, []string{
-		"whoami", "get_spec", "lint_document", "list_games", "get_game", "lint_game",
+		"whoami", "get_spec", "lint_document", "list_games", "get_game", "get_outline", "get_objective", "lint_game",
 		"plan_update", "apply_update", "create_game", "save_as_template",
 	}, names)
 
@@ -153,4 +153,48 @@ func TestMCP_SharesTheAPIsRateLimit(t *testing.T) {
 	rec := httptest.NewRecorder()
 	rig.router.ServeHTTP(rec, req)
 	assert.Equal(t, http.StatusTooManyRequests, rec.Code)
+}
+
+func TestMCP_EditsPartOfAGame(t *testing.T) {
+	rig := newAPIRig(t)
+	session := rig.connect(t, rig.token(t, services.NewAPIToken{
+		Name:      "Claude",
+		Scopes:    []string{models.ScopeGamesRead, models.ScopeGamesCreate, models.ScopeGamesUpdate},
+		AllQuests: true,
+	}))
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal([]byte(gameJSON), &doc))
+	created, result := call(t, session, "create_game", map[string]any{"document": doc})
+	require.False(t, result.IsError, errorText(result))
+	id := created["id"]
+
+	outline, result := call(t, session, "get_outline", map[string]any{"game_id": id})
+	require.False(t, result.IsError, errorText(result))
+	assert.Contains(t, outline, "structure")
+
+	edits := []map[string]any{
+		{"op": "set", "target": "pier", "fields": map[string]any{"title": "Find the old pier", "description": nil}},
+		{"op": "add", "into": "pier", "list": "reveal", "block": map[string]any{"type": "text", "content": "Onwards."}},
+	}
+	plan, result := call(t, session, "plan_update", map[string]any{"game_id": id, "edits": edits})
+	require.False(t, result.IsError, errorText(result))
+	assert.Equal(t, []any{}, plan["blockers"], "none is an empty list, not null")
+	_, result = call(t, session, "apply_update",
+		map[string]any{"game_id": id, "edits": edits, "plan_token": plan["plan_token"]})
+	require.False(t, result.IsError, errorText(result))
+
+	view, result := call(t, session, "get_objective", map[string]any{"game_id": id, "objective": "pier"})
+	require.False(t, result.IsError, errorText(result))
+	objective, _ := view["objective"].(map[string]any)
+	assert.Equal(t, "Find the old pier", objective["title"])
+
+	lint, result := call(t, session, "lint_game", map[string]any{"game_id": id})
+	require.False(t, result.IsError, errorText(result))
+	assert.Equal(t, []any{}, lint["errors"])
+
+	_, result = call(t, session, "plan_update", map[string]any{"game_id": id, "edits": []map[string]any{
+		{"op": "remove", "target": "jetty"},
+	}})
+	require.True(t, result.IsError)
+	assert.Contains(t, errorText(result), "edits[0]")
 }

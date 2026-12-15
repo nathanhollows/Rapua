@@ -13,7 +13,6 @@ import (
 	"net/http"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/handlers/api"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
@@ -27,10 +26,22 @@ const specURI = "rapua://spec/v8"
 const instructions = `Rapua builds location-based quest games. Each game is a JSON document; read the spec (get_spec, or the rapua://spec/v8 resource) before writing one.
 
 To change a game:
-1. get_game, edit that document, and keep every "id". An objective without its id is refused. A block without its id is deleted and recreated, and teams lose their progress on it.
-2. plan_update with the whole document. The plan lists each change, what it would cost players, and anything blocking it.
+1. get_outline for its structure, settings and ids, then get_objective for the objectives you will change. get_game returns everything, and is large.
+2. plan_update with edits: a list of small changes, made in order, that leave everything else alone. The plan lists each change, what it would cost players, and anything blocking it.
 3. Show the plan to the person. Get their explicit go-ahead before applying anything that removes content or touches a game that is running: changes reach players straight away.
-4. apply_update with the same document and the plan_token. A plan expires after 30 minutes, and is refused if the game changed since.
+4. apply_update with the same edits and the plan_token. A plan expires after 30 minutes, and is refused if the game changed since.
+
+Edits look like this. Targets are ids, or slugs for objectives:
+- {"op": "set", "fields": {"name": "Harbour walk", "settings": {"enable_points": false}}} changes the game's own settings.
+- {"op": "set", "target": "pier", "fields": {"title": "Find the pier", "routing": "free_roam", "children_min": 2}} changes an objective. Only the fields named change, and null clears one.
+- {"op": "set", "target": "<block id>", "fields": {"prompt": "What colour is it?", "points": 20}} changes a block.
+- {"op": "add", "block": {"type": "text", "content": "Well spotted."}, "into": "pier", "list": "reveal"} adds a block. Use into "start" or "finish", without a list, for those pages.
+- {"op": "add", "objective": {"slug": "harbour", "title": "The harbour", "routing": "ordered"}, "after": "pier"} adds an objective. Later edits can use its slug.
+- {"op": "move", "target": "pier", "into": "harbour"} moves an objective with everything in it. Blocks move the same way, and keep teams' progress.
+- {"op": "remove", "target": "<id>"} removes an objective with everything in it, or a block.
+To reorder, move with before or after. Move things rather than removing and adding them again, which loses teams' progress.
+
+A plan also takes a whole document in place of edits, for a rewrite. Start from get_game and keep every "id": an objective without its id is refused, and a block without its id is deleted and recreated. Anything left out is removed.
 
 Make one plan per coherent change (a section, a rename pass) rather than one large rewrite: each apply is one entry in the game's History, which the person can undo as a unit.
 
@@ -88,13 +99,20 @@ func newServer(logger *slog.Logger, games api.GameService, p services.Principal,
 		"Checks a game document without saving it. Use it while drafting."), t.lintDocument)
 	mcp.AddTool(server, readOnly("list_games",
 		"Lists the games this token can reach, with id, name and status. Templates are marked."), t.listGames)
-	mcp.AddTool(server, readOnly("get_game",
-		"Returns a game's document. Start every change from this, and keep the ids."), t.getGame)
+	mcp.AddTool(server, readOnly(
+		"get_game",
+		"Returns a game's whole document, which can be large. Use get_outline and get_objective for most changes.",
+	), t.getGame)
+	mcp.AddTool(server, readOnly("get_outline",
+		"Returns a game's settings, start and finish pages, and objectives in order, with each block's type and id "+
+			"but not its content. Start most changes here."), t.getOutline)
+	mcp.AddTool(server, readOnly("get_objective",
+		"Returns one objective in full, with its blocks, and names its parent and children."), t.getObjective)
 	mcp.AddTool(server, readOnly("lint_game",
 		"Lints a saved game. Error paths point into the document get_game returns."), t.lintGame)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "plan_update",
-		Description: "Plans a change to a game without making it. Send the whole document from get_game, edited. " +
+		Description: "Plans a change to a game without making it. Send edits, or a whole document to rewrite the game. " +
 			"Returns the changes, what they cost players, warnings, and blockers. With no blockers it returns a " +
 			"plan_token for apply_update. A running game is a blocker unless allow_live is true, which needs the " +
 			"person's go-ahead and a token that may change running games.",
@@ -102,7 +120,7 @@ func newServer(logger *slog.Logger, games api.GameService, p services.Principal,
 	}, t.planUpdate)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "apply_update",
-		Description: "Makes a planned change. Send the same document you planned with and its plan_token. " +
+		Description: "Makes a planned change. Send the same edits or document you planned with, and its plan_token. " +
 			"Confirm with the person first if the plan removes anything or the game is running.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(true)},
 	}, t.applyUpdate)
@@ -144,16 +162,23 @@ type documentInput struct {
 	Document map[string]any `json:"document" jsonschema:"a whole game document"`
 }
 
+type objectiveInput struct {
+	GameID    string `json:"game_id"   jsonschema:"the game's id"`
+	Objective string `json:"objective" jsonschema:"the objective's id or slug"`
+}
+
 type planInput struct {
 	GameID    string         `json:"game_id"              jsonschema:"the game's id"`
-	Document  map[string]any `json:"document"             jsonschema:"the whole game document, edited from get_game"`
+	Edits     []game.Edit    `json:"edits,omitempty"      jsonschema:"changes to make in order, leaving the rest of the game alone"`
+	Document  map[string]any `json:"document,omitempty"   jsonschema:"instead of edits: the whole game document, edited from get_game"`
 	AllowLive bool           `json:"allow_live,omitempty" jsonschema:"plan a change to a running game; ask the person first"`
 }
 
 type applyInput struct {
-	GameID    string         `json:"game_id"    jsonschema:"the game's id"`
-	Document  map[string]any `json:"document"   jsonschema:"the same document you planned with"`
-	PlanToken string         `json:"plan_token" jsonschema:"the plan_token plan_update returned"`
+	GameID    string         `json:"game_id"            jsonschema:"the game's id"`
+	Edits     []game.Edit    `json:"edits,omitempty"    jsonschema:"the same edits you planned with"`
+	Document  map[string]any `json:"document,omitempty" jsonschema:"the same document you planned with"`
+	PlanToken string         `json:"plan_token"         jsonschema:"the plan_token plan_update returned"`
 }
 
 type templateInput struct {
@@ -185,7 +210,7 @@ func (t tools) lintDocument(
 	if err != nil {
 		return nil, nil, t.fail(err)
 	}
-	return nil, game.LintJSON(data, blocks.Registry()), nil
+	return nil, services.LintDocument(data), nil
 }
 
 func (t tools) listGames(ctx context.Context, _ *mcp.CallToolRequest, _ none) (*mcp.CallToolResult, any, error) {
@@ -204,6 +229,30 @@ func (t tools) getGame(ctx context.Context, _ *mcp.CallToolRequest, in gameInput
 	return nil, doc, nil
 }
 
+func (t tools) getOutline(
+	ctx context.Context,
+	_ *mcp.CallToolRequest,
+	in gameInput,
+) (*mcp.CallToolResult, any, error) {
+	outline, err := t.games.GetOutline(ctx, t.p, in.GameID)
+	if err != nil {
+		return nil, nil, t.fail(err)
+	}
+	return nil, outline, nil
+}
+
+func (t tools) getObjective(
+	ctx context.Context,
+	_ *mcp.CallToolRequest,
+	in objectiveInput,
+) (*mcp.CallToolResult, any, error) {
+	view, err := t.games.GetObjective(ctx, t.p, in.GameID, in.Objective)
+	if err != nil {
+		return nil, nil, t.fail(err)
+	}
+	return nil, view, nil
+}
+
 func (t tools) lintGame(ctx context.Context, _ *mcp.CallToolRequest, in gameInput) (*mcp.CallToolResult, any, error) {
 	result, err := t.games.LintGame(ctx, t.p, in.GameID)
 	if err != nil {
@@ -213,11 +262,11 @@ func (t tools) lintGame(ctx context.Context, _ *mcp.CallToolRequest, in gameInpu
 }
 
 func (t tools) planUpdate(ctx context.Context, _ *mcp.CallToolRequest, in planInput) (*mcp.CallToolResult, any, error) {
-	doc, err := t.decode(in.Document)
+	change, err := t.change(in.Document, in.Edits)
 	if err != nil {
 		return nil, nil, err
 	}
-	plan, err := t.games.PlanUpdate(ctx, t.p, in.GameID, doc, in.AllowLive)
+	plan, err := t.games.PlanUpdate(ctx, t.p, in.GameID, change, in.AllowLive)
 	if err != nil {
 		return nil, nil, t.fail(err)
 	}
@@ -229,11 +278,11 @@ func (t tools) applyUpdate(
 	_ *mcp.CallToolRequest,
 	in applyInput,
 ) (*mcp.CallToolResult, any, error) {
-	doc, err := t.decode(in.Document)
+	change, err := t.change(in.Document, in.Edits)
 	if err != nil {
 		return nil, nil, err
 	}
-	applied, err := t.games.ApplyUpdate(ctx, t.p, in.GameID, doc, in.PlanToken)
+	applied, err := t.games.ApplyUpdate(ctx, t.p, in.GameID, change, in.PlanToken)
 	if err != nil {
 		return nil, nil, t.fail(err)
 	}
@@ -268,6 +317,16 @@ func (t tools) saveAsTemplate(
 	return nil, template, nil
 }
 
+func (t tools) change(document map[string]any, edits []game.Edit) (services.GameChange, error) {
+	change := services.GameChange{Edits: edits}
+	if document == nil {
+		return change, nil
+	}
+	doc, err := t.decode(document)
+	change.Document = doc
+	return change, err
+}
+
 func (t tools) decode(raw map[string]any) (*game.GameDoc, error) {
 	data, err := json.Marshal(raw)
 	if err != nil {
@@ -286,7 +345,7 @@ func (t tools) fail(err error) error {
 	var invalid *services.InvalidDocumentError
 	if errors.As(err, &invalid) {
 		data, _ := json.Marshal(invalid.Diagnostics)
-		return fmt.Errorf("the document has errors; fix them and try again: %s", data)
+		return fmt.Errorf("what you sent has errors; fix them and try again: %s", data)
 	}
 	if api.Expected(err) {
 		return err

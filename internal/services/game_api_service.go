@@ -32,6 +32,10 @@ var (
 	// ErrAPILiveGame is a running game, planned without asking to change one.
 	ErrAPILiveGame = errors.New(
 		"this game is running; check with a person, then plan again with allow_live")
+	// ErrAPIObjectiveNotFound is an objective the game does not have.
+	ErrAPIObjectiveNotFound = errors.New("this game has no objective with that id or slug")
+	// ErrAPIOneChange is a change sent as neither edits nor a document, or both.
+	ErrAPIOneChange = errors.New("send the change as either edits or a whole document")
 	// ErrAPINameRequired is a template asked for with no name.
 	ErrAPINameRequired = errors.New("give the template a name")
 )
@@ -192,6 +196,31 @@ func (s *GameAPIService) GetGame(ctx context.Context, p Principal, questID strin
 	return doc, nil
 }
 
+// GetOutline returns a game's structure and settings without its objectives'
+// blocks, which are most of a large game.
+func (s *GameAPIService) GetOutline(ctx context.Context, p Principal, questID string) (*game.Outline, error) {
+	doc, err := s.GetGame(ctx, p, questID)
+	if err != nil {
+		return nil, err
+	}
+	return game.NewOutline(doc), nil
+}
+
+// GetObjective returns one objective in full, found by id or slug.
+func (s *GameAPIService) GetObjective(
+	ctx context.Context, p Principal, questID, ref string,
+) (*game.ObjectiveView, error) {
+	doc, err := s.GetGame(ctx, p, questID)
+	if err != nil {
+		return nil, err
+	}
+	view := game.ViewObjective(doc, ref)
+	if view == nil {
+		return nil, ErrAPIObjectiveNotFound
+	}
+	return view, nil
+}
+
 // LintGame lints the game as it is stored. It lints the exported document, so
 // every path names a place in what GetGame returns.
 func (s *GameAPIService) LintGame(ctx context.Context, p Principal, questID string) (game.LintResult, error) {
@@ -199,7 +228,23 @@ func (s *GameAPIService) LintGame(ctx context.Context, p Principal, questID stri
 	if err != nil {
 		return game.LintResult{}, err
 	}
-	return game.Lint(doc, blocks.Registry()), nil
+	return listed(game.Lint(doc, blocks.Registry())), nil
+}
+
+// LintDocument lints a raw document without saving it.
+func LintDocument(raw []byte) game.LintResult {
+	return listed(game.LintJSON(raw, blocks.Registry()))
+}
+
+// listed makes "none" an empty list, as a null reads like a missing answer.
+func listed(result game.LintResult) game.LintResult {
+	if result.Errors == nil {
+		result.Errors = []game.LintDiag{}
+	}
+	if result.Warnings == nil {
+		result.Warnings = []game.LintDiag{}
+	}
+	return result
 }
 
 func (s *GameAPIService) owned(ctx context.Context, p Principal, questID string) (*models.Quest, error) {

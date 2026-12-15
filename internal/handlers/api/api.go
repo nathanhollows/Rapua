@@ -24,14 +24,16 @@ import (
 type GameService interface {
 	ListGames(ctx context.Context, p services.Principal) ([]services.GameSummary, error)
 	GetGame(ctx context.Context, p services.Principal, questID string) (*game.GameDoc, error)
+	GetOutline(ctx context.Context, p services.Principal, questID string) (*game.Outline, error)
+	GetObjective(ctx context.Context, p services.Principal, questID, ref string) (*game.ObjectiveView, error)
 	LintGame(ctx context.Context, p services.Principal, questID string) (game.LintResult, error)
 	CreateGame(ctx context.Context, p services.Principal, doc *game.GameDoc) (*services.CreatedGame, error)
 	SaveAsTemplate(ctx context.Context, p services.Principal, questID, name string) (*services.GameSummary, error)
 	PlanUpdate(
-		ctx context.Context, p services.Principal, questID string, doc *game.GameDoc, allowLive bool,
+		ctx context.Context, p services.Principal, questID string, change services.GameChange, allowLive bool,
 	) (*services.Plan, error)
 	ApplyUpdate(
-		ctx context.Context, p services.Principal, questID string, doc *game.GameDoc, planToken string,
+		ctx context.Context, p services.Principal, questID string, change services.GameChange, planToken string,
 	) (*services.Applied, error)
 }
 
@@ -50,6 +52,8 @@ func (h *Handler) Register(r chi.Router) {
 	r.Get("/me", h.withPrincipal(h.me))
 	r.Get("/games", h.withPrincipal(h.listGames))
 	r.Get("/games/{id}", h.withPrincipal(h.getGame))
+	r.Get("/games/{id}/outline", h.withPrincipal(h.getOutline))
+	r.Get("/games/{id}/objectives/{objective}", h.withPrincipal(h.getObjective))
 	r.Get("/games/{id}/lint", h.withPrincipal(h.lintGame))
 	r.Post("/games", h.withPrincipal(h.createGame))
 	r.Post("/games/{id}/plan", h.withPrincipal(h.planUpdate))
@@ -129,6 +133,24 @@ func (h *Handler) getGame(w http.ResponseWriter, r *http.Request, p services.Pri
 	writeJSON(w, http.StatusOK, doc)
 }
 
+func (h *Handler) getOutline(w http.ResponseWriter, r *http.Request, p services.Principal) {
+	outline, err := h.games.GetOutline(r.Context(), p, chi.URLParam(r, "id"))
+	if err != nil {
+		h.serviceError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, outline)
+}
+
+func (h *Handler) getObjective(w http.ResponseWriter, r *http.Request, p services.Principal) {
+	view, err := h.games.GetObjective(r.Context(), p, chi.URLParam(r, "id"), chi.URLParam(r, "objective"))
+	if err != nil {
+		h.serviceError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
 func (h *Handler) lintGame(w http.ResponseWriter, r *http.Request, p services.Principal) {
 	result, err := h.games.LintGame(r.Context(), p, chi.URLParam(r, "id"))
 	if err != nil {
@@ -174,6 +196,7 @@ func (h *Handler) saveAsTemplate(w http.ResponseWriter, r *http.Request, p servi
 
 type planRequest struct {
 	Document  json.RawMessage `json:"document"`
+	Edits     json.RawMessage `json:"edits"`
 	AllowLive bool            `json:"allow_live"`
 }
 
@@ -183,11 +206,11 @@ func (h *Handler) planUpdate(w http.ResponseWriter, r *http.Request, p services.
 	if !readJSON(w, r, &req) {
 		return
 	}
-	doc, ok := h.document(w, r, req.Document)
+	change, ok := h.change(w, r, req.Document, req.Edits)
 	if !ok {
 		return
 	}
-	plan, err := h.games.PlanUpdate(r.Context(), p, chi.URLParam(r, "id"), doc, req.AllowLive)
+	plan, err := h.games.PlanUpdate(r.Context(), p, chi.URLParam(r, "id"), change, req.AllowLive)
 	if err != nil {
 		h.serviceError(w, r, err)
 		return
@@ -197,6 +220,7 @@ func (h *Handler) planUpdate(w http.ResponseWriter, r *http.Request, p services.
 
 type applyRequest struct {
 	Document  json.RawMessage `json:"document"`
+	Edits     json.RawMessage `json:"edits"`
 	PlanToken string          `json:"plan_token"`
 }
 
@@ -205,11 +229,11 @@ func (h *Handler) applyUpdate(w http.ResponseWriter, r *http.Request, p services
 	if !readJSON(w, r, &req) {
 		return
 	}
-	doc, ok := h.document(w, r, req.Document)
+	change, ok := h.change(w, r, req.Document, req.Edits)
 	if !ok {
 		return
 	}
-	applied, err := h.games.ApplyUpdate(r.Context(), p, chi.URLParam(r, "id"), doc, req.PlanToken)
+	applied, err := h.games.ApplyUpdate(r.Context(), p, chi.URLParam(r, "id"), change, req.PlanToken)
 	if err != nil {
 		h.serviceError(w, r, err)
 		return
@@ -217,9 +241,32 @@ func (h *Handler) applyUpdate(w http.ResponseWriter, r *http.Request, p services
 	writeJSON(w, http.StatusOK, applied)
 }
 
+// change leaves it to the service to refuse both or neither.
+func (h *Handler) change(
+	w http.ResponseWriter, r *http.Request, document, edits json.RawMessage,
+) (services.GameChange, bool) {
+	var change services.GameChange
+	var err error
+	if sent(document) {
+		if change.Document, err = services.DecodeGameDoc(document); err != nil {
+			h.serviceError(w, r, err)
+			return change, false
+		}
+	}
+	if sent(edits) {
+		if change.Edits, err = services.DecodeGameEdits(edits); err != nil {
+			h.serviceError(w, r, err)
+			return change, false
+		}
+	}
+	return change, true
+}
+
+func sent(raw json.RawMessage) bool { return len(raw) > 0 && string(raw) != "null" }
+
 func (h *Handler) document(w http.ResponseWriter, r *http.Request, raw json.RawMessage) (*game.GameDoc, bool) {
-	if len(raw) == 0 || string(raw) == "null" {
-		writeError(w, http.StatusBadRequest, "invalid_request", "Send the game as \"document\".")
+	if !sent(raw) {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Send a game document.")
 		return nil, false
 	}
 	doc, err := services.DecodeGameDoc(raw)
@@ -265,6 +312,8 @@ var expected = []struct {
 	{services.ErrAPILiveScope, http.StatusForbidden, codeForbiddenScope},
 	{services.ErrAPIOnlyLiveScope, http.StatusForbidden, codeForbiddenScope},
 	{services.ErrAPITemplate, http.StatusForbidden, "template"},
+	{services.ErrAPIObjectiveNotFound, http.StatusNotFound, "not_found"},
+	{services.ErrAPIOneChange, http.StatusBadRequest, "invalid_request"},
 	{services.ErrAPINameRequired, http.StatusBadRequest, "invalid_request"},
 	{services.ErrPlanInvalid, http.StatusConflict, "plan_invalid"},
 	{services.ErrPlanExpired, http.StatusConflict, "plan_expired"},
@@ -288,7 +337,7 @@ func (h *Handler) serviceError(w http.ResponseWriter, r *http.Request, err error
 	var invalid *services.InvalidDocumentError
 	if errors.As(err, &invalid) {
 		writeErrorWith(w, http.StatusUnprocessableEntity, "invalid_document",
-			"The document has errors. Fix them and try again.", invalid.Diagnostics)
+			"What you sent has errors. Fix them and try again.", invalid.Diagnostics)
 		return
 	}
 	for _, known := range expected {

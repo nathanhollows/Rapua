@@ -38,7 +38,7 @@ var (
 type PlanClaims struct {
 	TokenID     string
 	QuestID     string
-	DocHash     string
+	ChangeHash  string
 	ContentHash string
 	LastEdit    int64
 	AllowLive   bool
@@ -74,7 +74,7 @@ func (s *PlanTokenService) Sign(claims PlanClaims) (string, time.Time, error) {
 		allow = "1"
 	}
 	payload := strings.Join([]string{
-		planTokenVersion, claims.TokenID, claims.QuestID, claims.DocHash, claims.ContentHash, allow,
+		planTokenVersion, claims.TokenID, claims.QuestID, claims.ChangeHash, claims.ContentHash, allow,
 		strconv.FormatInt(expires.Unix(), 10), strconv.FormatInt(claims.LastEdit, 10),
 	}, "|")
 	token := base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + s.sign(payload)
@@ -113,7 +113,7 @@ func (s *PlanTokenService) Verify(token string) (PlanClaims, error) {
 		return PlanClaims{}, ErrPlanInvalid
 	}
 	claims := PlanClaims{
-		TokenID: parts[1], QuestID: parts[2], DocHash: parts[3], ContentHash: parts[4],
+		TokenID: parts[1], QuestID: parts[2], ChangeHash: parts[3], ContentHash: parts[4],
 		LastEdit: lastEdit, AllowLive: parts[5] == "1", Expires: time.Unix(expiry, 0).UTC(),
 	}
 	if !s.now().Before(claims.Expires) {

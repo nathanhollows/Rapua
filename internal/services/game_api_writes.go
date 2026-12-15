@@ -111,11 +111,14 @@ func (s *GameAPIService) SaveAsTemplate(
 	return &GameSummary{ID: template.ID, Name: template.Name, Template: true}, nil
 }
 
-// PlanUpdate checks a document against the game as it is now and says what
-// replacing the game with it would do. Only a plan without blockers is signed.
+// PlanUpdate works out a change against the game as it is now and says what it
+// would do. Only a plan without blockers is signed.
 func (s *GameAPIService) PlanUpdate(
-	ctx context.Context, p Principal, questID string, doc *game.GameDoc, allowLive bool,
+	ctx context.Context, p Principal, questID string, change GameChange, allowLive bool,
 ) (*Plan, error) {
+	if err := change.check(); err != nil {
+		return nil, err
+	}
 	quest, err := s.changeable(ctx, p, questID)
 	if err != nil {
 		return nil, err
@@ -130,17 +133,19 @@ func (s *GameAPIService) PlanUpdate(
 	if err != nil {
 		return nil, fmt.Errorf("reading the game: %w", err)
 	}
-	work, err := cloneGameDoc(doc)
+	work, err := change.result(current)
 	if err != nil {
 		return nil, err
 	}
 	currentIdx := indexGameDoc(current)
-	plan := &Plan{Changes: []string{}, Warnings: []string{}, Blockers: strictIDs(currentIdx, work)}
+	plan := &Plan{Changes: []string{}, Warnings: []string{}, Blockers: orEmpty(strictIDs(currentIdx, work))}
 	fillOmitted(currentIdx, work)
 
 	lint := game.Lint(work, blocks.Registry())
 	plan.Blockers = append(plan.Blockers, describeDiags(lint.Errors)...)
-	plan.Warnings = append(plan.Warnings, describeDiags(lint.Warnings)...)
+	// A large game has warnings of its own, which would bury those this adds.
+	known := game.Lint(current, blocks.Registry()).Warnings
+	plan.Warnings = append(plan.Warnings, describeDiags(introducedDiags(lint.Warnings, known))...)
 
 	// After lint, which names unknown fields that parsing a block drops.
 	failed, err := parseBlocks(currentIdx, work)
@@ -173,12 +178,12 @@ func (s *GameAPIService) PlanUpdate(
 	if len(plan.Blockers) > 0 {
 		return plan, nil
 	}
-	docHash, err := HashGameDoc(doc)
+	changeHash, err := change.hash()
 	if err != nil {
 		return nil, err
 	}
 	token, expires, err := s.plans.Sign(PlanClaims{
-		TokenID: p.Token.ID, QuestID: questID, DocHash: docHash, ContentHash: contentHash,
+		TokenID: p.Token.ID, QuestID: questID, ChangeHash: changeHash, ContentHash: contentHash,
 		LastEdit: lastEdit, AllowLive: allowLive,
 	})
 	if err != nil {
@@ -209,8 +214,11 @@ func (s *GameAPIService) measure(
 // person left unrecorded so it stays theirs, check nothing changed, write, and
 // record the write as one bulk change.
 func (s *GameAPIService) ApplyUpdate(
-	ctx context.Context, p Principal, questID string, doc *game.GameDoc, planToken string,
+	ctx context.Context, p Principal, questID string, change GameChange, planToken string,
 ) (*Applied, error) {
+	if err := change.check(); err != nil {
+		return nil, err
+	}
 	if _, err := s.changeable(ctx, p, questID); err != nil {
 		return nil, err
 	}
@@ -218,11 +226,11 @@ func (s *GameAPIService) ApplyUpdate(
 	if err != nil {
 		return nil, err
 	}
-	docHash, err := HashGameDoc(doc)
+	changeHash, err := change.hash()
 	if err != nil {
 		return nil, err
 	}
-	if claims.TokenID != p.Token.ID || claims.QuestID != questID || claims.DocHash != docHash {
+	if claims.TokenID != p.Token.ID || claims.QuestID != questID || claims.ChangeHash != changeHash {
 		return nil, ErrPlanInvalid
 	}
 
@@ -258,7 +266,7 @@ func (s *GameAPIService) ApplyUpdate(
 		return nil, ErrAPILiveGame
 	}
 
-	work, err := cloneGameDoc(doc)
+	work, err := change.result(current)
 	if err != nil {
 		return nil, err
 	}

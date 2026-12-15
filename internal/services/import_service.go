@@ -176,9 +176,9 @@ func (s *ImportService) ImportUpdateRestoring(
 	return s.importUpdateWith(ctx, userID, questID, doc, true, known)
 }
 
-// introducedErrors matches by code and message because paths are positions,
-// which an undo can shift.
-func introducedErrors(found, known []game.LintDiag) []game.LintDiag {
+// introducedDiags keeps the diagnostics not already known. It matches by code
+// and message because paths are positions, which an undo or a move can shift.
+func introducedDiags(found, known []game.LintDiag) []game.LintDiag {
 	tolerated := map[string]int{}
 	for _, diag := range known {
 		tolerated[diag.Code+"\x00"+diag.Message]++
@@ -204,7 +204,7 @@ func (s *ImportService) importUpdateWith(
 ) (*ImportResult, error) {
 	// Lint the document
 	lintResult := game.Lint(doc, blocks.Registry())
-	if introduced := introducedErrors(lintResult.Errors, known); len(introduced) > 0 {
+	if introduced := introducedDiags(lintResult.Errors, known); len(introduced) > 0 {
 		return nil, newInvalidDocumentError(introduced)
 	}
 

@@ -282,3 +282,36 @@ func TestAPIRoutes_SayWhatIsWrongWithARequest(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, rec.Code)
 	assert.Equal(t, "plan_invalid", errorCodeOf(body))
 }
+
+func TestAPIRoutes_EditPartOfAGame(t *testing.T) {
+	rig := newAPIRig(t)
+	secret := rig.token(t, services.NewAPIToken{
+		Name:      "Script",
+		Scopes:    []string{models.ScopeGamesRead, models.ScopeGamesCreate, models.ScopeGamesUpdate},
+		AllQuests: true,
+	})
+	rec, created := rig.post(t, "/api/v8/games", secret, gameJSON)
+	require.Equal(t, http.StatusCreated, rec.Code, created)
+	id, _ := created["id"].(string)
+
+	edits := []map[string]any{{"op": "set", "target": "pier", "fields": map[string]any{"title": "Old pier"}}}
+	rec, plan := rig.post(t, "/api/v8/games/"+id+"/plan", secret, map[string]any{"edits": edits})
+	require.Equal(t, http.StatusOK, rec.Code, plan)
+	rec, applied := rig.post(t, "/api/v8/games/"+id+"/apply", secret,
+		map[string]any{"edits": edits, "plan_token": plan["plan_token"]})
+	require.Equal(t, http.StatusOK, rec.Code, applied)
+
+	rec, view := rig.get(t, "/api/v8/games/"+id+"/objectives/pier", secret)
+	require.Equal(t, http.StatusOK, rec.Code)
+	objective, _ := view["objective"].(map[string]any)
+	assert.Equal(t, "Old pier", objective["title"])
+	rec, _ = rig.get(t, "/api/v8/games/"+id+"/outline", secret)
+	assert.Equal(t, http.StatusOK, rec.Code)
+	rec, body := rig.get(t, "/api/v8/games/"+id+"/objectives/jetty", secret)
+	assert.Equal(t, http.StatusNotFound, rec.Code)
+	assert.Equal(t, "not_found", errorCodeOf(body))
+
+	rec, body = rig.post(t, "/api/v8/games/"+id+"/plan", secret, `{"edits": [{"op": "set", "feilds": {}}]}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+	assert.Equal(t, "invalid_document", errorCodeOf(body))
+}
