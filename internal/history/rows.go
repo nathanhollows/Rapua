@@ -52,6 +52,7 @@ func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
 		entry := Entry{
 			ID: edits[i].ID, IDs: []int64{edits[i].ID}, At: edits[i].CreatedAt, UserID: edits[i].UserID,
 			oldest: edits[i].CreatedAt, Merged: max(edits[i].Merged, 1), Undoes: edits[i].Undoes,
+			Via: edits[i].Via,
 		}
 		switch {
 		case len(changes) == 0 && edits[i].Note != "":
@@ -69,8 +70,14 @@ func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
 			entry.Preview = previewOf(changes, blocks.NameForType)
 			entry.Edits = []Edit{{At: entry.At, Text: editText(changes)}}
 			// An undo has no key, else it would stack with the edit it reversed.
-			if entry.Undoes == nil {
+			// A bulk change has none so it is undone whole, apart from its author's
+			// own edits.
+			if entry.Undoes == nil && entry.Via == "" {
 				entry.key = stackKey(changes)
+			}
+			if summary := bulkSummary(changes); entry.Via != "" && summary != "" {
+				entry.Name, entry.Summary = bulkPrefix+entry.Via, summary
+				entry.Sentence = bulkPrefix + quoted(entry.Via) + ": " + lowerFirst(summary)
 			}
 		}
 		entries = append(entries, entry)
@@ -99,13 +106,17 @@ func (s *Service) List(ctx context.Context, questID, objectiveID string) ([]Entr
 		if !slices.Contains(row.Units, objectiveID) {
 			continue
 		}
-		if len(row.Units) > 1 {
+		if len(row.Units) > 1 || row.Via != "" {
 			part := changesOf(row.net, objectiveID)
 			described := describeChanges(part, blocks.NameForType)
 			row.Name, row.Summary, row.Units = described.Name, described.Summary, described.Units
 			row.Sentence = described.Sentence
 			row.Preview = Preview{}
-			if row.Blocked == "" {
+			switch {
+			// Redoing it here would redo the whole of it too.
+			case row.Via != "":
+				row.Blocked, row.BlockedAt = reasonBulk(row.Via), time.Time{}
+			case row.Blocked == "":
 				row.Blocked = reasonSeveral
 			}
 		}
@@ -125,11 +136,14 @@ func (s *Service) QuestPage(ctx context.Context, questID string) ([]Entry, error
 }
 
 // questLevel keeps a row that is empty, such as the origin, or touches anything the quest page shows.
+// It also keeps a row that spans objectives, or a bulk change, since each
+// objective's page blocks those and this is the only place left to undo them.
 func questLevel(rows []Entry) []Entry {
 	kept := make([]Entry, 0, len(rows))
 	shown := map[time.Time]bool{}
 	for i := range rows {
-		if len(rows[i].net) > 0 && !slices.ContainsFunc(rows[i].net, showsOnQuestPage) {
+		hidden := len(rows[i].net) > 0 && !slices.ContainsFunc(rows[i].net, showsOnQuestPage)
+		if hidden && rows[i].Via == "" && objectivesIn(rows[i].Units) < 2 {
 			continue
 		}
 		kept = append(kept, rows[i])
@@ -143,6 +157,16 @@ func questLevel(rows []Entry) []Entry {
 		}
 	}
 	return kept
+}
+
+func objectivesIn(units []string) int {
+	count := 0
+	for _, unit := range units {
+		if unit != "" {
+			count++
+		}
+	}
+	return count
 }
 
 // ObjectivePage is List for an objective's own page, which leaves out

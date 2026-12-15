@@ -28,6 +28,9 @@ type QuestEdit struct {
 	Abandoned bool `bun:"abandoned,notnull,default:false"`
 	// Note describes an entry with no changes.
 	Note string `bun:"note,notnull,type:varchar(255)"`
+	// Via names the API token that made a bulk change. Such an entry never
+	// stacks or merges, so it is undone whole.
+	Via string `bun:"via,notnull,type:varchar(100)"`
 }
 
 // QuestEditState holds the only stored document: the one the next edit is diffed

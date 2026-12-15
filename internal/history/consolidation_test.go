@@ -58,6 +58,7 @@ type entry struct {
 	note      string
 	undoes    *int64
 	abandoned bool
+	via       string
 }
 
 func (h *consolidationHarness) add(e entry) int64 {
@@ -72,7 +73,7 @@ func (h *consolidationHarness) add(e entry) int64 {
 	require.NoError(h.t, err)
 	edit := &models.QuestEdit{
 		QuestID: e.quest, UserID: e.user, CreatedAt: time.Now().UTC().Add(-e.age),
-		Hash: "h", Changes: encoded, Note: e.note, Undoes: e.undoes, Abandoned: e.abandoned,
+		Hash: "h", Changes: encoded, Note: e.note, Undoes: e.undoes, Abandoned: e.abandoned, Via: e.via,
 	}
 	require.NoError(h.t, h.edits.Create(context.Background(), edit))
 	return edit.ID
@@ -124,6 +125,30 @@ const (
 	settled = 72 * time.Hour
 	recent  = time.Hour
 )
+
+func TestConsolidation_ABulkChangeIsNeverMerged(t *testing.T) {
+	h, cleanup := newConsolidationHarness(t)
+	defer cleanup()
+	description := func(before, after string) []game.Change {
+		return []game.Change{{
+			Kind: game.ChangeField, Unit: "bird", UnitTitle: "Pick a bird",
+			Field: game.FieldDescription, Before: before, After: after,
+		}}
+	}
+	first := h.add(entry{age: settled + 10*time.Second, changes: description("", "F")})
+	bulk := h.add(entry{age: settled + 5*time.Second, changes: description("F", "Fi"), via: "Claude"})
+	last := h.add(entry{age: settled, changes: description("Fi", "Fin")})
+	h.newest()
+
+	stats := h.consolidate()
+
+	assert.Equal(t, history.ConsolidationStats{}, stats, "the bulk change splits the burst into lone edits")
+	stored := h.stored()
+	for _, id := range []int64{first, bulk, last} {
+		assert.Contains(t, stored, id)
+	}
+	assert.Equal(t, "Claude", stored[bulk].Via)
+}
 
 func TestConsolidation_AnOldBurstBecomesOneEntryThatStillCountsItsEdits(t *testing.T) {
 	h, cleanup := newConsolidationHarness(t)

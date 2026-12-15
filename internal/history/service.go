@@ -54,6 +54,8 @@ type Entry struct {
 	// Opaque marks a change that cannot be described or undone, shown so nothing is hidden.
 	Opaque bool
 	Undoes *int64
+	// Via names the API token behind a bulk change.
+	Via    string
 	Undone bool
 	// State is "undone", "redone" or empty.
 	State   string
@@ -140,6 +142,28 @@ func (s *Service) capture(ctx context.Context, questID string) (*snapshot, error
 	return &snapshot{doc: doc, raw: raw, hash: hex.EncodeToString(sum[:])}, nil
 }
 
+// Snapshot returns the quest's document with the hash the history compares,
+// so a plan can tell later whether the quest's content has changed since.
+func (s *Service) Snapshot(ctx context.Context, questID string) (*game.GameDoc, string, error) {
+	snap, err := s.capture(ctx, questID)
+	if err != nil {
+		return nil, "", err
+	}
+	return snap.doc, snap.hash, nil
+}
+
+// LatestID is the quest's newest entry, or zero before its history starts.
+func (s *Service) LatestID(ctx context.Context, questID string) (int64, error) {
+	state, err := s.editRepo.State(ctx, questID)
+	if err != nil {
+		return 0, fmt.Errorf("history: reading the recorded document: %w", err)
+	}
+	if state == nil {
+		return 0, nil
+	}
+	return state.EditID, nil
+}
+
 func gzipBytes(raw []byte) ([]byte, error) {
 	var buf bytes.Buffer
 	writer := gzip.NewWriter(&buf)
@@ -173,6 +197,7 @@ func gunzipDoc(packed []byte) (*game.GameDoc, error) {
 // report these changes again.
 func (s *Service) store(
 	ctx context.Context, questID, userID string, snap *snapshot, changes []game.Change, note string, undoes *int64,
+	via string,
 ) (*models.QuestEdit, error) {
 	packed, err := gzipBytes(snap.raw)
 	if err != nil {
@@ -193,6 +218,7 @@ func (s *Service) store(
 		Changes:   encoded,
 		Undoes:    undoes,
 		Note:      note,
+		Via:       via,
 	}
 
 	tx, err := s.transactor.BeginTx(ctx, nil)
@@ -231,37 +257,47 @@ func (s *Service) EnsureBaseline(ctx context.Context, questID, userID string) er
 	if err != nil {
 		return err
 	}
-	_, err = s.store(ctx, questID, userID, snap, nil, NoteStarts, nil)
+	_, err = s.store(ctx, questID, userID, snap, nil, NoteStarts, nil, "")
 	return err
 }
 
 // Record reports whether anything changed. The caller holds the quest's lock.
 func (s *Service) Record(ctx context.Context, questID, userID string) (bool, error) {
+	edit, err := s.recordAs(ctx, questID, userID, "")
+	return edit != nil, err
+}
+
+// RecordAs records what changed as one bulk change made through via, which
+// never stacks or merges, so it is undone whole. The caller holds the quest's
+// lock, and records first so no earlier edit is swept into the bulk change. It
+// returns nil when nothing changed.
+func (s *Service) RecordAs(ctx context.Context, questID, userID, via string) (*models.QuestEdit, error) {
+	return s.recordAs(ctx, questID, userID, via)
+}
+
+func (s *Service) recordAs(ctx context.Context, questID, userID, via string) (*models.QuestEdit, error) {
 	snap, err := s.capture(ctx, questID)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	state, err := s.editRepo.State(ctx, questID)
 	if err != nil {
-		return false, fmt.Errorf("history: reading the recorded document: %w", err)
+		return nil, fmt.Errorf("history: reading the recorded document: %w", err)
 	}
 	if state == nil {
-		_, err = s.store(ctx, questID, userID, snap, nil, NoteStarts, nil)
-		return true, err
+		return s.store(ctx, questID, userID, snap, nil, NoteStarts, nil, via)
 	}
 	if state.Hash == snap.hash {
-		return false, nil
+		return nil, nil //nolint:nilnil // nothing changed, so there is no entry
 	}
 
 	// Restart the log rather than guess at what changed.
 	previous, err := gunzipDoc(state.Doc)
 	if err != nil {
 		s.logger.WarnContext(ctx, "history: the recorded document is unreadable", "quest_id", questID, "error", err)
-		_, err = s.store(ctx, questID, userID, snap, nil, NoteStarts, nil)
-		return true, err
+		return s.store(ctx, questID, userID, snap, nil, NoteStarts, nil, via)
 	}
-	_, err = s.store(ctx, questID, userID, snap, game.Diff(previous, snap.doc), "", nil)
-	return true, err
+	return s.store(ctx, questID, userID, snap, game.Diff(previous, snap.doc), "", nil, via)
 }
 
 func (s *Service) RecordCreated(ctx context.Context, questID, userID, note string) error {
@@ -272,6 +308,6 @@ func (s *Service) RecordCreated(ctx context.Context, questID, userID, note strin
 	if err != nil {
 		return err
 	}
-	_, err = s.store(ctx, questID, userID, snap, nil, note, nil)
+	_, err = s.store(ctx, questID, userID, snap, nil, note, nil, "")
 	return err
 }
