@@ -16,6 +16,7 @@ AI agents and scripts can now read and change your games, with a plan to check f
 
 - [API tokens](/docs/user/api-access) under Settings → API access, limited to chosen permissions and games.
 - An [API](/docs/developer/api) and an MCP server at `/mcp` to read, lint, create and change games, and save them as templates.
+- Small edits to part of a game: rearrange objectives, change settings, and add, change, move or remove blocks, leaving the rest alone.
 - Changes to existing games are planned first: what would change, what it costs teams, and whether the game is running.
 - Each change made with a token is one "Bulk change" entry in History, undone in one step.
 

@@ -31,7 +31,7 @@ A token can't start, schedule or delete games, and it can't see anything players
 
 ## How changes are made
 
-A change is made in two steps. The tool first asks for a **plan**, which lists what would change, how many teams have progress on anything it removes, and whether the game is running. It then **applies** that exact plan. If you or anyone else edits the game in between, the plan is refused and has to be made again.
+A tool can change just part of a game, such as one block, the order of objectives or whether points are on, and leaves the rest alone. A change is made in two steps. The tool first asks for a **plan**, which lists what would change, how many teams have progress on anything it removes, and whether the game is running. It then **applies** that exact plan. If you or anyone else edits the game in between, the plan is refused and has to be made again.
 
 A tool connected over MCP is told to show you the plan and wait for your go-ahead before removing anything or changing a running game. A plan for a running game is refused unless the tool asks for it explicitly.
 
