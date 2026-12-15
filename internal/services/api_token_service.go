@@ -39,6 +39,8 @@ var (
 	ErrAPITokenInvalid = errors.New("invalid api token")
 	// ErrAPITokenName is a name that is empty or too long.
 	ErrAPITokenName = fmt.Errorf("give the token a name of %d characters or fewer", apiTokenNameMax)
+	// ErrAPITokenNoScopes is a token that could do nothing.
+	ErrAPITokenNoScopes = errors.New("choose at least one thing the token can do")
 	// ErrAPITokenNoGames is a token limited to selected games with none selected.
 	ErrAPITokenNoGames = errors.New("choose at least one game, or give the token every game")
 	// ErrAPITokenGame is a selected game the user does not have.
@@ -143,7 +145,7 @@ func (s *APITokenService) Create(
 
 // Unknown scopes are refused, not dropped, so a token never gets less than was asked.
 func knownScopes(chosen []string) (models.StrArray, error) {
-	scopes := models.StrArray{models.ScopeGamesRead}
+	var scopes models.StrArray
 	for _, scope := range chosen {
 		if !slices.Contains(models.APITokenScopes(), scope) {
 			return nil, ErrAPITokenScope
@@ -151,6 +153,9 @@ func knownScopes(chosen []string) (models.StrArray, error) {
 		if !slices.Contains(scopes, scope) {
 			scopes = append(scopes, scope)
 		}
+	}
+	if len(scopes) == 0 {
+		return nil, ErrAPITokenNoScopes
 	}
 	return scopes, nil
 }
@@ -228,9 +233,16 @@ func (s *APITokenService) Touch(ctx context.Context, token *models.APIToken) {
 	}
 }
 
-// List returns a user's tokens, revoked ones included, newest first.
+// List returns a user's tokens, newest first. It leaves out revoked tokens that
+// were never used: nothing in history can name them, so they are only clutter.
 func (s *APITokenService) List(ctx context.Context, userID string) ([]models.APIToken, error) {
-	return s.repo.ListByUserID(ctx, userID)
+	tokens, err := s.repo.ListByUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(tokens, func(token models.APIToken) bool {
+		return token.Revoked() && token.LastUsedAt.Time.IsZero()
+	}), nil
 }
 
 // Revoke withdraws a token at once. Its row stays so history can still name it.

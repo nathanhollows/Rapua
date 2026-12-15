@@ -7,12 +7,12 @@ import (
 	"github.com/uptrace/bun"
 )
 
-// What a token may do. Reading is implied by every token, so a token whose
-// list is empty can still read.
+// What a token may do. Each scope allows one thing and implies no other.
 const (
 	ScopeGamesRead       = "games:read"
 	ScopeGamesCreate     = "games:create"
 	ScopeGamesUpdate     = "games:update"
+	ScopeGamesUpdateLive = "games:update_live"
 	ScopeTemplatesRead   = "templates:read"
 	ScopeTemplatesCreate = "templates:create"
 )
@@ -20,7 +20,8 @@ const (
 // APITokenScopes are the scopes a token can be given, in the order a form lists them.
 func APITokenScopes() []string {
 	return []string{
-		ScopeGamesRead, ScopeGamesCreate, ScopeGamesUpdate, ScopeTemplatesRead, ScopeTemplatesCreate,
+		ScopeGamesRead, ScopeGamesCreate, ScopeGamesUpdate, ScopeGamesUpdateLive,
+		ScopeTemplatesRead, ScopeTemplatesCreate,
 	}
 }
 
@@ -50,7 +51,7 @@ type APIToken struct {
 
 // Can reports whether the token has a scope.
 func (t *APIToken) Can(scope string) bool {
-	return scope == ScopeGamesRead || slices.Contains(t.Scopes, scope)
+	return slices.Contains(t.Scopes, scope)
 }
 
 // Revoked reports whether the token has been withdrawn.

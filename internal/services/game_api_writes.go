@@ -1,0 +1,364 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/nathanhollows/Rapua/v8/blocks"
+	"github.com/nathanhollows/Rapua/v8/game"
+	"github.com/nathanhollows/Rapua/v8/models"
+)
+
+const undoNote = "Undo restores removed content, with teams' progress and uploads for 30 days."
+
+// CreatedGame is a game an agent made.
+type CreatedGame struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Warnings []string `json:"warnings"`
+}
+
+// Plan is what a change would do, checked against the game as it is now.
+type Plan struct {
+	Summary  string     `json:"summary"`
+	Changes  []string   `json:"changes"`
+	Damage   PlanDamage `json:"damage"`
+	Warnings []string   `json:"warnings"`
+	// Blockers must all be cleared before there is a plan to apply.
+	Blockers  []string   `json:"blockers"`
+	PlanToken string     `json:"plan_token,omitempty"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+}
+
+// PlanDamage counts, never names, the play a change would touch.
+type PlanDamage struct {
+	Live                      bool   `json:"live"`
+	Runs                      int    `json:"runs"`
+	RunsWithProgressOnRemoved int    `json:"runs_with_progress_on_removed"`
+	Note                      string `json:"note"`
+}
+
+// Applied is a plan carried out.
+type Applied struct {
+	HistoryEntryID int64    `json:"history_entry_id,omitempty"`
+	Summary        string   `json:"summary"`
+	Changes        []string `json:"changes"`
+	Note           string   `json:"note"`
+}
+
+// CreateGame makes a game from a document. Nothing is lost by it, so it needs
+// no plan.
+func (s *GameAPIService) CreateGame(ctx context.Context, p Principal, doc *game.GameDoc) (*CreatedGame, error) {
+	if !p.Token.Can(models.ScopeGamesCreate) {
+		return nil, ErrAPIScope
+	}
+	// Linted here as well so the caller gets the typed error with each diagnostic.
+	if lint := game.Lint(doc, blocks.Registry()); !lint.IsValid() {
+		return nil, newInvalidDocumentError(lint.Errors)
+	}
+	work, err := cloneGameDoc(doc)
+	if err != nil {
+		return nil, err
+	}
+	failed, err := parseBlocks(indexGameDoc(&game.GameDoc{}), work)
+	if err != nil {
+		return nil, err
+	}
+	if len(failed) > 0 {
+		return nil, newInvalidDocumentError(failed)
+	}
+
+	// Once the game exists the rest must run, and must not report failure: the
+	// caller would try again and make a second game.
+	ctx = context.WithoutCancel(ctx)
+	result, err := s.importer.ImportCreate(ctx, p.User.ID, doc)
+	if err != nil {
+		return nil, err
+	}
+	created := &CreatedGame{ID: result.QuestID, Name: doc.Name, Warnings: orEmpty(result.Warnings)}
+	if err = s.history.RecordCreated(ctx, result.QuestID, p.User.ID, "Created via "+p.Token.Name); err != nil {
+		s.logger.ErrorContext(ctx, "game api: recording creation", "quest_id", result.QuestID, "error", err)
+		created.Warnings = append(created.Warnings, "The game was created, but its History could not be started.")
+	}
+	if err = s.tokens.Grant(ctx, p.Token, result.QuestID); err != nil {
+		s.logger.ErrorContext(ctx, "game api: granting new game", "quest_id", result.QuestID, "error", err)
+		created.Warnings = append(created.Warnings,
+			"The game was created, but this token was not given access to it. Do not create it again.")
+	}
+	return created, nil
+}
+
+// SaveAsTemplate copies a game the token reaches into a new template.
+func (s *GameAPIService) SaveAsTemplate(
+	ctx context.Context, p Principal, questID, name string,
+) (*GameSummary, error) {
+	if !p.Token.Can(models.ScopeTemplatesCreate) {
+		return nil, ErrAPIScope
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, ErrAPINameRequired
+	}
+	if _, err := s.writable(ctx, p, questID); err != nil {
+		return nil, err
+	}
+	template, err := s.templates.CreateFromInstance(ctx, p.User.ID, questID, name)
+	if err != nil {
+		return nil, fmt.Errorf("saving as a template: %w", err)
+	}
+	return &GameSummary{ID: template.ID, Name: template.Name, Template: true}, nil
+}
+
+// PlanUpdate checks a document against the game as it is now and says what
+// replacing the game with it would do. Only a plan without blockers is signed.
+func (s *GameAPIService) PlanUpdate(
+	ctx context.Context, p Principal, questID string, doc *game.GameDoc, allowLive bool,
+) (*Plan, error) {
+	quest, err := s.changeable(ctx, p, questID)
+	if err != nil {
+		return nil, err
+	}
+	// Read before the content, so an edit landing between the two makes the
+	// plan stale rather than passing unseen.
+	lastEdit, err := s.history.LatestID(ctx, questID)
+	if err != nil {
+		return nil, err
+	}
+	current, contentHash, err := s.history.Snapshot(ctx, questID)
+	if err != nil {
+		return nil, fmt.Errorf("reading the game: %w", err)
+	}
+	work, err := cloneGameDoc(doc)
+	if err != nil {
+		return nil, err
+	}
+	currentIdx := indexGameDoc(current)
+	plan := &Plan{Changes: []string{}, Warnings: []string{}, Blockers: strictIDs(currentIdx, work)}
+	fillOmitted(currentIdx, work)
+
+	lint := game.Lint(work, blocks.Registry())
+	plan.Blockers = append(plan.Blockers, describeDiags(lint.Errors)...)
+	plan.Warnings = append(plan.Warnings, describeDiags(lint.Warnings)...)
+
+	// After lint, which names unknown fields that parsing a block drops.
+	failed, err := parseBlocks(currentIdx, work)
+	if err != nil {
+		return nil, err
+	}
+	plan.Blockers = append(plan.Blockers, describeDiags(failed)...)
+
+	workIdx := indexGameDoc(work)
+	plan.Warnings = append(plan.Warnings, droppedBlockIDs(currentIdx, workIdx, work)...)
+	if err = s.measure(ctx, quest, currentIdx, workIdx, plan); err != nil {
+		return nil, err
+	}
+	if plan.Damage.Live && !allowLive {
+		plan.Blockers = append(plan.Blockers, capitalise(ErrAPILiveGame))
+	}
+
+	diffed, err := cloneGameDoc(work)
+	if err != nil {
+		return nil, err
+	}
+	withPlaceholders(diffed)
+	changes := game.Diff(current, diffed)
+	if len(changes) == 0 {
+		plan.Summary = "Nothing would change."
+		return plan, nil
+	}
+	plan.Summary, plan.Changes = s.history.Describe(changes)
+
+	if len(plan.Blockers) > 0 {
+		return plan, nil
+	}
+	docHash, err := HashGameDoc(doc)
+	if err != nil {
+		return nil, err
+	}
+	token, expires, err := s.plans.Sign(PlanClaims{
+		TokenID: p.Token.ID, QuestID: questID, DocHash: docHash, ContentHash: contentHash,
+		LastEdit: lastEdit, AllowLive: allowLive,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("signing the plan: %w", err)
+	}
+	plan.PlanToken, plan.ExpiresAt = token, &expires
+	return plan, nil
+}
+
+func (s *GameAPIService) measure(
+	ctx context.Context, quest *models.Quest, current, incoming *docIndex, plan *Plan,
+) error {
+	runs, err := s.runs.CountByInstance(ctx, quest.ID)
+	if err != nil {
+		return fmt.Errorf("counting runs: %w", err)
+	}
+	touched, err := s.blockStates.CountRunsWithProgress(ctx, quest.ID, removedBlocks(current, incoming))
+	if err != nil {
+		return fmt.Errorf("counting progress on removed blocks: %w", err)
+	}
+	plan.Damage = PlanDamage{
+		Live: quest.GetStatus() == models.Active, Runs: runs, RunsWithProgressOnRemoved: touched, Note: undoNote,
+	}
+	return nil
+}
+
+// ApplyUpdate carries out a plan. It follows Undo's order: lock, record what a
+// person left unrecorded so it stays theirs, check nothing changed, write, and
+// record the write as one bulk change.
+func (s *GameAPIService) ApplyUpdate(
+	ctx context.Context, p Principal, questID string, doc *game.GameDoc, planToken string,
+) (*Applied, error) {
+	if _, err := s.changeable(ctx, p, questID); err != nil {
+		return nil, err
+	}
+	claims, err := s.plans.Verify(planToken)
+	if err != nil {
+		return nil, err
+	}
+	docHash, err := HashGameDoc(doc)
+	if err != nil {
+		return nil, err
+	}
+	if claims.TokenID != p.Token.ID || claims.QuestID != questID || claims.DocHash != docHash {
+		return nil, ErrPlanInvalid
+	}
+
+	// An abandoned request must not change the game without recording it.
+	ctx = context.WithoutCancel(ctx)
+	unlock := s.history.Lock(questID)
+	defer unlock()
+
+	// Read before Record, whose entry may hold only what the plan already saw.
+	lastEdit, err := s.history.LatestID(ctx, questID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = s.history.Record(ctx, questID, p.User.ID); err != nil {
+		return nil, fmt.Errorf("recording earlier edits: %w", err)
+	}
+	current, contentHash, err := s.history.Snapshot(ctx, questID)
+	if err != nil {
+		return nil, fmt.Errorf("reading the game: %w", err)
+	}
+	if contentHash != claims.ContentHash || lastEdit != claims.LastEdit {
+		return nil, ErrPlanStale
+	}
+	// Read again under the lock: the game may have started since the plan.
+	quest, err := s.quests.GetByID(ctx, questID)
+	if err != nil {
+		return nil, fmt.Errorf("loading game: %w", err)
+	}
+	if err = mayChange(p, quest); err != nil {
+		return nil, err
+	}
+	if quest.GetStatus() == models.Active && !claims.AllowLive {
+		return nil, ErrAPILiveGame
+	}
+
+	work, err := cloneGameDoc(doc)
+	if err != nil {
+		return nil, err
+	}
+	fillOmitted(indexGameDoc(current), work)
+	if _, err = s.importer.ImportUpdate(ctx, p.User.ID, questID, work); err != nil {
+		return nil, err
+	}
+	return s.recordApplied(ctx, p, questID, current), nil
+}
+
+// recordApplied logs a change already made. A failure here is reported in the
+// result: an error would make the caller retry, and the retry would log the
+// change as the person's own edit.
+func (s *GameAPIService) recordApplied(
+	ctx context.Context, p Principal, questID string, before *game.GameDoc,
+) *Applied {
+	applied := &Applied{Changes: []string{}, Note: "Undo this from the game's History."}
+	edit, err := s.history.RecordAs(ctx, questID, p.User.ID, p.Token.Name)
+	switch {
+	case err != nil:
+		s.logger.ErrorContext(ctx, "game api: change made but not recorded",
+			"quest_id", questID, "token_id", p.Token.ID, "error", err)
+		applied.Note = "The change was made, but could not be recorded in History, so it cannot be undone there " +
+			"on its own. Tell the person, and do not apply it again."
+	case edit == nil:
+		applied.Summary = "Nothing changed."
+		return applied
+	default:
+		applied.HistoryEntryID = edit.ID
+	}
+
+	after, _, err := s.history.Snapshot(ctx, questID)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "game api: reading the changed game", "quest_id", questID, "error", err)
+		applied.Summary = "The change was made."
+		return applied
+	}
+	applied.Summary, applied.Changes = s.history.Describe(game.Diff(before, after))
+	return applied
+}
+
+// changeable loads a game the token may change as it is now, running or not.
+func (s *GameAPIService) changeable(ctx context.Context, p Principal, questID string) (*models.Quest, error) {
+	if !p.Token.Can(models.ScopeGamesUpdate) && !p.Token.Can(models.ScopeGamesUpdateLive) {
+		return nil, ErrAPIScope
+	}
+	quest, err := s.writable(ctx, p, questID)
+	if err != nil {
+		return nil, err
+	}
+	return quest, mayChange(p, quest)
+}
+
+func mayChange(p Principal, quest *models.Quest) error {
+	running := quest.GetStatus() == models.Active
+	switch {
+	case running && !p.Token.Can(models.ScopeGamesUpdateLive):
+		return ErrAPILiveScope
+	case !running && !p.Token.Can(models.ScopeGamesUpdate):
+		return ErrAPIOnlyLiveScope
+	}
+	return nil
+}
+
+// writable loads a game the principal may act on. The caller checks the scope
+// for the action, as none of them implies reading. A template is refused as one before any
+// scope is checked, as no permission would let the API change it.
+func (s *GameAPIService) writable(ctx context.Context, p Principal, questID string) (*models.Quest, error) {
+	quest, err := s.owned(ctx, p, questID)
+	if err != nil {
+		return nil, err
+	}
+	if quest.IsTemplate {
+		return nil, ErrAPITemplate
+	}
+	if err := s.selected(ctx, p, questID); err != nil {
+		return nil, err
+	}
+	return quest, nil
+}
+
+func describeDiags(diags []game.LintDiag) []string {
+	lines := make([]string, len(diags))
+	for i, diag := range diags {
+		lines[i] = fmt.Sprintf("[%s] %s: %s", diag.Code, diag.Path, diag.Message)
+	}
+	return lines
+}
+
+func capitalise(err error) string {
+	msg := err.Error()
+	if msg == "" {
+		return msg
+	}
+	return strings.ToUpper(msg[:1]) + msg[1:] + "."
+}
+
+func orEmpty(list []string) []string {
+	if list == nil {
+		return []string{}
+	}
+	return list
+}

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
@@ -14,11 +15,25 @@ import (
 var (
 	// ErrAPIScope is something the token was not given permission to do.
 	ErrAPIScope = errors.New("this token does not have permission to do that")
+	// ErrAPILiveScope is a running game, with a token limited to the others.
+	ErrAPILiveScope = errors.New("this game is running, and this token cannot change running games")
+	// ErrAPIOnlyLiveScope is a game that is not running, with a token limited
+	// to those that are.
+	ErrAPIOnlyLiveScope = errors.New("this game is not running, and this token can only change running games")
 	// ErrAPIGameScope is a game of the user's that the token was not given.
 	ErrAPIGameScope = errors.New("this token has not been given this game")
 	// ErrAPIGameNotFound is a game that does not exist or is someone else's.
 	// The two are one error so a token cannot probe for other people's ids.
 	ErrAPIGameNotFound = errors.New("no game with that id")
+	// ErrAPITemplate is a change asked of a template, which the API only reads.
+	ErrAPITemplate = errors.New("templates cannot be changed through the API")
+	// ErrPlanStale is a game whose content changed after it was planned.
+	ErrPlanStale = errors.New("the game has changed since this plan; plan the change again")
+	// ErrAPILiveGame is a running game, planned without asking to change one.
+	ErrAPILiveGame = errors.New(
+		"this game is running; check with a person, then plan again with allow_live")
+	// ErrAPINameRequired is a template asked for with no name.
+	ErrAPINameRequired = errors.New("give the template a name")
 )
 
 // Principal is who an API request acts as: the admin, through one of their tokens.
@@ -37,6 +52,7 @@ type GameSummary struct {
 
 type GameAPITokens interface {
 	Allows(ctx context.Context, token *models.APIToken, questID string) (bool, error)
+	Grant(ctx context.Context, token *models.APIToken, questID string) error
 }
 
 type GameAPIQuests interface {
@@ -49,20 +65,99 @@ type GameAPIExporter interface {
 	ExportInstance(ctx context.Context, questID string) (*game.GameDoc, []string, error)
 }
 
+// GameAPIHistory is the history service, declared here as the history package
+// imports this one.
+type GameAPIHistory interface {
+	Lock(questID string) func()
+	Record(ctx context.Context, questID, userID string) (bool, error)
+	RecordAs(ctx context.Context, questID, userID, via string) (*models.QuestEdit, error)
+	RecordCreated(ctx context.Context, questID, userID, note string) error
+	Snapshot(ctx context.Context, questID string) (*game.GameDoc, string, error)
+	LatestID(ctx context.Context, questID string) (int64, error)
+	Describe(changes []game.Change) (string, []string)
+}
+
+type GameAPIImporter interface {
+	ImportCreate(ctx context.Context, userID string, doc *game.GameDoc) (*ImportResult, error)
+	ImportUpdate(ctx context.Context, userID, questID string, doc *game.GameDoc) (*ImportResult, error)
+}
+
+type GameAPIRuns interface {
+	CountByInstance(ctx context.Context, questID string) (int, error)
+}
+
+type GameAPIBlockStates interface {
+	CountRunsWithProgress(ctx context.Context, questID string, blockIDs []string) (int, error)
+}
+
+type GameAPITemplates interface {
+	CreateFromInstance(ctx context.Context, userID, questID, name string) (*models.Quest, error)
+}
+
+// GameAPIDeps is a struct because the service needs most of the app.
+type GameAPIDeps struct {
+	Logger      *slog.Logger
+	Tokens      GameAPITokens
+	Quests      GameAPIQuests
+	Export      GameAPIExporter
+	History     GameAPIHistory
+	Importer    GameAPIImporter
+	Runs        GameAPIRuns
+	BlockStates GameAPIBlockStates
+	Templates   GameAPITemplates
+	Plans       *PlanTokenService
+}
+
 // GameAPIService is everything an agent can do to games. The HTTP API and the
 // MCP tools both call it, so they cannot drift apart in what they allow.
 type GameAPIService struct {
-	tokens GameAPITokens
-	quests GameAPIQuests
-	export GameAPIExporter
+	logger      *slog.Logger
+	tokens      GameAPITokens
+	quests      GameAPIQuests
+	export      GameAPIExporter
+	history     GameAPIHistory
+	importer    GameAPIImporter
+	runs        GameAPIRuns
+	blockStates GameAPIBlockStates
+	templates   GameAPITemplates
+	plans       *PlanTokenService
 }
 
-func NewGameAPIService(tokens GameAPITokens, quests GameAPIQuests, export GameAPIExporter) *GameAPIService {
-	return &GameAPIService{tokens: tokens, quests: quests, export: export}
+func NewGameAPIService(deps GameAPIDeps) *GameAPIService {
+	return &GameAPIService{
+		logger: deps.Logger, tokens: deps.Tokens, quests: deps.Quests, export: deps.Export, history: deps.History,
+		importer: deps.Importer, runs: deps.Runs, blockStates: deps.BlockStates, templates: deps.Templates,
+		plans: deps.Plans,
+	}
 }
 
-// ListGames lists the games the token reaches.
+// ListGames lists the games and templates the token may read.
 func (s *GameAPIService) ListGames(ctx context.Context, p Principal) ([]GameSummary, error) {
+	readsGames, readsTemplates := p.Token.Can(models.ScopeGamesRead), p.Token.Can(models.ScopeTemplatesRead)
+	if !readsGames && !readsTemplates {
+		return nil, ErrAPIScope
+	}
+	list := []GameSummary{}
+	if readsGames {
+		games, err := s.listGames(ctx, p)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, games...)
+	}
+	if readsTemplates {
+		templates, err := s.quests.FindTemplates(ctx, p.User.ID)
+		if err != nil {
+			return nil, fmt.Errorf("listing templates: %w", err)
+		}
+		for i := range templates {
+			list = append(list, GameSummary{ID: templates[i].ID, Name: templates[i].Name, Template: true})
+		}
+	}
+	return list, nil
+}
+
+func (s *GameAPIService) listGames(ctx context.Context, p Principal) ([]GameSummary, error) {
 	quests, err := s.quests.FindByUserID(ctx, p.User.ID)
 	if err != nil {
 		return nil, fmt.Errorf("listing games: %w", err)
@@ -81,17 +176,6 @@ func (s *GameAPIService) ListGames(ctx context.Context, p Principal) ([]GameSumm
 			Name:   quests[i].Name,
 			Status: quests[i].GetStatus().String(),
 		})
-	}
-
-	if !p.Token.Can(models.ScopeTemplatesRead) {
-		return games, nil
-	}
-	templates, err := s.quests.FindTemplates(ctx, p.User.ID)
-	if err != nil {
-		return nil, fmt.Errorf("listing templates: %w", err)
-	}
-	for i := range templates {
-		games = append(games, GameSummary{ID: templates[i].ID, Name: templates[i].Name, Template: true})
 	}
 	return games, nil
 }
@@ -118,11 +202,7 @@ func (s *GameAPIService) LintGame(ctx context.Context, p Principal, questID stri
 	return game.Lint(doc, blocks.Registry()), nil
 }
 
-// reach loads a game the principal may read. Ownership comes before the
-// token's scope so that someone else's game reads as missing, not forbidden.
-// Templates sit outside the token's game selection: templates:read covers all
-// of them.
-func (s *GameAPIService) reach(ctx context.Context, p Principal, questID string) (*models.Quest, error) {
+func (s *GameAPIService) owned(ctx context.Context, p Principal, questID string) (*models.Quest, error) {
 	quest, err := s.quests.GetByID(ctx, questID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrAPIGameNotFound
@@ -133,18 +213,41 @@ func (s *GameAPIService) reach(ctx context.Context, p Principal, questID string)
 	if quest.UserID != p.User.ID {
 		return nil, ErrAPIGameNotFound
 	}
+	return quest, nil
+}
+
+// reach loads a game the principal may read. Ownership comes before the
+// token's scope so that someone else's game reads as missing, not forbidden.
+// Templates sit outside the token's game selection: templates:read covers all
+// of them.
+func (s *GameAPIService) reach(ctx context.Context, p Principal, questID string) (*models.Quest, error) {
+	quest, err := s.owned(ctx, p, questID)
+	if err != nil {
+		return nil, err
+	}
 	if quest.IsTemplate {
 		if !p.Token.Can(models.ScopeTemplatesRead) {
 			return nil, ErrAPIScope
 		}
 		return quest, nil
 	}
-	ok, err := s.tokens.Allows(ctx, p.Token, questID)
-	if err != nil {
-		return nil, fmt.Errorf("checking token games: %w", err)
+	if !p.Token.Can(models.ScopeGamesRead) {
+		return nil, ErrAPIScope
 	}
-	if !ok {
-		return nil, ErrAPIGameScope
+	if err := s.selected(ctx, p, questID); err != nil {
+		return nil, err
 	}
 	return quest, nil
+}
+
+// selected refuses a game outside the ones the token was given.
+func (s *GameAPIService) selected(ctx context.Context, p Principal, questID string) error {
+	ok, err := s.tokens.Allows(ctx, p.Token, questID)
+	if err != nil {
+		return fmt.Errorf("checking token games: %w", err)
+	}
+	if !ok {
+		return ErrAPIGameScope
+	}
+	return nil
 }

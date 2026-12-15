@@ -33,6 +33,9 @@ type BlockStateRepository interface {
 	// interaction, keyed by run code. Runs that have touched no block yet are
 	// absent from the map.
 	LastSeenByRun(ctx context.Context, questID string) (map[string]time.Time, error)
+
+	// CountRunsWithProgress counts the runs that have a state on any of the blocks.
+	CountRunsWithProgress(ctx context.Context, questID string, blockIDs []string) (int, error)
 }
 
 type blockStateRepository struct {
@@ -217,6 +220,22 @@ func (r *blockStateRepository) DeleteByBlockID(ctx context.Context, tx *bun.Tx, 
 		Where("block_id = ?", blockID).
 		Exec(ctx)
 	return err
+}
+
+func (r *blockStateRepository) CountRunsWithProgress(
+	ctx context.Context, questID string, blockIDs []string,
+) (int, error) {
+	if len(blockIDs) == 0 {
+		return 0, nil
+	}
+	var count int
+	err := r.db.NewSelect().
+		Model((*models.RunBlockState)(nil)).
+		ColumnExpr("COUNT(DISTINCT run_code)").
+		Where("quest_id = ?", questID).
+		Where("block_id IN (?)", bun.In(blockIDs)).
+		Scan(ctx, &count)
+	return count, err
 }
 
 // LastSeenByRun answers "when did this run last do anything", which the run's

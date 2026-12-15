@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	"github.com/brianvoe/gofakeit/v7"
+	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/models"
@@ -39,11 +41,7 @@ func setupAPITokens(t *testing.T) apiTokenFixture {
 	_, err := dbc.NewInsert().Model(user).Exec(context.Background())
 	require.NoError(t, err)
 
-	settingsRepo := repositories.NewQuestSettingsRepository(dbc)
-	objectiveRepo := repositories.NewObjectiveRepository(dbc)
-	blockRepo := repositories.NewBlockRepository(dbc, repositories.NewBlockStateRepository(dbc))
-	export := services.NewExportService(questRepo, settingsRepo, objectiveRepo, blockRepo)
-	games := services.NewGameAPIService(svc, questRepo, export)
+	games := newGameAPIService(dbc, svc)
 
 	f := apiTokenFixture{svc: svc, games: games, dbc: dbc, userID: user.ID}
 	for _, name := range []string{"Museum trail", "Garden hunt"} {
@@ -55,11 +53,55 @@ func setupAPITokens(t *testing.T) apiTokenFixture {
 	return f
 }
 
+// newGameAPIService builds the real service, history included, so plans and
+// applies run as they do in the app.
+func newGameAPIService(dbc *bun.DB, tokens *services.APITokenService) *services.GameAPIService {
+	return newGameAPIServiceWith(dbc, tokens, func(*services.GameAPIDeps) {})
+}
+
+func newGameAPIServiceWith(
+	dbc *bun.DB, tokens *services.APITokenService, swap func(*services.GameAPIDeps),
+) *services.GameAPIService {
+	logger := slog.New(slog.DiscardHandler)
+	transactor := db.NewTransactor(dbc)
+	questRepo := repositories.NewQuestRepository(dbc)
+	settingsRepo := repositories.NewQuestSettingsRepository(dbc)
+	objectiveRepo := repositories.NewObjectiveRepository(dbc)
+	blockStateRepo := repositories.NewBlockStateRepository(dbc)
+	blockRepo := repositories.NewBlockRepository(dbc, blockStateRepo)
+	export := services.NewExportService(questRepo, settingsRepo, objectiveRepo, blockRepo)
+	importer := services.NewImportService(
+		logger, transactor, questRepo, settingsRepo, objectiveRepo, blockRepo,
+		repositories.NewTrashedStateRepository(),
+	)
+	duplication := services.NewDuplicationService(logger, transactor, questRepo, settingsRepo, objectiveRepo, blockRepo)
+	templates := services.NewTemplateService(
+		duplication,
+		questRepo,
+		settingsRepo,
+		repositories.NewShareLinkRepository(dbc),
+	)
+	deps := services.GameAPIDeps{
+		Logger: logger,
+		Tokens: tokens, Quests: questRepo, Export: export, Importer: importer, Templates: &templates,
+		History:     history.NewService(repositories.NewQuestEditRepository(dbc), export, importer, transactor, logger),
+		Runs:        repositories.NewRunRepository(dbc),
+		BlockStates: blockStateRepo,
+		Plans:       services.NewPlanTokenService([]byte("test-secret")),
+	}
+	swap(&deps)
+	return services.NewGameAPIService(deps)
+}
+
 func TestAPIToken_CreateKeepsOnlyADigest(t *testing.T) {
 	f := setupAPITokens(t)
 	ctx := context.Background()
 
-	token, secret, err := f.svc.Create(ctx, f.userID, services.NewAPIToken{Name: "Claude", AllQuests: true})
+	token, secret, err := f.svc.Create(
+		ctx,
+		f.userID,
+		services.NewAPIToken{Name: "Claude", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
+	)
 	require.NoError(t, err)
 
 	assert.True(t, strings.HasPrefix(secret, "rapua_"))
@@ -75,7 +117,11 @@ func TestAPIToken_CreateKeepsOnlyADigest(t *testing.T) {
 func TestAPIToken_VerifyAcceptsTheSecretAndNothingElse(t *testing.T) {
 	f := setupAPITokens(t)
 	ctx := context.Background()
-	token, secret, err := f.svc.Create(ctx, f.userID, services.NewAPIToken{Name: "Claude", AllQuests: true})
+	token, secret, err := f.svc.Create(
+		ctx,
+		f.userID,
+		services.NewAPIToken{Name: "Claude", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
+	)
 	require.NoError(t, err)
 
 	got, user, err := f.svc.Verify(ctx, secret)
@@ -92,7 +138,11 @@ func TestAPIToken_VerifyAcceptsTheSecretAndNothingElse(t *testing.T) {
 func TestAPIToken_RevokedTokenStopsWorking(t *testing.T) {
 	f := setupAPITokens(t)
 	ctx := context.Background()
-	token, secret, err := f.svc.Create(ctx, f.userID, services.NewAPIToken{Name: "Claude", AllQuests: true})
+	token, secret, err := f.svc.Create(
+		ctx,
+		f.userID,
+		services.NewAPIToken{Name: "Claude", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
+	)
 	require.NoError(t, err)
 
 	require.NoError(t, f.svc.Revoke(ctx, f.userID, token.ID))
@@ -103,14 +153,31 @@ func TestAPIToken_RevokedTokenStopsWorking(t *testing.T) {
 
 	tokens, err := f.svc.List(ctx, f.userID)
 	require.NoError(t, err)
-	require.Len(t, tokens, 1, "a revoked token is kept so history can name it")
+	assert.Empty(t, tokens, "a revoked token that was never used is not listed")
+
+	used, _, err := f.svc.Create(
+		ctx,
+		f.userID,
+		services.NewAPIToken{Name: "Used", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
+	)
+	require.NoError(t, err)
+	f.svc.Touch(ctx, used)
+	require.NoError(t, f.svc.Revoke(ctx, f.userID, used.ID))
+
+	tokens, err = f.svc.List(ctx, f.userID)
+	require.NoError(t, err)
+	require.Len(t, tokens, 1, "a revoked token that was used stays, as history can name it")
 	assert.True(t, tokens[0].Revoked())
 }
 
 func TestAPIToken_OnlyTheOwnerCanRevoke(t *testing.T) {
 	f := setupAPITokens(t)
 	ctx := context.Background()
-	token, secret, err := f.svc.Create(ctx, f.userID, services.NewAPIToken{Name: "Claude", AllQuests: true})
+	token, secret, err := f.svc.Create(
+		ctx,
+		f.userID,
+		services.NewAPIToken{Name: "Claude", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
+	)
 	require.NoError(t, err)
 
 	require.ErrorIs(t, f.svc.Revoke(ctx, gofakeit.UUID(), token.ID), repositories.ErrAPITokenNotFound)
@@ -118,14 +185,9 @@ func TestAPIToken_OnlyTheOwnerCanRevoke(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestAPIToken_ScopesAlwaysIncludeReading(t *testing.T) {
+func TestAPIToken_HasOnlyTheScopesChosen(t *testing.T) {
 	f := setupAPITokens(t)
 	ctx := context.Background()
-
-	reader, _, err := f.svc.Create(ctx, f.userID, services.NewAPIToken{Name: "Reader", AllQuests: true})
-	require.NoError(t, err)
-	assert.Equal(t, models.StrArray{models.ScopeGamesRead}, reader.Scopes)
-	assert.False(t, reader.Can(models.ScopeGamesUpdate))
 
 	editor, secret, err := f.svc.Create(ctx, f.userID, services.NewAPIToken{
 		Name:      "Editor",
@@ -133,12 +195,13 @@ func TestAPIToken_ScopesAlwaysIncludeReading(t *testing.T) {
 		AllQuests: true,
 	})
 	require.NoError(t, err)
-	assert.Equal(t, models.StrArray{models.ScopeGamesRead, models.ScopeGamesUpdate}, editor.Scopes)
+	assert.Equal(t, models.StrArray{models.ScopeGamesUpdate}, editor.Scopes)
 
 	stored, _, err := f.svc.Verify(ctx, secret)
 	require.NoError(t, err)
-	assert.True(t, stored.Can(models.ScopeGamesUpdate), "scopes survive the round trip")
-	assert.False(t, stored.Can(models.ScopeGamesCreate))
+	for _, scope := range models.APITokenScopes() {
+		assert.Equal(t, scope == models.ScopeGamesUpdate, stored.Can(scope), scope)
+	}
 }
 
 func TestAPIToken_CreateRefuses(t *testing.T) {
@@ -157,14 +220,23 @@ func TestAPIToken_CreateRefuses(t *testing.T) {
 		spec services.NewAPIToken
 		want error
 	}{
-		{"no name", services.NewAPIToken{Name: "  ", AllQuests: true}, services.ErrAPITokenName},
+		{
+			"no name",
+			services.NewAPIToken{Name: "  ", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
+			services.ErrAPITokenName,
+		},
 		{"long name", services.NewAPIToken{Name: strings.Repeat("a", 101), AllQuests: true}, services.ErrAPITokenName},
-		{"selected but none chosen", services.NewAPIToken{Name: "Claude"}, services.ErrAPITokenNoGames},
+		{
+			"selected but none chosen",
+			services.NewAPIToken{Name: "Claude", Scopes: []string{models.ScopeGamesRead}},
+			services.ErrAPITokenNoGames,
+		},
+		{"no permission", services.NewAPIToken{Name: "Claude", AllQuests: true}, services.ErrAPITokenNoScopes},
 		{"unknown permission", services.NewAPIToken{
 			Name: "Claude", Scopes: []string{"games:delete"}, AllQuests: true,
 		}, services.ErrAPITokenScope},
 		{"someone else's game", services.NewAPIToken{
-			Name: "Claude", QuestIDs: []string{f.quests[0], stranger.ID},
+			Name: "Claude", Scopes: []string{models.ScopeGamesRead}, QuestIDs: []string{f.quests[0], stranger.ID},
 		}, services.ErrAPITokenGame},
 	}
 	for _, tt := range tests {
@@ -180,7 +252,7 @@ func TestAPIToken_SelectedGamesAndGrant(t *testing.T) {
 	ctx := context.Background()
 
 	token, _, err := f.svc.Create(ctx, f.userID, services.NewAPIToken{
-		Name: "Claude", QuestIDs: []string{f.quests[0], f.quests[0]},
+		Name: "Claude", Scopes: []string{models.ScopeGamesRead}, QuestIDs: []string{f.quests[0], f.quests[0]},
 	})
 	require.NoError(t, err)
 
@@ -205,7 +277,11 @@ func TestAPIToken_SelectedGamesAndGrant(t *testing.T) {
 
 func TestAPIToken_AllGamesReachesGamesMadeLater(t *testing.T) {
 	f := setupAPITokens(t)
-	token, _, err := f.svc.Create(context.Background(), f.userID, services.NewAPIToken{Name: "Claude", AllQuests: true})
+	token, _, err := f.svc.Create(
+		context.Background(),
+		f.userID,
+		services.NewAPIToken{Name: "Claude", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
+	)
 	require.NoError(t, err)
 
 	ok, err := f.svc.Allows(context.Background(), token, gofakeit.UUID())
@@ -227,12 +303,15 @@ func TestGameAPI_ListGamesFollowsTheTokensGames(t *testing.T) {
 	f := setupAPITokens(t)
 	ctx := context.Background()
 
-	all, err := f.games.ListGames(ctx, f.principal(t, services.NewAPIToken{Name: "All", AllQuests: true}))
+	all, err := f.games.ListGames(
+		ctx,
+		f.principal(t, services.NewAPIToken{Name: "All", Scopes: []string{models.ScopeGamesRead}, AllQuests: true}),
+	)
 	require.NoError(t, err)
 	assert.Len(t, all, 2)
 
 	some, err := f.games.ListGames(ctx, f.principal(t, services.NewAPIToken{
-		Name: "One", QuestIDs: []string{f.quests[1]},
+		Name: "One", Scopes: []string{models.ScopeGamesRead}, QuestIDs: []string{f.quests[1]},
 	}))
 	require.NoError(t, err)
 	require.Len(t, some, 1)
@@ -252,7 +331,10 @@ func TestGameAPI_GetGameRefuses(t *testing.T) {
 	_, err = f.dbc.NewInsert().Model(theirs).Exec(ctx)
 	require.NoError(t, err)
 
-	p := f.principal(t, services.NewAPIToken{Name: "One", QuestIDs: []string{f.quests[0]}})
+	p := f.principal(
+		t,
+		services.NewAPIToken{Name: "One", Scopes: []string{models.ScopeGamesRead}, QuestIDs: []string{f.quests[0]}},
+	)
 
 	_, err = f.games.GetGame(ctx, p, theirs.ID)
 	require.ErrorIs(t, err, services.ErrAPIGameNotFound, "someone else's game reads as missing")
@@ -264,7 +346,10 @@ func TestGameAPI_GetGameRefuses(t *testing.T) {
 	template := &models.Quest{ID: gofakeit.UUID(), UserID: f.userID, Name: "Template", IsTemplate: true}
 	_, err = f.dbc.NewInsert().Model(template).Exec(ctx)
 	require.NoError(t, err)
-	everything := f.principal(t, services.NewAPIToken{Name: "All", AllQuests: true})
+	everything := f.principal(
+		t,
+		services.NewAPIToken{Name: "All", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
+	)
 	_, err = f.games.GetGame(ctx, everything, template.ID)
 	require.ErrorIs(t, err, services.ErrAPIScope, "templates need their own permission")
 }
@@ -278,14 +363,18 @@ func TestGameAPI_TemplatesNeedTheirOwnPermission(t *testing.T) {
 		Set("is_template = ?", true).Where("id = ?", templateID).Exec(ctx)
 	require.NoError(t, err)
 
-	without := f.principal(t, services.NewAPIToken{Name: "Games", AllQuests: true})
+	without := f.principal(
+		t,
+		services.NewAPIToken{Name: "Games", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
+	)
 	games, err := f.games.ListGames(ctx, without)
 	require.NoError(t, err)
 	assert.Len(t, games, 2, "no templates without the permission")
 
 	// Templates sit outside the game selection, so a narrow token still reads them.
 	with := f.principal(t, services.NewAPIToken{
-		Name: "Templates", Scopes: []string{models.ScopeTemplatesRead}, QuestIDs: []string{f.quests[0]},
+		Name: "Templates", Scopes: []string{models.ScopeGamesRead, models.ScopeTemplatesRead},
+		QuestIDs: []string{f.quests[0]},
 	})
 	games, err = f.games.ListGames(ctx, with)
 	require.NoError(t, err)
@@ -301,13 +390,18 @@ func TestGameAPI_TemplatesNeedTheirOwnPermission(t *testing.T) {
 // importGame makes a complete game, since an export needs a root objective and settings.
 func (f apiTokenFixture) importGame(t *testing.T, name string) string {
 	t.Helper()
+	return f.importDoc(t, minimalValidDoc(name))
+}
+
+func (f apiTokenFixture) importDoc(t *testing.T, doc *game.GameDoc) string {
+	t.Helper()
 	importer := services.NewImportService(
 		slog.Default(), db.NewTransactor(f.dbc), repositories.NewQuestRepository(f.dbc),
 		repositories.NewQuestSettingsRepository(f.dbc), repositories.NewObjectiveRepository(f.dbc),
 		repositories.NewBlockRepository(f.dbc, repositories.NewBlockStateRepository(f.dbc)),
 		repositories.NewTrashedStateRepository(),
 	)
-	created, err := importer.ImportCreate(context.Background(), f.userID, minimalValidDoc(name))
+	created, err := importer.ImportCreate(context.Background(), f.userID, doc)
 	require.NoError(t, err)
 	return created.QuestID
 }
@@ -317,7 +411,7 @@ func TestGameAPI_GetAndLintAGame(t *testing.T) {
 	ctx := context.Background()
 	questID := f.importGame(t, "Harbour walk")
 
-	p := f.principal(t, services.NewAPIToken{Name: "All", AllQuests: true})
+	p := f.principal(t, services.NewAPIToken{Name: "All", Scopes: []string{models.ScopeGamesRead}, AllQuests: true})
 	doc, err := f.games.GetGame(ctx, p, questID)
 	require.NoError(t, err)
 	assert.Equal(t, questID, doc.ID)
@@ -331,7 +425,11 @@ func TestGameAPI_GetAndLintAGame(t *testing.T) {
 func TestAPIToken_TouchRecordsUse(t *testing.T) {
 	f := setupAPITokens(t)
 	ctx := context.Background()
-	_, secret, err := f.svc.Create(ctx, f.userID, services.NewAPIToken{Name: "Claude", AllQuests: true})
+	_, secret, err := f.svc.Create(
+		ctx,
+		f.userID,
+		services.NewAPIToken{Name: "Claude", Scopes: []string{models.ScopeGamesRead}, AllQuests: true},
+	)
 	require.NoError(t, err)
 
 	token, _, err := f.svc.Verify(ctx, secret)

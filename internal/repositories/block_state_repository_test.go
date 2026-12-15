@@ -157,6 +157,36 @@ func TestBlockStateRepository_LastSeenByRun(t *testing.T) {
 	assert.False(t, ok, "a run with no block state is absent from the map rather than reported as zero")
 }
 
+func TestBlockStateRepository_CountRunsWithProgress(t *testing.T) {
+	repo, _, dbc, cleanup := setupBlockStateRepo(t)
+	defer cleanup()
+
+	ctx := context.Background()
+	parents := createTestParents(t, dbc)
+	first := createTestTeam(t, dbc, parents.QuestID)
+	second := createTestTeam(t, dbc, parents.QuestID)
+	gone := createTestBlock(t, dbc, gofakeit.UUID())
+	alsoGone := createTestBlock(t, dbc, gofakeit.UUID())
+	kept := createTestBlock(t, dbc, gofakeit.UUID())
+
+	for _, state := range []models.RunBlockState{
+		{RunCode: first, BlockID: gone, QuestID: parents.QuestID},
+		{RunCode: first, BlockID: alsoGone, QuestID: parents.QuestID},
+		{RunCode: second, BlockID: kept, QuestID: parents.QuestID},
+	} {
+		_, err := dbc.NewInsert().Model(&state).Exec(ctx)
+		require.NoError(t, err)
+	}
+
+	count, err := repo.CountRunsWithProgress(ctx, parents.QuestID, []string{gone, alsoGone})
+	require.NoError(t, err)
+	assert.Equal(t, 1, count, "a run with progress on two of the blocks counts once")
+
+	count, err = repo.CountRunsWithProgress(ctx, parents.QuestID, nil)
+	require.NoError(t, err)
+	assert.Zero(t, count)
+}
+
 // The guard against two submissions completing one block: the loser matches no row
 // and says so.
 func TestBlockStateRepository_UpdateIfIncompleteOnlyWritesOnce(t *testing.T) {
