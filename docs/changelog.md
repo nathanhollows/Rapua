@@ -8,6 +8,21 @@ tag_until: 2027-01-07
 
 # Changelog
 
+## 8.2.0 (unreleased)
+
+AI agents and scripts can now read and change your games, with a plan to check first and one undo to reverse it.
+
+### Added
+
+- [API tokens](/docs/user/api-access) under Settings → API access, limited to chosen permissions and games.
+- An [API](/docs/developer/api) and an MCP server at `/mcp` to read, lint, create and change games, and save them as templates.
+- Changes to existing games are planned first: what would change, what it costs teams, and whether the game is running.
+- Each change made with a token is one "Bulk change" entry in History, undone in one step.
+
+### Fixed
+
+- A change to blocks in several objectives could not be undone from anywhere.
+
 ## 8.1.0 (2026-12-13)
 
 Every edit to a quest can now be undone.
