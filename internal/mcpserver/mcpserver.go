@@ -29,14 +29,14 @@ To change a game:
 1. get_outline for its structure, settings and ids, then get_objective for the objectives you will change. get_game returns everything, and is large.
 2. plan_update with edits: a list of small changes, made in order, that leave everything else alone. Always add a note saying what the change does and why, in plain words and at most 200 characters, such as "Shortened the harbour clues, because teams were running out of time". History shows it beside the change, where counts alone would not say what happened. The plan lists each change, what it would cost players, and anything blocking it.
 3. Show the plan to the person. Get their explicit go-ahead before applying anything that removes content or touches a game that is running: changes reach players straight away.
-4. apply_update with the same edits and the plan_token. A plan expires after 30 minutes, and is refused if the game changed since.
+4. apply_update with the same edits and the plan_token. A plan expires after 30 minutes, and is refused if the game changed since. The answer lists the ids of everything added.
 
 Edits look like this. Targets are ids, or slugs for objectives:
 - {"op": "set", "fields": {"name": "Harbour walk", "settings": {"enable_points": false}}} changes the game's own settings.
 - {"op": "set", "target": "pier", "fields": {"title": "Find the pier", "routing": "free_roam", "children_min": 2}} changes an objective. Only the fields named change, and null clears one.
 - {"op": "set", "target": "<block id>", "fields": {"prompt": "What colour is it?", "points": 20}} changes a block.
-- {"op": "add", "block": {"type": "text", "content": "Well spotted."}, "into": "pier", "list": "reveal"} adds a block. Use into "start" or "finish", without a list, for those pages.
-- {"op": "add", "objective": {"slug": "harbour", "title": "The harbour", "routing": "ordered"}, "after": "pier"} adds an objective. Later edits can use its slug.
+- {"op": "add", "block": {"type": "text", "content": "Well spotted."}, "into": "pier", "list": "reveal"} adds a block. Use into "start" or "finish", without a list, for those pages. For several, send "blocks": [...] in place of "block", and they go in together in that order.
+- {"op": "add", "objective": {"slug": "harbour", "title": "The harbour", "routing": "ordered"}, "after": "pier"} adds an objective. Later edits can use its slug. "objectives": [...] adds several.
 - {"op": "move", "target": "pier", "into": "harbour"} moves an objective with everything in it. Blocks move the same way, and keep teams' progress.
 - {"op": "remove", "target": "<id>"} removes an objective with everything in it, or a block.
 To reorder, move with before or after. Move things rather than removing and adding them again, which loses teams' progress.
@@ -98,14 +98,15 @@ func newServer(logger *slog.Logger, games api.GameService, p services.Principal,
 	mcp.AddTool(server, readOnly("lint_document",
 		"Checks a game document without saving it. Use it while drafting."), t.lintDocument)
 	mcp.AddTool(server, readOnly("list_games",
-		"Lists the games this token can reach, with id, name and status. Templates are marked."), t.listGames)
+		"Lists the games this token can reach, with id, name, status, when each was last edited, and how many "+
+			"teams it has. Templates are marked."), t.listGames)
 	mcp.AddTool(server, readOnly(
 		"get_game",
 		"Returns a game's whole document, which can be large. Use get_outline and get_objective for most changes.",
 	), t.getGame)
 	mcp.AddTool(server, readOnly("get_outline",
-		"Returns a game's settings, start and finish pages, and objectives in order, with each block's type and id "+
-			"but not its content. Start most changes here."), t.getOutline)
+		"Returns a game's settings, start and finish pages, and objectives in order, with each block's type, id and "+
+			"opening words. Start most changes here."), t.getOutline)
 	mcp.AddTool(server, readOnly("get_objective",
 		"Returns one objective in full, with its blocks, and names its parent and children."), t.getObjective)
 	mcp.AddTool(server, readOnly("lint_game",
@@ -129,6 +130,12 @@ func newServer(logger *slog.Logger, games api.GameService, p services.Principal,
 		Description: "Creates a new game from a document. It needs no plan: nothing existing changes.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false)},
 	}, t.createGame)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "duplicate_game",
+		Description: "Makes a new game from a copy of a game or template, with the given name and no teams. " +
+			"Use it to try a large change on a copy first.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false)},
+	}, t.duplicateGame)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "save_as_template",
 		Description: "Saves a copy of a game as a new template with the given name. The game is unchanged.",
@@ -182,9 +189,9 @@ type applyInput struct {
 	PlanToken string         `json:"plan_token"         jsonschema:"the plan_token plan_update returned"`
 }
 
-type templateInput struct {
+type copyInput struct {
 	GameID string `json:"game_id" jsonschema:"the game to copy"`
-	Name   string `json:"name"    jsonschema:"the new template's name"`
+	Name   string `json:"name"    jsonschema:"the copy's name"`
 }
 
 func (t tools) whoami(context.Context, *mcp.CallToolRequest, none) (*mcp.CallToolResult, any, error) {
@@ -262,6 +269,18 @@ func (t tools) lintGame(ctx context.Context, _ *mcp.CallToolRequest, in gameInpu
 	return nil, result, nil
 }
 
+func (t tools) duplicateGame(
+	ctx context.Context,
+	_ *mcp.CallToolRequest,
+	in copyInput,
+) (*mcp.CallToolResult, any, error) {
+	created, err := t.games.DuplicateGame(ctx, t.p, in.GameID, in.Name)
+	if err != nil {
+		return nil, nil, t.fail(err)
+	}
+	return nil, created, nil
+}
+
 func (t tools) planUpdate(ctx context.Context, _ *mcp.CallToolRequest, in planInput) (*mcp.CallToolResult, any, error) {
 	change, err := t.change(in.Document, in.Edits)
 	if err != nil {
@@ -310,7 +329,7 @@ func (t tools) createGame(
 func (t tools) saveAsTemplate(
 	ctx context.Context,
 	_ *mcp.CallToolRequest,
-	in templateInput,
+	in copyInput,
 ) (*mcp.CallToolResult, any, error) {
 	template, err := t.games.SaveAsTemplate(ctx, t.p, in.GameID, in.Name)
 	if err != nil {

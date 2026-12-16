@@ -154,6 +154,15 @@ func (s *Service) Snapshot(ctx context.Context, questID string) (*game.GameDoc, 
 	return snap.doc, snap.hash, nil
 }
 
+// LastEdited is when each quest was last changed, for those with a history.
+func (s *Service) LastEdited(ctx context.Context, questIDs []string) (map[string]time.Time, error) {
+	edited, err := s.editRepo.LastEdited(ctx, questIDs)
+	if err != nil {
+		return nil, fmt.Errorf("history: reading when quests were edited: %w", err)
+	}
+	return edited, nil
+}
+
 // LatestID is the quest's newest entry, or zero before its history starts.
 func (s *Service) LatestID(ctx context.Context, questID string) (int64, error) {
 	state, err := s.editRepo.State(ctx, questID)

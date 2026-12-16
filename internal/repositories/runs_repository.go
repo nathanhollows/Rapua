@@ -24,8 +24,8 @@ type RunRepository interface {
 	GetByCode(ctx context.Context, code string) (*models.Run, error)
 	// GetUserIDByCode returns the user ID associated with a team code
 	GetUserIDByCode(ctx context.Context, code string) (string, error)
-	// CountByInstance returns the number of teams for an instance
-	CountByInstance(ctx context.Context, questID string) (int, error)
+	// Tally counts each quest's runs. A quest without any is not in the result.
+	Tally(ctx context.Context, questIDs []string, activeSince time.Time) (map[string]models.RunTally, error)
 	// FindAll returns all teams for an instance
 	FindAll(ctx context.Context, questID string) ([]models.Run, error)
 
@@ -129,12 +129,36 @@ func (r *teamRepository) DeleteByQuestID(ctx context.Context, tx *bun.Tx, questI
 	return err
 }
 
-func (r *teamRepository) CountByInstance(ctx context.Context, questID string) (int, error) {
-	count, err := r.db.NewSelect().
-		Model((*models.Run)(nil)).
-		Where("quest_id = ?", questID).
-		Count(ctx)
-	return count, err
+func (r *teamRepository) Tally(
+	ctx context.Context, questIDs []string, activeSince time.Time,
+) (map[string]models.RunTally, error) {
+	tallies := make(map[string]models.RunTally, len(questIDs))
+	if len(questIDs) == 0 {
+		return tallies, nil
+	}
+	var rows []struct {
+		QuestID string `bun:"quest_id"`
+		models.RunTally
+	}
+	err := r.db.NewSelect().
+		TableExpr("runs AS r").
+		ColumnExpr("r.quest_id").
+		ColumnExpr("COUNT(*) AS total").
+		ColumnExpr("COUNT(CASE WHEN r.has_started THEN 1 END) AS started").
+		ColumnExpr(`COUNT(CASE WHEN r.has_started
+			AND EXISTS (SELECT 1 FROM run_events e WHERE e.run_code = r.code AND e.created_at >= ?)
+			AND NOT EXISTS (SELECT 1 FROM run_events e WHERE e.run_code = r.code AND e.type = ?)
+			THEN 1 END) AS playing_now`, activeSince.UTC(), models.EventRunCompleted).
+		Where("r.quest_id IN (?)", bun.In(questIDs)).
+		GroupExpr("r.quest_id").
+		Scan(ctx, &rows)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		tallies[row.QuestID] = row.RunTally
+	}
+	return tallies, nil
 }
 
 func (r *teamRepository) FindAll(ctx context.Context, questID string) ([]models.Run, error) {

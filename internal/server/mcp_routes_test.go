@@ -92,7 +92,8 @@ func TestMCP_PlansAndAppliesAChange(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{
 		"whoami", "get_spec", "lint_document", "list_games", "get_game", "get_outline", "get_objective", "lint_game",
-		"plan_update", "apply_update", "create_game", "save_as_template",
+		"plan_update", "apply_update", "create_game", "duplicate_game",
+		"save_as_template",
 	}, names)
 
 	var doc map[string]any
@@ -198,4 +199,20 @@ func TestMCP_EditsPartOfAGame(t *testing.T) {
 	}})
 	require.True(t, result.IsError)
 	assert.Contains(t, errorText(result), "edits[0]")
+}
+
+func TestMCPAndAPI_BothDuplicate(t *testing.T) {
+	rig := newAPIRig(t)
+	secret := rig.token(t, services.NewAPIToken{
+		Name: "Claude", Scopes: []string{models.ScopeGamesRead, models.ScopeGamesCreate}, AllQuests: true,
+	})
+	session := rig.connect(t, secret)
+	rec, created := rig.post(t, "/api/v8/games", secret, gameJSON)
+	require.Equal(t, http.StatusCreated, rec.Code, created)
+	id, _ := created["id"].(string)
+
+	rec, copied := rig.post(t, "/api/v8/games/"+id+"/duplicate", secret, map[string]any{"name": "By API"})
+	require.Equal(t, http.StatusCreated, rec.Code, copied)
+	_, result := call(t, session, "duplicate_game", map[string]any{"game_id": copied["id"], "name": "By MCP"})
+	require.False(t, result.IsError, errorText(result))
 }

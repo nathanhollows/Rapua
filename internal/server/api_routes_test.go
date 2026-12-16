@@ -79,6 +79,7 @@ func newAPIRig(t *testing.T) *apiRig {
 	games := services.NewGameAPIService(services.GameAPIDeps{
 		Logger: logger,
 		Tokens: tokens, Quests: questRepo, Export: export, Importer: importer, Templates: &templates,
+		Copier:      duplication,
 		History:     history.NewService(repositories.NewQuestEditRepository(dbc), export, importer, transactor, logger),
 		Runs:        repositories.NewRunRepository(dbc),
 		BlockStates: blockStateRepo,

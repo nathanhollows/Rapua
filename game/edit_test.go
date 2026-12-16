@@ -2,6 +2,7 @@ package game_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/nathanhollows/Rapua/v8/game"
@@ -155,26 +156,29 @@ func TestApplyEdits_Refuses(t *testing.T) {
 		`{"op": "set", "fields": {"routing": "ordered"}}`:                 "name and settings",
 		`{"op": "set", "fields": {"name": null}}`:                         "must be text",
 		`{"op": "remove", "target": "a", "into": "b"}`:                    `does not use "into"`,
-		`{"op": "remove"}`:                                                         "needs a target",
-		`{"op": "remove", "target": "start"}`:                                      "root",
-		`{"op": "move", "target": "root", "into": "a"}`:                            "root",
-		`{"op": "move", "target": "a", "into": "a-1"}`:                             "inside itself",
-		`{"op": "move", "target": "a", "after": "a"}`:                              "next to itself",
-		`{"op": "move", "target": "a", "into": "A"}`:                               "inside itself",
-		`{"op": "move", "target": "a1", "after": "a1"}`:                            "next to itself",
-		`{"op": "move", "target": "A", "after": "a"}`:                              "next to itself",
-		`{"op": "move", "target": "a"}`:                                            "one of into, before or after",
-		`{"op": "move", "target": "a", "into": "b", "after": "c"}`:                 "one of into, before or after",
-		`{"op": "move", "target": "a", "after": "root"}`:                           "beside the root",
-		`{"op": "move", "target": "a1", "into": "b"}`:                              "proof or reveal",
-		`{"op": "move", "target": "a1", "into": "b", "list": "middle"}`:            "proof or reveal",
-		`{"op": "move", "target": "a1", "before": "b"}`:                            "no block",
-		`{"op": "move", "target": "b", "into": "c", "list": "proof"}`:              "only for blocks",
-		`{"op": "add", "into": "a"}`:                                               "either an objective or a block",
-		`{"op": "add", "block": {"type": "text", "id": "a1"}, "after": "a1"}`:      "leave ids off",
-		`{"op": "add", "objective": {"slug": "n", "id": "B"}, "into": "a"}`:        "leave ids off",
-		`{"op": "add", "objective": {"slug": "n", "dependz": ["x"]}, "into": "a"}`: "objective.dependz",
-		`{"op": "add", "objective": {"slug": "n", "children": 3}, "into": "a"}`:    "children cannot be",
+		`{"op": "remove"}`:                                                                        "needs a target",
+		`{"op": "remove", "target": "start"}`:                                                     "root",
+		`{"op": "move", "target": "root", "into": "a"}`:                                           "root",
+		`{"op": "move", "target": "a", "into": "a-1"}`:                                            "inside itself",
+		`{"op": "move", "target": "a", "after": "a"}`:                                             "next to itself",
+		`{"op": "move", "target": "a", "into": "A"}`:                                              "inside itself",
+		`{"op": "move", "target": "a1", "after": "a1"}`:                                           "next to itself",
+		`{"op": "move", "target": "A", "after": "a"}`:                                             "next to itself",
+		`{"op": "move", "target": "a"}`:                                                           "one of into, before or after",
+		`{"op": "move", "target": "a", "into": "b", "after": "c"}`:                                "one of into, before or after",
+		`{"op": "move", "target": "a", "after": "root"}`:                                          "beside the root",
+		`{"op": "move", "target": "a1", "into": "b"}`:                                             "proof or reveal",
+		`{"op": "move", "target": "a1", "into": "b", "list": "middle"}`:                           "proof or reveal",
+		`{"op": "move", "target": "a1", "before": "b"}`:                                           "no block",
+		`{"op": "move", "target": "b", "into": "c", "list": "proof"}`:                             "only for blocks",
+		`{"op": "add", "into": "a"}`:                                                              "one of objective, block, objectives or blocks",
+		`{"op": "add", "block": {"type": "text", "id": "a1"}, "after": "a1"}`:                     "leave ids off",
+		`{"op": "add", "blocks": [], "into": "a", "list": "proof"}`:                               "is empty",
+		`{"op": "add", "blocks": [{"type": "text"}], "block": {"type": "text"}, "after": "a1"}`:   "one of objective",
+		`{"op": "add", "blocks": [{"type": "text"}, {"type": "text", "id": "x"}], "after": "a1"}`: "blocks[1]: leave ids off",
+		`{"op": "add", "objective": {"slug": "n", "id": "B"}, "into": "a"}`:                       "leave ids off",
+		`{"op": "add", "objective": {"slug": "n", "dependz": ["x"]}, "into": "a"}`:                "objective.dependz",
+		`{"op": "add", "objective": {"slug": "n", "children": 3}, "into": "a"}`:                   "children cannot be",
 	} {
 		_, err := edited(t, `[{"op": "set", "fields": {"name": "fine"}}, `+edit+`]`)
 		var refused *game.EditError
@@ -185,14 +189,16 @@ func TestApplyEdits_Refuses(t *testing.T) {
 	}
 }
 
-func TestOutline_LeavesOutContentAndCannotBeSentBack(t *testing.T) {
-	doc, err := edited(t, `[]`)
+func TestOutline_AbridgesContentAndCannotBeSentBack(t *testing.T) {
+	long := strings.Repeat("ō", 100)
+	doc, err := edited(t, `[{"op": "set", "target": "a1", "fields": {"content": "# Look\n\n`+long+`"}}]`)
 	require.NoError(t, err)
 	raw, err := json.Marshal(game.NewOutline(doc))
 	require.NoError(t, err)
 
 	assert.Contains(t, string(raw), `{"type":"text","id":"a2","points":5}`)
-	assert.NotContains(t, string(raw), "one", "a block's content is left out")
+	assert.Contains(t, string(raw), `"text":"# Look ō`, "on one line")
+	assert.NotContains(t, string(raw), long, "a block's content is cut short")
 	require.Error(t, json.Unmarshal(raw, &game.GameDoc{}),
 		"read as a document it would empty every objective")
 }

@@ -1,7 +1,9 @@
 package game
 
-// Outline is a game without the content of its objectives' blocks: enough to
-// see the structure and find ids. Its shape differs from GameDoc's so that one
+import "strings"
+
+// Outline is a game with only the opening words of its objectives' blocks:
+// enough to see the structure and find ids. Its shape differs from GameDoc's so that one
 // sent back as a document is refused, where a lookalike would erase the content.
 type Outline struct {
 	ID        string        `json:"id"`
@@ -17,6 +19,7 @@ type OutlineObject struct {
 	ID          string          `json:"id"`
 	Slug        string          `json:"slug"`
 	Title       string          `json:"title"`
+	Description string          `json:"description,omitempty"`
 	Draft       bool            `json:"draft,omitempty"`
 	PassThrough bool            `json:"pass_through,omitempty"`
 	Secret      bool            `json:"secret,omitempty"`
@@ -31,10 +34,11 @@ type OutlineObject struct {
 	Children    []OutlineObject `json:"children,omitempty"`
 }
 
-// OutlineBlock is a block by type and id.
+// OutlineBlock is a block by type and id, with the start of what it says.
 type OutlineBlock struct {
 	Type   string `json:"type"`
 	ID     string `json:"id"`
+	Text   string `json:"text,omitempty"`
 	Points any    `json:"points,omitempty"`
 }
 
@@ -49,7 +53,7 @@ func NewOutline(doc *GameDoc) *Outline {
 
 func outlineObjective(obj *ObjectiveDoc) OutlineObject {
 	node := OutlineObject{
-		ID: obj.ID, Slug: obj.Slug, Title: obj.Title,
+		ID: obj.ID, Slug: obj.Slug, Title: obj.Title, Description: excerpt(obj.description()),
 		Draft: obj.IsDraft(), PassThrough: obj.IsPassThrough(), Secret: obj.IsSecret(), Depends: obj.Depends,
 		Routing: obj.Routing, ChildrenMin: obj.ChildrenMin, ChildrenMax: obj.ChildrenMax,
 		MaxNext: obj.MaxNext, FinishLabel: obj.FinishLabel,
@@ -66,9 +70,39 @@ func outlineBlocks(list []BlockDoc) []OutlineBlock {
 	for _, block := range list {
 		kind, _ := block["type"].(string)
 		id, _ := block["id"].(string)
-		out = append(out, OutlineBlock{Type: kind, ID: id, Points: block["points"]})
+		out = append(out, OutlineBlock{Type: kind, ID: id, Text: blockText(block), Points: block["points"]})
 	}
 	return out
+}
+
+func (o *ObjectiveDoc) description() string {
+	if o.Description == nil {
+		return ""
+	}
+	return *o.Description
+}
+
+const outlineText = 80
+
+// blockText is what tells a block from others of its type: the first of these
+// fields it has, which no block type uses for its answer.
+func blockText(block BlockDoc) string {
+	for _, field := range []string{
+		"content", "question", "prompt", "title", "clue", "text", "caption", FieldDescription, "url",
+	} {
+		if text, _ := block[field].(string); strings.TrimSpace(text) != "" {
+			return excerpt(text)
+		}
+	}
+	return ""
+}
+
+func excerpt(text string) string {
+	runes := []rune(strings.Join(strings.Fields(text), " "))
+	if len(runes) <= outlineText {
+		return string(runes)
+	}
+	return string(runes[:outlineText]) + "…"
 }
 
 // ObjectiveView is one objective in full, with what surrounds it named only.

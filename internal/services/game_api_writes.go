@@ -36,10 +36,10 @@ type Plan struct {
 
 // PlanDamage counts, never names, the play a change would touch.
 type PlanDamage struct {
-	Live                      bool   `json:"live"`
-	Runs                      int    `json:"runs"`
-	RunsWithProgressOnRemoved int    `json:"runs_with_progress_on_removed"`
-	Undo                      string `json:"undo"`
+	Live                      bool            `json:"live"`
+	Runs                      models.RunTally `json:"runs"`
+	RunsWithProgressOnRemoved int             `json:"runs_with_progress_on_removed"`
+	Undo                      string          `json:"undo"`
 }
 
 // Applied is a plan carried out.
@@ -47,9 +47,46 @@ type Applied struct {
 	HistoryEntryID int64    `json:"history_entry_id,omitempty"`
 	Summary        string   `json:"summary"`
 	Changes        []string `json:"changes"`
-	Undo           string   `json:"undo,omitempty"`
+	// Added lists what is new, whose ids only exist now, in document order.
+	Added []AddedItem `json:"added"`
+	Undo  string      `json:"undo,omitempty"`
 	// Warning is set when the change was made but History could not record it.
 	Warning string `json:"warning,omitempty"`
+}
+
+// AddedItem is an objective or a block that an apply created.
+type AddedItem struct {
+	ID string `json:"id"`
+	// Slug and Title are an objective's, and Type a block's.
+	Slug  string `json:"slug,omitempty"`
+	Title string `json:"title,omitempty"`
+	Type  string `json:"type,omitempty"`
+	// In is the slug of the objective holding a block, or start or finish.
+	In string `json:"in,omitempty"`
+	// List is proof or reveal.
+	List string `json:"list,omitempty"`
+}
+
+func addedItems(before, after *game.GameDoc) []AddedItem {
+	known := indexGameDoc(before)
+	added := []AddedItem{}
+	blocksIn := func(in, list string, docs []game.BlockDoc) {
+		for _, block := range docs {
+			if _, had := known.blocks[blockID(block)]; !had {
+				added = append(added, AddedItem{ID: blockID(block), Type: blockType(block), In: in, List: list})
+			}
+		}
+	}
+	blocksIn("start", "", after.Start)
+	walkObjectives(&after.Structure, func(obj *game.ObjectiveDoc) {
+		if _, had := known.objectives[obj.ID]; !had {
+			added = append(added, AddedItem{ID: obj.ID, Slug: obj.Slug, Title: obj.Title})
+		}
+		blocksIn(obj.Slug, "proof", obj.Proof.Blocks)
+		blocksIn(obj.Slug, "reveal", obj.Reveal.Blocks)
+	})
+	blocksIn("finish", "", after.Finish)
+	return added
 }
 
 // CreateGame makes a game from a document. Nothing is lost by it, so it needs
@@ -82,15 +119,58 @@ func (s *GameAPIService) CreateGame(ctx context.Context, p Principal, doc *game.
 		return nil, err
 	}
 	created := &CreatedGame{ID: result.QuestID, Name: doc.Name, Warnings: orEmpty(result.Warnings)}
-	if err = s.history.RecordCreated(ctx, result.QuestID, p.User.ID, "Created via "+p.Token.Name); err != nil {
-		s.logger.ErrorContext(ctx, "game api: recording creation", "quest_id", result.QuestID, "error", err)
+	s.settleCreated(ctx, p, created, "Created via "+p.Token.Name)
+	return created, nil
+}
+
+// settleCreated starts a new game's history and lets the token reach it. The
+// game exists by now, so a failure is a warning.
+func (s *GameAPIService) settleCreated(ctx context.Context, p Principal, created *CreatedGame, note string) {
+	if err := s.history.RecordCreated(ctx, created.ID, p.User.ID, note); err != nil {
+		s.logger.ErrorContext(ctx, "game api: recording creation", "quest_id", created.ID, "error", err)
 		created.Warnings = append(created.Warnings, "The game was created, but its History could not be started.")
 	}
-	if err = s.tokens.Grant(ctx, p.Token, result.QuestID); err != nil {
-		s.logger.ErrorContext(ctx, "game api: granting new game", "quest_id", result.QuestID, "error", err)
+	if err := s.tokens.Grant(ctx, p.Token, created.ID); err != nil {
+		s.logger.ErrorContext(ctx, "game api: granting new game", "quest_id", created.ID, "error", err)
 		created.Warnings = append(created.Warnings,
 			"The game was created, but this token was not given access to it. Do not create it again.")
 	}
+}
+
+// DuplicateGame makes a new game from a copy of a game or template. Runs are
+// not copied, so nothing about players is.
+func (s *GameAPIService) DuplicateGame(
+	ctx context.Context, p Principal, questID, name string,
+) (*CreatedGame, error) {
+	if !p.Token.Can(models.ScopeGamesCreate) {
+		return nil, ErrAPIScope
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, ErrAPINameRequired
+	}
+	source, err := s.owned(ctx, p, questID)
+	if err != nil {
+		return nil, err
+	}
+	copyQuest := s.copier.DuplicateQuest
+	if source.IsTemplate {
+		// Templates sit outside the token's games, so this is what reaches them.
+		if !p.Token.Can(models.ScopeTemplatesRead) {
+			return nil, ErrAPIScope
+		}
+		copyQuest = s.copier.CreateQuestFromTemplate
+	} else if err = s.selected(ctx, p, questID); err != nil {
+		return nil, err
+	}
+
+	ctx = context.WithoutCancel(ctx)
+	quest, err := copyQuest(ctx, p.User, questID, name)
+	if err != nil {
+		return nil, fmt.Errorf("duplicating the game: %w", err)
+	}
+	created := &CreatedGame{ID: quest.ID, Name: quest.Name, Warnings: []string{}}
+	s.settleCreated(ctx, p, created, fmt.Sprintf("Copied from “%s” via %s", source.Name, p.Token.Name))
 	return created, nil
 }
 
@@ -270,7 +350,7 @@ func thingsChanged(changes []game.Change) int {
 func (s *GameAPIService) measure(
 	ctx context.Context, quest *models.Quest, current, incoming *docIndex, plan *Plan,
 ) error {
-	runs, err := s.runs.CountByInstance(ctx, quest.ID)
+	runs, err := s.runs.Tally(ctx, []string{quest.ID}, time.Now().Add(-playingWithin))
 	if err != nil {
 		return fmt.Errorf("counting runs: %w", err)
 	}
@@ -279,7 +359,10 @@ func (s *GameAPIService) measure(
 		return fmt.Errorf("counting progress on removed blocks: %w", err)
 	}
 	plan.Damage = PlanDamage{
-		Live: quest.GetStatus() == models.Active, Runs: runs, RunsWithProgressOnRemoved: touched, Undo: undoNote,
+		Live:                      quest.GetStatus() == models.Active,
+		Runs:                      runs[quest.ID],
+		RunsWithProgressOnRemoved: touched,
+		Undo:                      undoNote,
 	}
 	return nil
 }
@@ -357,7 +440,7 @@ func (s *GameAPIService) ApplyUpdate(
 func (s *GameAPIService) recordApplied(
 	ctx context.Context, p Principal, questID, note string, before *game.GameDoc,
 ) *Applied {
-	applied := &Applied{Changes: []string{}, Undo: "Undo this from the game's History."}
+	applied := &Applied{Changes: []string{}, Added: []AddedItem{}, Undo: "Undo this from the game's History."}
 	edit, err := s.history.RecordAs(ctx, questID, p.User.ID, p.Token.Name, note)
 	switch {
 	case err != nil:
@@ -379,6 +462,7 @@ func (s *GameAPIService) recordApplied(
 		return applied
 	}
 	applied.Summary, applied.Changes = s.history.Describe(game.Diff(before, after))
+	applied.Added = addedItems(before, after)
 	return applied
 }
 

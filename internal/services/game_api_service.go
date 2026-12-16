@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
@@ -54,7 +55,14 @@ type GameSummary struct {
 	Name     string `json:"name"`
 	Status   string `json:"status"`
 	Template bool   `json:"template"`
+	// LastEdited and Runs tell apart games of the same name.
+	LastEdited *time.Time       `json:"last_edited,omitempty"`
+	Runs       *models.RunTally `json:"runs,omitempty"`
 }
+
+// playingWithin is how recently a team has to have done something to count as
+// playing now: long enough to walk between two stops.
+const playingWithin = time.Hour
 
 type GameAPITokens interface {
 	Allows(ctx context.Context, token *models.APIToken, questID string) (bool, error)
@@ -80,6 +88,7 @@ type GameAPIHistory interface {
 	RecordCreated(ctx context.Context, questID, userID, note string) error
 	Snapshot(ctx context.Context, questID string) (*game.GameDoc, string, error)
 	LatestID(ctx context.Context, questID string) (int64, error)
+	LastEdited(ctx context.Context, questIDs []string) (map[string]time.Time, error)
 	Describe(changes []game.Change) (string, []string)
 }
 
@@ -89,7 +98,7 @@ type GameAPIImporter interface {
 }
 
 type GameAPIRuns interface {
-	CountByInstance(ctx context.Context, questID string) (int, error)
+	Tally(ctx context.Context, questIDs []string, activeSince time.Time) (map[string]models.RunTally, error)
 }
 
 type GameAPIBlockStates interface {
@@ -98,6 +107,11 @@ type GameAPIBlockStates interface {
 
 type GameAPITemplates interface {
 	CreateFromInstance(ctx context.Context, userID, questID, name string) (*models.Quest, error)
+}
+
+type GameAPICopier interface {
+	DuplicateQuest(ctx context.Context, user *models.User, questID, name string) (*models.Quest, error)
+	CreateQuestFromTemplate(ctx context.Context, user *models.User, templateID, name string) (*models.Quest, error)
 }
 
 // GameAPIDeps is a struct because the service needs most of the app.
@@ -111,6 +125,7 @@ type GameAPIDeps struct {
 	Runs        GameAPIRuns
 	BlockStates GameAPIBlockStates
 	Templates   GameAPITemplates
+	Copier      GameAPICopier
 	Plans       *PlanTokenService
 }
 
@@ -126,6 +141,7 @@ type GameAPIService struct {
 	runs        GameAPIRuns
 	blockStates GameAPIBlockStates
 	templates   GameAPITemplates
+	copier      GameAPICopier
 	plans       *PlanTokenService
 }
 
@@ -133,7 +149,7 @@ func NewGameAPIService(deps GameAPIDeps) *GameAPIService {
 	return &GameAPIService{
 		logger: deps.Logger, tokens: deps.Tokens, quests: deps.Quests, export: deps.Export, history: deps.History,
 		importer: deps.Importer, runs: deps.Runs, blockStates: deps.BlockStates, templates: deps.Templates,
-		plans: deps.Plans,
+		copier: deps.Copier, plans: deps.Plans,
 	}
 }
 
@@ -168,6 +184,18 @@ func (s *GameAPIService) listGames(ctx context.Context, p Principal) ([]GameSumm
 	if err != nil {
 		return nil, fmt.Errorf("listing games: %w", err)
 	}
+	ids := make([]string, len(quests))
+	for i := range quests {
+		ids[i] = quests[i].ID
+	}
+	edited, err := s.history.LastEdited(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	tallies, err := s.runs.Tally(ctx, ids, time.Now().Add(-playingWithin))
+	if err != nil {
+		return nil, fmt.Errorf("counting runs: %w", err)
+	}
 	games := make([]GameSummary, 0, len(quests))
 	for i := range quests {
 		ok, allowErr := s.tokens.Allows(ctx, p.Token, quests[i].ID)
@@ -177,10 +205,17 @@ func (s *GameAPIService) listGames(ctx context.Context, p Principal) ([]GameSumm
 		if !ok {
 			continue
 		}
+		last, recorded := edited[quests[i].ID]
+		if !recorded {
+			last = quests[i].UpdatedAt
+		}
+		tally := tallies[quests[i].ID]
 		games = append(games, GameSummary{
-			ID:     quests[i].ID,
-			Name:   quests[i].Name,
-			Status: quests[i].GetStatus().String(),
+			ID:         quests[i].ID,
+			Name:       quests[i].Name,
+			Status:     quests[i].GetStatus().String(),
+			LastEdited: &last,
+			Runs:       &tally,
 		})
 	}
 	return games, nil

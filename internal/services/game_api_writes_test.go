@@ -168,7 +168,7 @@ func TestPlan_ADroppedBlockIDWarnsAndCountsTheProgressLost(t *testing.T) {
 
 	assert.Empty(t, plan.Blockers)
 	assert.Len(t, droppedIDWarnings(plan), 1)
-	assert.Equal(t, 1, plan.Damage.Runs)
+	assert.Equal(t, models.RunTally{Total: 1}, plan.Damage.Runs)
 	assert.Equal(t, 1, plan.Damage.RunsWithProgressOnRemoved)
 }
 

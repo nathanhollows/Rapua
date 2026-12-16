@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -17,11 +18,13 @@ const (
 )
 
 const (
-	fieldTarget = "target"
-	fieldList   = "list"
-	fieldInto   = "into"
-	fieldBefore = "before"
-	fieldAfter  = "after"
+	fieldTarget     = "target"
+	fieldList       = "list"
+	fieldInto       = "into"
+	fieldBefore     = "before"
+	fieldAfter      = "after"
+	fieldObjectives = "objectives"
+	fieldBlocks     = "blocks"
 )
 
 const (
@@ -34,15 +37,17 @@ const (
 // Edit is one change to part of a document. Edits are made in order, so a later
 // one can name an objective an earlier one added, by its slug.
 type Edit struct {
-	Op        string         `json:"op"                  jsonschema:"set, add, remove or move"`
-	Target    string         `json:"target,omitempty"    jsonschema:"set, remove, move: an objective's id or slug, or a block's id. Leave out to set the game's own name and settings"`
-	Fields    map[string]any `json:"fields,omitempty"    jsonschema:"set: only the fields to change, named as in the spec. null clears one. A list is replaced whole, so keep the ids of its items"`
-	Objective map[string]any `json:"objective,omitempty" jsonschema:"add: a new objective, with any blocks and children it has, and no ids"`
-	Block     map[string]any `json:"block,omitempty"     jsonschema:"add: a new block, with its type and no id"`
-	Into      string         `json:"into,omitempty"      jsonschema:"add, move: the objective to put it last in, by id or slug. For a block, start or finish means that page"`
-	List      string         `json:"list,omitempty"      jsonschema:"add, move: with into, which of the objective's lists a block goes in: proof or reveal"`
-	Before    string         `json:"before,omitempty"    jsonschema:"add, move: put it just before this objective or block, instead of using into"`
-	After     string         `json:"after,omitempty"     jsonschema:"add, move: put it just after this objective or block, instead of using into"`
+	Op         string           `json:"op"                   jsonschema:"set, add, remove or move"`
+	Target     string           `json:"target,omitempty"     jsonschema:"set, remove, move: an objective's id or slug, or a block's id. Leave out to set the game's own name and settings"`
+	Fields     map[string]any   `json:"fields,omitempty"     jsonschema:"set: only the fields to change, named as in the spec. null clears one. A list is replaced whole, so keep the ids of its items"`
+	Objective  map[string]any   `json:"objective,omitempty"  jsonschema:"add: a new objective, with any blocks and children it has, and no ids"`
+	Block      map[string]any   `json:"block,omitempty"      jsonschema:"add: a new block, with its type and no id"`
+	Objectives []map[string]any `json:"objectives,omitempty" jsonschema:"add: several new objectives, placed together in this order"`
+	Blocks     []map[string]any `json:"blocks,omitempty"     jsonschema:"add: several new blocks, placed together in this order"`
+	Into       string           `json:"into,omitempty"       jsonschema:"add, move: the objective to put it last in, by id or slug. For a block, start or finish means that page"`
+	List       string           `json:"list,omitempty"       jsonschema:"add, move: with into, which of the objective's lists a block goes in: proof or reveal"`
+	Before     string           `json:"before,omitempty"     jsonschema:"add, move: put it just before this objective or block, instead of using into"`
+	After      string           `json:"after,omitempty"      jsonschema:"add, move: put it just after this objective or block, instead of using into"`
 }
 
 // EditError says which edit could not be made, and why.
@@ -90,7 +95,16 @@ func (e *Edit) checkShape() error {
 	case EditSet:
 		allowed = []string{fieldTarget, "fields"}
 	case EditAdd:
-		allowed = []string{"objective", "block", fieldInto, fieldList, fieldBefore, fieldAfter}
+		allowed = []string{
+			"objective",
+			"block",
+			fieldObjectives,
+			fieldBlocks,
+			fieldInto,
+			fieldList,
+			fieldBefore,
+			fieldAfter,
+		}
 	case EditRemove:
 		allowed = []string{fieldTarget}
 	case EditMove:
@@ -103,7 +117,8 @@ func (e *Edit) checkShape() error {
 		used bool
 	}{
 		{fieldTarget, e.Target != ""}, {"fields", e.Fields != nil}, {"objective", e.Objective != nil},
-		{"block", e.Block != nil}, {fieldInto, e.Into != ""}, {fieldList, e.List != ""},
+		{"block", e.Block != nil}, {fieldObjectives, e.Objectives != nil}, {fieldBlocks, e.Blocks != nil},
+		{fieldInto, e.Into != ""}, {fieldList, e.List != ""},
 		{fieldBefore, e.Before != ""}, {fieldAfter, e.After != ""},
 	} {
 		if field.used && !slices.Contains(allowed, field.name) {
@@ -115,12 +130,24 @@ func (e *Edit) checkShape() error {
 		return errors.New("set needs the fields to change")
 	case (e.Op == EditRemove || e.Op == EditMove) && e.Target == "":
 		return fmt.Errorf("%s needs a target", e.Op)
-	case e.Op == EditAdd && (e.Objective == nil) == (e.Block == nil):
-		return errors.New("add needs either an objective or a block")
+	case e.Op == EditAdd && e.additions() != 1:
+		return errors.New("add needs one of objective, block, objectives or blocks")
+	case e.Objectives != nil && len(e.Objectives) == 0, e.Blocks != nil && len(e.Blocks) == 0:
+		return errors.New("the list of things to add is empty")
 	case e.Op == EditAdd || e.Op == EditMove:
 		return e.checkPlace()
 	}
 	return nil
+}
+
+func (e *Edit) additions() int {
+	given := 0
+	for _, used := range []bool{e.Objective != nil, e.Block != nil, e.Objectives != nil, e.Blocks != nil} {
+		if used {
+			given++
+		}
+	}
+	return given
 }
 
 func (e *Edit) checkPlace() error {
@@ -356,20 +383,46 @@ func wrongType(err error) error {
 }
 
 func applyAdd(doc *GameDoc, edit *Edit) error {
-	if edit.Block != nil {
-		if _, ok := edit.Block["id"]; ok {
-			return errNewHasID
-		}
-		// Copied, as a later edit may set fields on the same list.
-		block := BlockDoc{}
-		for name, value := range edit.Block {
-			block[name] = value
-		}
-		return placeBlock(doc, edit, block)
+	switch {
+	case edit.Block != nil:
+		return addBlock(doc, edit, edit.Block)
+	case edit.Objective != nil:
+		return addObjective(doc, edit, edit.Objective)
+	case edit.Blocks != nil:
+		return addEach(doc, edit, fieldBlocks, edit.Blocks, addBlock)
 	}
+	return addEach(doc, edit, fieldObjectives, edit.Objectives, addObjective)
+}
 
+// addEach keeps the list's order. After puts each one directly behind the same
+// neighbour, so those go in last first.
+func addEach(
+	doc *GameDoc, edit *Edit, field string, items []map[string]any,
+	add func(*GameDoc, *Edit, map[string]any) error,
+) error {
+	for i := range items {
+		at := i
+		if edit.After != "" {
+			at = len(items) - 1 - i
+		}
+		if err := add(doc, edit, items[at]); err != nil {
+			return fmt.Errorf("%s[%d]: %w", field, at, err)
+		}
+	}
+	return nil
+}
+
+func addBlock(doc *GameDoc, edit *Edit, fields map[string]any) error {
+	if _, ok := fields["id"]; ok {
+		return errNewHasID
+	}
+	// Copied, as a later edit may set fields on the same list.
+	return placeBlock(doc, edit, maps.Clone(BlockDoc(fields)))
+}
+
+func addObjective(doc *GameDoc, edit *Edit, fields map[string]any) error {
 	var unknown []LintDiag
-	checkUnknownObjective("objective", edit.Objective, &unknown)
+	checkUnknownObjective("objective", fields, &unknown)
 	if len(unknown) > 0 {
 		paths := make([]string, len(unknown))
 		for i, diag := range unknown {
@@ -378,7 +431,7 @@ func applyAdd(doc *GameDoc, edit *Edit) error {
 		slices.Sort(paths)
 		return fmt.Errorf("unknown fields: %s", strings.Join(paths, ", "))
 	}
-	raw, err := json.Marshal(edit.Objective)
+	raw, err := json.Marshal(fields)
 	if err != nil {
 		return err
 	}

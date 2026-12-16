@@ -3,8 +3,10 @@ package services_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
@@ -80,6 +82,34 @@ func TestEdits_AMovedBlockKeepsItsProgress(t *testing.T) {
 	count, err := repositories.NewBlockStateRepository(f.dbc).CountRunsWithProgress(ctx, f.questID, []string{blockID})
 	require.NoError(t, err)
 	assert.Equal(t, 1, count)
+}
+
+func TestEdits_ABlockMovedIntoANewObjectiveKeepsItsProgress(t *testing.T) {
+	for _, list := range []string{"proof", "reveal"} {
+		f := setupPlan(t)
+		blockID, _ := f.doc(t).Structure.Children[0].Proof.Blocks[0]["id"].(string)
+		f.played(t, blockID)
+
+		plan, doc := f.edit(
+			t,
+			game.Edit{
+				Op:        game.EditAdd,
+				After:     "bird",
+				Objective: map[string]any{"slug": "fern", "title": "Find a fern"},
+			},
+			game.Edit{Op: game.EditMove, Target: blockID, Into: "fern", List: list},
+		)
+
+		assert.Zero(t, plan.Damage.RunsWithProgressOnRemoved, list)
+		fern := doc.Structure.Children[1]
+		moved := slices.Concat(fern.Proof.Blocks, fern.Reveal.Blocks)
+		require.Len(t, moved, 1, list)
+		assert.Equal(t, blockID, moved[0]["id"], list)
+		count, err := repositories.NewBlockStateRepository(f.dbc).CountRunsWithProgress(
+			context.Background(), f.questID, []string{blockID})
+		require.NoError(t, err)
+		assert.Equal(t, 1, count, list)
+	}
 }
 
 func TestEdits_SayWhichOneIsWrong(t *testing.T) {
@@ -241,4 +271,114 @@ func TestPlanNote_IsAskedForHoweverFewLinesSayIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.Less(t, len(plan.Changes), 5, "blocks alike share a line")
 	assert.Contains(t, strings.Join(plan.Warnings, " "), "has no note", "nor does an invisible note count")
+}
+
+func TestApply_NamesWhatItAdded(t *testing.T) {
+	f := setupPlan(t)
+	ctx := context.Background()
+	text := func(content string) map[string]any { return map[string]any{"type": "text", "content": content} }
+	before := f.doc(t)
+	first, _ := before.Structure.Children[0].Proof.Blocks[0]["id"].(string)
+	change := services.GameChange{Edits: []game.Edit{
+		{Op: game.EditAdd, After: first, Blocks: []map[string]any{text("One"), text("Two"), text("Three")}},
+		{Op: game.EditAdd, After: "bird", Objectives: []map[string]any{
+			{"slug": "nest", "title": "Nest"}, {"slug": "egg", "title": "Egg"},
+		}},
+	}}
+	plan, err := f.games.PlanUpdate(ctx, f.editor, f.questID, change, services.PlanOptions{})
+	require.NoError(t, err)
+	require.Empty(t, plan.Blockers)
+	applied, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, change, plan.PlanToken)
+	require.NoError(t, err)
+
+	after := f.doc(t)
+	proof := after.Structure.Children[0].Proof.Blocks
+	require.Len(t, applied.Added, 5)
+	for i, content := range []string{"One", "Two", "Three"} {
+		assert.Equal(t, content, proof[i+1]["content"], "a list keeps its order")
+		assert.Equal(t, services.AddedItem{
+			ID: proof[i+1]["id"].(string), Type: "text", In: "bird", List: "proof",
+		}, applied.Added[i])
+	}
+	for i, slug := range []string{"nest", "egg"} {
+		assert.Equal(t, slug, after.Structure.Children[i+1].Slug)
+		assert.Equal(t, after.Structure.Children[i+1].ID, applied.Added[i+3].ID)
+	}
+
+	outline, err := f.games.GetOutline(ctx, f.editor, f.questID)
+	require.NoError(t, err)
+	assert.Equal(t, "Two", outline.Structure.Children[0].Proof[2].Text)
+}
+
+func TestDuplicateGame_CopiesWithinTheTokensReach(t *testing.T) {
+	f := setupPlan(t)
+	ctx := context.Background()
+	maker := func(quests []string, scopes ...string) services.Principal {
+		return f.principal(t, services.NewAPIToken{
+			Name: "Maker", Scopes: scopes, AllQuests: quests == nil, QuestIDs: quests,
+		})
+	}
+
+	p := maker([]string{f.questID}, models.ScopeGamesCreate, models.ScopeGamesRead)
+	created, err := f.games.DuplicateGame(ctx, p, f.questID, " Trial ")
+	require.NoError(t, err)
+	assert.Empty(t, created.Warnings)
+	assert.Equal(t, "Trial", created.Name)
+	copied, err := f.games.GetGame(ctx, p, created.ID)
+	require.NoError(t, err, "a token with selected games reaches the copy it made")
+	assert.Equal(t, "bird", copied.Structure.Children[0].Slug)
+
+	_, err = f.games.DuplicateGame(ctx, p, f.quests[0], "Other")
+	require.ErrorIs(t, err, services.ErrAPIGameScope)
+	_, err = f.games.DuplicateGame(ctx, p, f.questID, " ")
+	require.ErrorIs(t, err, services.ErrAPINameRequired)
+	_, err = f.games.DuplicateGame(ctx, f.editor, f.questID, "Trial")
+	require.ErrorIs(t, err, services.ErrAPIScope)
+
+	template, err := f.games.SaveAsTemplate(ctx, maker(nil, models.ScopeTemplatesCreate), f.questID, "Template")
+	require.NoError(t, err)
+	_, err = f.games.DuplicateGame(ctx, p, template.ID, "From template")
+	require.ErrorIs(t, err, services.ErrAPIScope)
+	_, err = f.games.DuplicateGame(
+		ctx, maker(nil, models.ScopeGamesCreate, models.ScopeTemplatesRead), template.ID, "From template")
+	require.NoError(t, err)
+}
+
+func TestListGames_TellsGamesOfOneNameApart(t *testing.T) {
+	f := setupPlan(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for i, run := range []struct {
+		started, finished bool
+		active            time.Duration
+	}{{}, {started: true, active: 2 * time.Minute}, {started: true, active: 3 * time.Hour}, {started: true, finished: true}} {
+		code := fmt.Sprintf("RUN%d", i)
+		_, err := f.dbc.NewInsert().Model(&models.Run{
+			ID: code, Code: code, QuestID: f.questID, HasStarted: run.started,
+		}).Exec(ctx)
+		require.NoError(t, err)
+		if !run.started {
+			continue
+		}
+		kind := models.EventRunStarted
+		if run.finished {
+			kind = models.EventRunCompleted
+		}
+		_, err = f.dbc.NewInsert().Model(&models.RunEvent{
+			RunCode: code, QuestID: f.questID, Type: kind, CreatedAt: now.Add(-run.active),
+		}).Exec(ctx)
+		require.NoError(t, err)
+	}
+
+	games, err := f.games.ListGames(ctx, f.editor)
+	require.NoError(t, err)
+	for _, listed := range games {
+		require.NotNil(t, listed.LastEdited)
+		assert.WithinDuration(t, now, *listed.LastEdited, time.Minute)
+		if listed.ID == f.questID {
+			assert.Equal(t, models.RunTally{Total: 4, Started: 3, PlayingNow: 1}, *listed.Runs)
+		} else {
+			assert.Equal(t, models.RunTally{}, *listed.Runs)
+		}
+	}
 }

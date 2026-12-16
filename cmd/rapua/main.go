@@ -231,6 +231,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		Logger: logger,
 		Tokens: apiTokenService, Quests: instanceRepo, Export: exportService, History: historyService,
 		Importer: importService, Runs: teamRepo, BlockStates: blockStateRepo, Templates: &templateService,
+		Copier: duplicationService,
 		// Not sessionKey: its development fallback is public, and a plan signed
 		// with it could be forged.
 		Plans: services.NewPlanTokenService([]byte(os.Getenv("SESSION_KEY"))),

@@ -48,3 +48,12 @@ type Run struct {
 	Messages []Notification  `bun:"rel:has-many,join:code=run_code"`
 	Blocks   []RunBlockState `bun:"rel:has-many,join:code=run_code"`
 }
+
+// RunTally counts a quest's runs. Each is a subset of the one before it.
+type RunTally struct {
+	// Total includes codes nobody has used yet.
+	Total   int `bun:"total"   json:"total"`
+	Started int `bun:"started" json:"started"`
+	// PlayingNow has not finished, and did something recently.
+	PlayingNow int `bun:"playing_now" json:"playing_now"`
+}

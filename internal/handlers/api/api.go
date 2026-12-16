@@ -28,6 +28,7 @@ type GameService interface {
 	GetObjective(ctx context.Context, p services.Principal, questID, ref string) (*game.ObjectiveView, error)
 	LintGame(ctx context.Context, p services.Principal, questID string) (game.LintResult, error)
 	CreateGame(ctx context.Context, p services.Principal, doc *game.GameDoc) (*services.CreatedGame, error)
+	DuplicateGame(ctx context.Context, p services.Principal, questID, name string) (*services.CreatedGame, error)
 	SaveAsTemplate(ctx context.Context, p services.Principal, questID, name string) (*services.GameSummary, error)
 	PlanUpdate(
 		ctx context.Context, p services.Principal, questID string, change services.GameChange, opts services.PlanOptions,
@@ -58,6 +59,7 @@ func (h *Handler) Register(r chi.Router) {
 	r.Post("/games", h.withPrincipal(h.createGame))
 	r.Post("/games/{id}/plan", h.withPrincipal(h.planUpdate))
 	r.Post("/games/{id}/apply", h.withPrincipal(h.applyUpdate))
+	r.Post("/games/{id}/duplicate", h.withPrincipal(h.duplicateGame))
 	r.Post("/games/{id}/template", h.withPrincipal(h.saveAsTemplate))
 }
 
@@ -177,12 +179,25 @@ func (h *Handler) createGame(w http.ResponseWriter, r *http.Request, p services.
 	writeJSON(w, http.StatusCreated, created)
 }
 
-type templateRequest struct {
+type nameRequest struct {
 	Name string `json:"name"`
 }
 
+func (h *Handler) duplicateGame(w http.ResponseWriter, r *http.Request, p services.Principal) {
+	var req nameRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	created, err := h.games.DuplicateGame(r.Context(), p, chi.URLParam(r, "id"), req.Name)
+	if err != nil {
+		h.serviceError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
+}
+
 func (h *Handler) saveAsTemplate(w http.ResponseWriter, r *http.Request, p services.Principal) {
-	var req templateRequest
+	var req nameRequest
 	if !readJSON(w, r, &req) {
 		return
 	}
