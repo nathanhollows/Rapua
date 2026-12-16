@@ -260,10 +260,23 @@ func (r *registryImpl) ValidateBlock(blockType, path string, doc game.BlockDoc) 
 	if reg == nil {
 		return nil, nil
 	}
+	var errs, warns []game.LintDiag
 	if v, ok := reg.Prototype.(game.BlockDocValidator); ok {
-		return v.ValidateBlockDoc(path, doc)
+		errs, warns = v.ValidateBlockDoc(path, doc)
 	}
-	return nil, nil
+	if sp, ok := reg.Prototype.(game.SpecProvider); ok {
+		reported := map[string]bool{}
+		for _, diag := range slices.Concat(errs, warns) {
+			reported[diag.Path] = true
+		}
+		// The block's own word on a field says more than that it is blank.
+		for _, diag := range lintFields(path, sp.GetSpec().Fields, doc) {
+			if !reported[diag.Path] {
+				warns = append(warns, diag)
+			}
+		}
+	}
+	return errs, warns
 }
 
 func (r *registryImpl) CanSetVars(blockType string) bool {

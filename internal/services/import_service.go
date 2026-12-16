@@ -176,18 +176,21 @@ func (s *ImportService) ImportUpdateRestoring(
 	return s.importUpdateWith(ctx, userID, questID, doc, true, known)
 }
 
-// introducedDiags keeps the diagnostics not already known. It matches by code
-// and message because paths are positions, which an undo or a move can shift.
+// introducedDiags keeps the diagnostics not already known. It matches by subject
+// because paths are positions, which an undo or a move can shift, and because
+// two blocks with the same fault get the same message.
 func introducedDiags(found, known []game.LintDiag) []game.LintDiag {
+	key := func(diag game.LintDiag) string {
+		return diag.Code + "\x00" + diag.Subject + "\x00" + diag.Message
+	}
 	tolerated := map[string]int{}
 	for _, diag := range known {
-		tolerated[diag.Code+"\x00"+diag.Message]++
+		tolerated[key(diag)]++
 	}
 	var introduced []game.LintDiag
 	for _, diag := range found {
-		key := diag.Code + "\x00" + diag.Message
-		if tolerated[key] > 0 {
-			tolerated[key]--
+		if tolerated[key(diag)] > 0 {
+			tolerated[key(diag)]--
 			continue
 		}
 		introduced = append(introduced, diag)

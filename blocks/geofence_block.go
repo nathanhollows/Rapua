@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/nathanhollows/Rapua/v8/game"
 )
 
 const (
@@ -248,4 +250,23 @@ func (b *GeofenceBlock) Submission(_ map[string][]string, state PlayerState) jso
 	return marshalSubmission(map[string]float64{
 		"lat": data.Lat, "lng": data.Lng, "accuracy": data.Accuracy, "metres_away": data.MetresAway,
 	})
+}
+
+// ValidateBlockDoc implements game.BlockDocValidator.
+func (b *GeofenceBlock) ValidateBlockDoc(path string, doc game.BlockDoc) ([]game.LintDiag, []game.LintDiag) {
+	var area Geometry
+	raw, err := json.Marshal(doc["area"])
+	if err == nil {
+		err = json.Unmarshal(raw, &area)
+	}
+	// Validate lets a missing area through, and IsZero one without a radius. A
+	// circle without a centre, or with the field misspelt, decodes to 0,0.
+	centred := area.Type != GeometryCircle || area.Center != Position{}
+	if err == nil && centred && !area.IsZero() && area.Validate() == nil {
+		return nil, nil
+	}
+	return nil, []game.LintDiag{{
+		Path: path + ".area", Code: codeCannotBeCompleted,
+		Message: "this block has no usable area, so players can never be inside it",
+	}}
 }

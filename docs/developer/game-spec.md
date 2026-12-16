@@ -60,6 +60,11 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
 - A single-select choice sets one option, so one gate cannot need two of its options *(`DEPENDS_EXCLUSIVE_CHOICES`)*, and a section that needs children gated on different options cannot be completed *(`BAND_NEEDS_EXCLUSIVE_CHOICES` warning)*.
 - A proof block waiting on something set only after its proof clears is never seen. *(`BLOCK_DEPENDS_TOO_LATE` warning)* A gated child in a randomised section with `max_next` can take a place in the window while shut. *(`DEPENDS_IN_RANDOMISED_WINDOW` warning)* A gated child whose variables are set only by its siblings, in a section that closes before that many are done, will likely stay locked. *(`BAND_CLOSES_FIRST` warning)*
 
+**Games that cannot be finished**
+- A password or PIN with no answer, a scan with no codes, a location check with no area, or a quiz with `allow_retry` and no correct option, can never be passed. *(`CANNOT_BE_COMPLETED` warning)*
+- An ordered section that closes before its last children come up leaves them out of reach. *(`ORDERED_CLOSES_EARLY` warning)*
+- Required fields that are blank, and values a field does not take, warn rather than fail, so a half-built game can still be edited. Clear both before anyone plays. *(`MISSING_REQUIRED_FIELD`, `UNKNOWN_VALUE` warnings)*
+
 
 ## Full spec
 
@@ -170,7 +175,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "reveal",
             "type": "object",
-            "description": "Blocks shown once proof completes. On a section this is its own content, and the section is offered to a player until they have seen it, then steps back and its children are offered in its place.",
+            "description": "Blocks shown once proof completes. They replace the proof, which players cannot go back to, so repeat here anything they still need. Without a proof the objective opens straight to its reveal. On a section this is its own content, and the section is offered to a player until they have seen it, then steps back and its children are offered in its place.",
             "required": true,
             "fields": [
               {
@@ -279,7 +284,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "reveal",
             "type": "object",
-            "description": "Blocks shown once proof completes. On a section this is its own content, and the section is offered to a player until they have seen it, then steps back and its children are offered in its place.",
+            "description": "Blocks shown once proof completes. They replace the proof, which players cannot go back to, so repeat here anything they still need. Without a proof the objective opens straight to its reveal. On a section this is its own content, and the section is offered to a player until they have seen it, then steps back and its children are offered in its place.",
             "required": true,
             "fields": [
               {
@@ -376,7 +381,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
     },
     {
       "value": "objective_reveal",
-      "description": "Blocks shown once an objective's proof context is complete."
+      "description": "Blocks shown in place of the proof once an objective's proof context is complete."
     }
   ],
   "block_shared_fields": [
@@ -468,7 +473,10 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
             "primary",
             "secondary",
             "accent",
-            "ghost"
+            "info",
+            "success",
+            "warning",
+            "error"
           ]
         }
       ]
@@ -753,12 +761,9 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           "type": "enum",
           "description": "Title font size",
           "enum": [
-            "sm",
-            "md",
-            "lg",
-            "xl",
-            "2xl",
-            "3xl"
+            "small",
+            "medium",
+            "large"
           ]
         }
       ]
@@ -987,7 +992,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
         {
           "name": "allow_retry",
           "type": "bool",
-          "description": "Allow players to retry after an incorrect answer"
+          "description": "Let players try again until they are right, so the block completes only on a correct answer. When false, the first answer completes the block even if it is wrong, for whatever points it earned"
         },
         {
           "name": "unlocked_content",
@@ -1141,10 +1146,12 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
         {
           "name": "scoring",
           "type": "enum",
-          "description": "How points are awarded",
+          "description": "How an attempt is judged. all_or_nothing completes on the first attempt, right or wrong, and gives points only for a perfect order. correct_item_correct_place also completes on the first attempt, with a share of the points for each item in its place. retry_until_correct completes only once the order is right",
+          "default": "all_or_nothing",
           "enum": [
             "all_or_nothing",
-            "partial"
+            "correct_item_correct_place",
+            "retry_until_correct"
           ]
         }
       ]
@@ -1177,7 +1184,8 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           "enum": [
             "primary",
             "secondary",
-            "accent"
+            "accent",
+            "neutral"
           ]
         }
       ]

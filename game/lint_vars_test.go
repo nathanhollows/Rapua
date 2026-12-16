@@ -276,3 +276,23 @@ func TestLintVars_BandClosesBeforeTheGateOpens(t *testing.T) {
 	_, warns = lintCodes(varDoc())
 	assert.NotContains(t, warns, "BAND_CLOSES_FIRST", "needing both, the section waits for the door")
 }
+
+func TestLint_AnOrderedSectionThatClosesBeforeItsEnd(t *testing.T) {
+	stages := func(routing game.RouteStrategy, depends ...string) *game.GameDoc {
+		doc := varDoc()
+		doc.Structure.Routing = routing
+		doc.Structure.ChildrenMin, doc.Structure.ChildrenMax = intPtr(1), intPtr(1)
+		proof := game.ObjectiveContextDoc{Blocks: []game.BlockDoc{{"type": "quiz"}}}
+		doc.Structure.Children = []game.ObjectiveDoc{
+			{Slug: "stage-one", Title: "One", Proof: proof, Depends: game.DependsField(depends)},
+			{Slug: "stage-two", Title: "Two", Proof: proof},
+		}
+		return doc
+	}
+	_, warns := lintCodes(stages(game.RouteStrategyOrdered))
+	assert.Contains(t, warns, "ORDERED_CLOSES_EARLY")
+	_, warns = lintCodes(stages(game.RouteStrategyFreeRoam))
+	assert.NotContains(t, warns, "ORDERED_CLOSES_EARLY", "players choose which one to do")
+	_, warns = lintCodes(stages(game.RouteStrategyOrdered, "key"))
+	assert.Contains(t, warns, "ORDERED_CLOSES_EARLY", "the section waits on a gated child, never skipping it")
+}

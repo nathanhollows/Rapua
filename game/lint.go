@@ -33,6 +33,8 @@ type LintDiag struct {
 	Path    string `json:"path"` // e.g. "structure.children[0].objective.proof.blocks[1]".
 	Code    string `json:"code"` // e.g. "SLUG_DUPLICATE", "INVALID_CONTEXT"
 	Message string `json:"message"`
+	// Subject identifies the fault wherever it has moved to, unlike Path.
+	Subject string `json:"-"`
 }
 
 func (r LintResult) IsValid() bool {
@@ -81,6 +83,11 @@ func (r LintResult) Filter(prefix string) LintResult {
 func Lint(doc *GameDoc, registry BlockRegistry) LintResult {
 	l := &linter{doc: doc, registry: registry}
 	l.run()
+	for _, diags := range [][]LintDiag{l.result.Errors, l.result.Warnings} {
+		for i := range diags {
+			diags[i].Subject = doc.subjectOf(diags[i].Path)
+		}
+	}
 	return l.result
 }
 

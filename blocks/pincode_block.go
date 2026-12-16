@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/nathanhollows/Rapua/v8/game"
 )
 
 type PincodeBlock struct {
@@ -139,4 +141,15 @@ func (b *PincodeBlock) Submission(input map[string][]string, state PlayerState) 
 		return nil
 	}
 	return marshalSubmission(map[string]string{"pincode": reportText(input["pincode"][0])})
+}
+
+// ValidateBlockDoc implements game.BlockDocValidator.
+func (b *PincodeBlock) ValidateBlockDoc(path string, doc game.BlockDoc) ([]game.LintDiag, []game.LintDiag) {
+	if !isBlank(doc["pincode"]) {
+		return nil, nil
+	}
+	return nil, []game.LintDiag{{
+		Path: path + ".pincode", Code: codeCannotBeCompleted,
+		Message: "this block has no PIN, so players can never get past it",
+	}}
 }

@@ -91,7 +91,7 @@ func (b *StartGameButtonBlock) GetButtonStyles() map[string]string {
 	return map[string]string{
 		"primary":   "Primary",
 		"secondary": "Secondary",
-		"accent":    "Accent",
+		styleAccent: "Accent",
 		"neutral":   "Neutral",
 	}
 }

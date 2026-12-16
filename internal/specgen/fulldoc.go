@@ -150,7 +150,8 @@ func documentSpec() ObjectSpec { //nolint:funlen
 			Name:     "reveal",
 			Type:     "object",
 			Required: true,
-			Description: "Blocks shown once proof completes. On a section this is its own " +
+			Description: "Blocks shown once proof completes. They replace the proof, which players cannot go back to, " +
+				"so repeat here anything they still need. Without a proof the objective opens straight to its reveal. On a section this is its own " +
 				"content, and the section is offered to a player until they have seen it, then steps " +
 				"back and its children are offered in its place.",
 			Fields: objectiveContextFields,
@@ -343,7 +344,7 @@ func contextDefs() []ContextDef {
 		},
 		{
 			Value:       "objective_reveal",
-			Description: "Blocks shown once an objective's proof context is complete.",
+			Description: "Blocks shown in place of the proof once an objective's proof context is complete.",
 		},
 	}
 }

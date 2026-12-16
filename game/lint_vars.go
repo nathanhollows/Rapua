@@ -262,6 +262,7 @@ func (l *linter) checkVariables() {
 	l.checkRandomisedWindows(g)
 	l.checkExclusiveBands(g)
 	l.checkBandClosesFirst(g)
+	l.checkOrderedClosesEarly(g)
 }
 
 // checkVarReferences reports gates on names nothing in play sets, and returns
@@ -660,6 +661,37 @@ func (g *varGraph) exclusiveLoss(n *varNode) (int, []string) {
 	}
 	sort.Strings(groups)
 	return lost, groups
+}
+
+// checkOrderedClosesEarly warns about an ordered section that closes before its
+// last children come up. Players there have no choice of which to do, so those
+// children can never be reached. A gated child uses up a place like any other, as
+// the section waits on it rather than passing it by.
+func (l *linter) checkOrderedClosesEarly(g *varGraph) {
+	for _, n := range g.nodes {
+		if n.draft || n.doc.Routing != RouteStrategyOrdered {
+			continue
+		}
+		closesAt := FillBand(n.doc.ChildrenMin, n.doc.ChildrenMax, n.visibleChildCount()).Max
+		listed := 0
+		var lost []string
+		for _, c := range n.children {
+			if c.doc.IsSecret() {
+				continue
+			}
+			if listed >= closesAt {
+				lost = append(lost, c.doc.Slug)
+			}
+			listed++
+		}
+		if closesAt <= 0 || len(lost) == 0 {
+			continue
+		}
+		l.warnf(n.path+".children_max", "ORDERED_CLOSES_EARLY",
+			"objective %q is done in order and closes after %d, so players can never reach %s; raise "+
+				"children_max, or omit children_min and children_max to require all of them",
+			n.doc.Slug, closesAt, strings.Join(lost, ", "))
+	}
 }
 
 // checkBandClosesFirst warns about a gated child whose keys are all held by its

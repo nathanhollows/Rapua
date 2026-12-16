@@ -38,9 +38,9 @@ var (
 	}
 	knownObjectiveDocFields = map[string]bool{
 		"id": true, "slug": true, "title": true, "description": true, "draft": true, "pass_through": true,
-		"secret": true, "depends": true, "proof": true, "reveal": true,
+		"secret": true, "depends": true, listProof: true, listReveal: true,
 		"routing": true, "children_min": true, "children_max": true,
-		"max_next": true, "finish_label": true, "children": true,
+		"max_next": true, "finish_label": true, listChildren: true,
 	}
 	// No "sets": only a block can set a variable, so what gates a player is
 	// always something they did rather than somewhere they stood.
