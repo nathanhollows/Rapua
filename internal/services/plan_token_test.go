@@ -11,7 +11,8 @@ import (
 
 func TestPlanToken_RoundTrips(t *testing.T) {
 	s := NewPlanTokenService([]byte("secret"))
-	claims := PlanClaims{TokenID: "t", QuestID: "q", ChangeHash: "d", ContentHash: "c", LastEdit: 98, AllowLive: true}
+	claims := PlanClaims{TokenID: "t", QuestID: "q", ChangeHash: "d", ContentHash: "c", LastEdit: 98, AllowLive: true,
+		Note: "Shorter clues | teams ran late"}
 
 	token, expires, err := s.Sign(claims)
 	require.NoError(t, err)

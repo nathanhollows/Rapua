@@ -1208,8 +1208,12 @@ li.nest-target > .objective-row::after {
 .history-pick { display: flex; flex: 1; min-width: 0; align-items: center; gap: .625rem; min-height: 40px; padding: 6px 0 6px 8px; border-radius: 10px; text-align: left; cursor: default; }
 .history-pick:focus-visible { outline: 2px solid var(--color-base-content); outline-offset: -2px; }
 .history-tile { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px solid transparent; border-radius: 8px; background: var(--k-tint); color: var(--k-ico); }
-/* Two lines at most: long objective names otherwise make one row three tall. */
-.history-say { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .875rem; font-weight: 600; line-height: 1.3; color: color-mix(in oklab, var(--color-base-content) 85%, transparent); }
+/* Two lines at most until picked: long objective names otherwise make one row three tall. */
+.history-words { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.history-say { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .875rem; font-weight: 600; line-height: 1.3; color: color-mix(in oklab, var(--color-base-content) 85%, transparent); }
+[aria-pressed="true"] .history-say { -webkit-line-clamp: none; overflow-wrap: anywhere; }
+.history-counts { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; font-weight: 600; color: var(--soft); }
+[aria-pressed="true"] .history-counts { white-space: normal; }
 .history-say b { font-weight: 800; color: var(--color-base-content); }
 
 .history-edit   { --k-tint: var(--tint-warning); --k-ico: var(--ico-warning); }
@@ -1219,7 +1223,7 @@ li.nest-target > .objective-row::after {
 /* Undone is no longer in effect, so the tile goes hollow, at full strength because Redo still works. */
 .history-undone .history-tile { background: transparent; border-style: dashed; border-color: var(--k-ico); }
 /* Blocked is the one dimmed state, lifted when picked so the reason reads. The slot stays bright: it is the way out. */
-.history-blocked:not(:has([aria-pressed="true"])) :is(.history-tile, .history-say) { opacity: .5; }
+.history-blocked:not(:has([aria-pressed="true"])) :is(.history-tile, .history-words) { opacity: .5; }
 
 /* One column holds the time, and the action takes its place on hover. The column
    has a fixed width, so the swap moves nothing. */

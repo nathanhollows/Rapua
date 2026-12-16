@@ -36,6 +36,8 @@ var (
 	ErrAPIObjectiveNotFound = errors.New("this game has no objective with that id or slug")
 	// ErrAPIOneChange is a change sent as neither edits nor a document, or both.
 	ErrAPIOneChange = errors.New("send the change as either edits or a whole document")
+	// ErrAPINoteTooLong is a note that would not fit a History row.
+	ErrAPINoteTooLong = fmt.Errorf("keep the note to %d characters", MaxPlanNote)
 	// ErrAPINameRequired is a template asked for with no name.
 	ErrAPINameRequired = errors.New("give the template a name")
 )
@@ -74,7 +76,7 @@ type GameAPIExporter interface {
 type GameAPIHistory interface {
 	Lock(questID string) func()
 	Record(ctx context.Context, questID, userID string) (bool, error)
-	RecordAs(ctx context.Context, questID, userID, via string) (*models.QuestEdit, error)
+	RecordAs(ctx context.Context, questID, userID, via, note string) (*models.QuestEdit, error)
 	RecordCreated(ctx context.Context, questID, userID, note string) error
 	Snapshot(ctx context.Context, questID string) (*game.GameDoc, string, error)
 	LatestID(ctx context.Context, questID string) (int64, error)

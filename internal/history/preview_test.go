@@ -249,6 +249,59 @@ func TestPreview_ManyThingsAreSixLinesAndACount(t *testing.T) {
 	assert.Len(t, got.Rows, 9, "every row is still marked, whatever is said")
 }
 
+func TestPreview_BlocksThatReadTheSameAreCounted(t *testing.T) {
+	var changes []game.Change
+	for i := range 3 {
+		unit, id := fmt.Sprintf("o%d", i), fmt.Sprintf("b%d", i)
+		changes = append(changes,
+			game.Change{Kind: game.ChangeBlockAdded, Unit: unit, BlockID: "new" + id, BlockType: "image"},
+			game.Change{Kind: game.ChangeBlockRemoved, Unit: unit, BlockID: "old" + id, BlockType: "choice"},
+			game.Change{
+				Kind: game.ChangeBlockField, Unit: unit, BlockID: id, BlockType: "choice",
+				Field: "points", Before: 10, After: 20,
+			},
+			game.Change{
+				Kind: game.ChangeBlocksReordered, Unit: unit, Context: game.ContextObjectiveProof,
+				Before: []string{"x", "y"}, After: []string{"y", "x"},
+			},
+			// The same objective's other list.
+			game.Change{
+				Kind: game.ChangeBlocksReordered, Unit: unit, Context: game.ContextObjectiveReveal,
+				Before: []string{"p", "q"}, After: []string{"q", "p"},
+			},
+		)
+	}
+
+	got := previewOf(stored(t, changes...), blockNames)
+
+	assert.Equal(t, []string{
+		"3 Image blocks are removed",
+		"3 Choice blocks come back",
+		"Points goes back to 10 on 3 Choice blocks",
+		"The blocks in 3 objectives go back to their old order",
+	}, got.Lines)
+}
+
+// The count under the cut is of changes, not of the lines that were cut.
+func TestPreview_TheRestCountsEveryBlock(t *testing.T) {
+	var changes []game.Change
+	for i := range maxPreviewLines {
+		changes = append(changes, game.Change{
+			Kind: game.ChangeField, Unit: fmt.Sprintf("o%d", i), UnitTitle: fmt.Sprintf("Objective %d", i),
+			Field: game.FieldRouting, Before: "ordered", After: "free_roam",
+		})
+	}
+	for i := range 4 {
+		changes = append(changes, game.Change{
+			Kind: game.ChangeBlockAdded, Unit: "o1", BlockID: fmt.Sprintf("b%d", i), BlockType: "image",
+		})
+	}
+
+	got := previewOf(stored(t, changes...), blockNames)
+
+	assert.Equal(t, "And 4 more", got.Lines[maxPreviewLines])
+}
+
 func TestPreview_NothingToUndoIsEmpty(t *testing.T) {
 	got := previewOf(nil, blockNames)
 

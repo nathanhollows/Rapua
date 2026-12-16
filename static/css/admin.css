@@ -9547,10 +9547,14 @@ li.nest-target > .objective-row::after {
   background: var(--k-tint);
   color: var(--k-ico);
 }
-.history-say {
-  display: -webkit-box;
+.history-words {
+  display: grid;
   flex: 1;
   min-width: 0;
+  gap: 2px;
+}
+.history-say {
+  display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -9561,6 +9565,21 @@ li.nest-target > .objective-row::after {
   @supports (color: color-mix(in lab, red, red)) {
     color: color-mix(in oklab, var(--color-base-content) 85%, transparent);
   }
+}
+[aria-pressed="true"] .history-say {
+  -webkit-line-clamp: none;
+  overflow-wrap: anywhere;
+}
+.history-counts {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--soft);
+}
+[aria-pressed="true"] .history-counts {
+  white-space: normal;
 }
 .history-say b {
   font-weight: 800;
@@ -9587,7 +9606,7 @@ li.nest-target > .objective-row::after {
   border-style: dashed;
   border-color: var(--k-ico);
 }
-.history-blocked:not(:has([aria-pressed="true"])) :is(.history-tile, .history-say) {
+.history-blocked:not(:has([aria-pressed="true"])) :is(.history-tile, .history-words) {
   opacity: .5;
 }
 .history-slot {

@@ -55,7 +55,9 @@ type Entry struct {
 	Opaque bool
 	Undoes *int64
 	// Via names the API token behind a bulk change.
-	Via    string
+	Via string
+	// Note is what the maker of a bulk change said it was for.
+	Note   string
 	Undone bool
 	// State is "undone", "redone" or empty.
 	State   string
@@ -263,7 +265,7 @@ func (s *Service) EnsureBaseline(ctx context.Context, questID, userID string) er
 
 // Record reports whether anything changed. The caller holds the quest's lock.
 func (s *Service) Record(ctx context.Context, questID, userID string) (bool, error) {
-	edit, err := s.recordAs(ctx, questID, userID, "")
+	edit, err := s.recordAs(ctx, questID, userID, "", "")
 	return edit != nil, err
 }
 
@@ -271,11 +273,11 @@ func (s *Service) Record(ctx context.Context, questID, userID string) (bool, err
 // never stacks or merges, so it is undone whole. The caller holds the quest's
 // lock, and records first so no earlier edit is swept into the bulk change. It
 // returns nil when nothing changed.
-func (s *Service) RecordAs(ctx context.Context, questID, userID, via string) (*models.QuestEdit, error) {
-	return s.recordAs(ctx, questID, userID, via)
+func (s *Service) RecordAs(ctx context.Context, questID, userID, via, note string) (*models.QuestEdit, error) {
+	return s.recordAs(ctx, questID, userID, via, note)
 }
 
-func (s *Service) recordAs(ctx context.Context, questID, userID, via string) (*models.QuestEdit, error) {
+func (s *Service) recordAs(ctx context.Context, questID, userID, via, note string) (*models.QuestEdit, error) {
 	snap, err := s.capture(ctx, questID)
 	if err != nil {
 		return nil, err
@@ -297,7 +299,12 @@ func (s *Service) recordAs(ctx context.Context, questID, userID, via string) (*m
 		s.logger.WarnContext(ctx, "history: the recorded document is unreadable", "quest_id", questID, "error", err)
 		return s.store(ctx, questID, userID, snap, nil, NoteStarts, nil, via)
 	}
-	return s.store(ctx, questID, userID, snap, game.Diff(previous, snap.doc), "", nil, via)
+	changes := game.Diff(previous, snap.doc)
+	if len(changes) == 0 {
+		// A note on an entry without changes marks where the log begins.
+		note = ""
+	}
+	return s.store(ctx, questID, userID, snap, changes, note, nil, via)
 }
 
 func (s *Service) RecordCreated(ctx context.Context, questID, userID, note string) error {

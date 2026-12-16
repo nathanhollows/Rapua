@@ -30,7 +30,7 @@ type GameService interface {
 	CreateGame(ctx context.Context, p services.Principal, doc *game.GameDoc) (*services.CreatedGame, error)
 	SaveAsTemplate(ctx context.Context, p services.Principal, questID, name string) (*services.GameSummary, error)
 	PlanUpdate(
-		ctx context.Context, p services.Principal, questID string, change services.GameChange, allowLive bool,
+		ctx context.Context, p services.Principal, questID string, change services.GameChange, opts services.PlanOptions,
 	) (*services.Plan, error)
 	ApplyUpdate(
 		ctx context.Context, p services.Principal, questID string, change services.GameChange, planToken string,
@@ -198,6 +198,7 @@ type planRequest struct {
 	Document  json.RawMessage `json:"document"`
 	Edits     json.RawMessage `json:"edits"`
 	AllowLive bool            `json:"allow_live"`
+	Note      string          `json:"note"`
 }
 
 // planUpdate answers 200 even with blockers: a plan that says no is still a plan.
@@ -210,7 +211,8 @@ func (h *Handler) planUpdate(w http.ResponseWriter, r *http.Request, p services.
 	if !ok {
 		return
 	}
-	plan, err := h.games.PlanUpdate(r.Context(), p, chi.URLParam(r, "id"), change, req.AllowLive)
+	plan, err := h.games.PlanUpdate(r.Context(), p, chi.URLParam(r, "id"), change,
+		services.PlanOptions{AllowLive: req.AllowLive, Note: req.Note})
 	if err != nil {
 		h.serviceError(w, r, err)
 		return
@@ -266,7 +268,7 @@ func sent(raw json.RawMessage) bool { return len(raw) > 0 && string(raw) != "nul
 
 func (h *Handler) document(w http.ResponseWriter, r *http.Request, raw json.RawMessage) (*game.GameDoc, bool) {
 	if !sent(raw) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "Send a game document.")
+		writeError(w, http.StatusBadRequest, codeInvalidRequest, "Send a game document.")
 		return nil, false
 	}
 	doc, err := services.DecodeGameDoc(raw)
@@ -296,7 +298,10 @@ func readJSON(w http.ResponseWriter, r *http.Request, into any) bool {
 	return true
 }
 
-const codeForbiddenScope = "forbidden_scope"
+const (
+	codeForbiddenScope = "forbidden_scope"
+	codeInvalidRequest = "invalid_request"
+)
 
 // expected lists the errors a caller caused and can act on, so their message is safe to show.
 //
@@ -313,8 +318,9 @@ var expected = []struct {
 	{services.ErrAPIOnlyLiveScope, http.StatusForbidden, codeForbiddenScope},
 	{services.ErrAPITemplate, http.StatusForbidden, "template"},
 	{services.ErrAPIObjectiveNotFound, http.StatusNotFound, "not_found"},
-	{services.ErrAPIOneChange, http.StatusBadRequest, "invalid_request"},
-	{services.ErrAPINameRequired, http.StatusBadRequest, "invalid_request"},
+	{services.ErrAPIOneChange, http.StatusBadRequest, codeInvalidRequest},
+	{services.ErrAPINoteTooLong, http.StatusBadRequest, codeInvalidRequest},
+	{services.ErrAPINameRequired, http.StatusBadRequest, codeInvalidRequest},
 	{services.ErrPlanInvalid, http.StatusConflict, "plan_invalid"},
 	{services.ErrPlanExpired, http.StatusConflict, "plan_expired"},
 	{services.ErrPlanStale, http.StatusConflict, "plan_stale"},

@@ -76,6 +76,7 @@ func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
 				entry.key = stackKey(changes)
 			}
 			if summary := bulkSummary(changes); entry.Via != "" && summary != "" {
+				entry.Note = edits[i].Note
 				entry.Name, entry.Summary = bulkPrefix+entry.Via, summary
 				entry.Sentence = bulkPrefix + quoted(entry.Via) + ": " + lowerFirst(summary)
 			}
@@ -108,7 +109,7 @@ func (s *Service) List(ctx context.Context, questID, objectiveID string) ([]Entr
 		}
 		if len(row.Units) > 1 || row.Via != "" {
 			part := changesOf(row.net, objectiveID)
-			described := describeChanges(part, blocks.NameForType)
+			described := describePart(part, row.net, blocks.NameForType)
 			row.Name, row.Summary, row.Units = described.Name, described.Summary, described.Units
 			row.Sentence = described.Sentence
 			row.Preview = Preview{}
@@ -389,11 +390,14 @@ func undoSummary(row *Entry, byID map[int64]*Entry) (string, string) {
 
 func (e *Entry) IsUndo() bool { return e.Undoes != nil }
 
-// Lead is the change a row's icon stands for. An empty kind means the row
+// Lead is the change a row's icon stands for. A moved block leads as a move. An empty kind means the row
 // changed nothing it can describe.
 func (e *Entry) Lead() (game.ChangeKind, string) {
 	if len(e.net) == 0 {
 		return "", ""
+	}
+	if movesOf(e.net)[e.net[0].BlockID] != nil {
+		return game.ChangeObjectiveMoved, ""
 	}
 	return e.net[0].Kind, e.net[0].Field
 }

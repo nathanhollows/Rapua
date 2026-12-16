@@ -1,6 +1,8 @@
 package templates
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -500,4 +502,17 @@ func TestSystemPageEditor_CarriesTheScriptThatAnswersAToastUndo(t *testing.T) {
 	page := renderComponent(t, SystemPageEditor(services.QuestLint{}, "", EditPageData{PageType: "start"}))
 
 	assert.Contains(t, page, "history-undone")
+}
+
+func TestHistory_ABulkChangeLeadsWithItsNoteAsPlainText(t *testing.T) {
+	var page bytes.Buffer
+	require.NoError(t, HistoryList([]HistoryRow{{
+		Summary: "10 blocks added", Text: "Bulk change via “Claude”: 10 blocks added",
+		Via: "Claude", Note: "Added <a href=x>photos</a> to “The pier”", At: time.Now(),
+	}}, false).Render(context.Background(), &page))
+
+	html := page.String()
+	assert.Contains(t, html, "<b>Claude</b>: Added &lt;a href=x&gt;photos&lt;/a&gt; to “The pier”")
+	assert.Contains(t, html, `<span class="history-counts">10 blocks added</span>`)
+	assert.NotContains(t, html, "Bulk change via")
 }

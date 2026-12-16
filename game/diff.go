@@ -72,6 +72,10 @@ type Change struct {
 
 	Inside int `json:"inside,omitempty"`
 
+	// Edited marks a block whose content changed as it moved, which has no field
+	// changes of its own.
+	Edited bool `json:"edited,omitempty"`
+
 	// Snapshot is the only record of removed content.
 	Snapshot json.RawMessage `json:"snapshot,omitempty"`
 }
@@ -476,7 +480,7 @@ func diffBlocks(oldIdx, newIdx *docIndex) []Change {
 				continue
 			}
 			if ownerPresent(oldIdx, newIdx, ref.owner) {
-				changes = append(changes, blockChange(ChangeBlockAdded, newIdx, id, ref))
+				changes = append(changes, blockArrived(oldIdx, newIdx, id, ref))
 			}
 		}
 	}
@@ -489,13 +493,42 @@ func diffBlocks(oldIdx, newIdx *docIndex) []Change {
 				continue
 			}
 			if ownerPresent(oldIdx, newIdx, ref.owner) {
-				changes = append(changes, blockChange(ChangeBlockRemoved, oldIdx, id, ref))
+				changes = append(changes, blockLeft(oldIdx, newIdx, id, ref))
 			}
 		}
 	}
 
 	changes = append(changes, diffBlockOrder(oldIdx, newIdx)...)
 	return changes
+}
+
+// blockArrived names the old objective only when that went too: its removal then
+// covers the block's, and nothing else would say the block had moved.
+func blockArrived(oldIdx, newIdx *docIndex, id string, ref blockRef) Change {
+	change := blockChange(ChangeBlockAdded, newIdx, id, ref)
+	old, existed := oldIdx.blocks[id]
+	if !existed {
+		return change
+	}
+	change.Edited = !reflect.DeepEqual(old.doc, ref.doc)
+	if !ownerPresent(oldIdx, newIdx, old.owner) {
+		change.FromParent, change.FromParentTitle = old.owner, oldIdx.title(old.owner)
+	}
+	return change
+}
+
+// blockLeft is blockArrived for the other end, where the new objective was added.
+func blockLeft(oldIdx, newIdx *docIndex, id string, ref blockRef) Change {
+	change := blockChange(ChangeBlockRemoved, oldIdx, id, ref)
+	next, exists := newIdx.blocks[id]
+	if !exists {
+		return change
+	}
+	change.Edited = !reflect.DeepEqual(ref.doc, next.doc)
+	if !ownerPresent(oldIdx, newIdx, next.owner) {
+		change.ToParent, change.ToParentTitle = next.owner, newIdx.title(next.owner)
+	}
+	return change
 }
 
 func blockChange(kind ChangeKind, idx *docIndex, id string, ref blockRef) Change {

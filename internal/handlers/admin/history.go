@@ -99,6 +99,7 @@ func historyRow(entry *history.Entry, objective bool) templates.HistoryRow {
 	row.Tone, row.Icon = historyMark(entry.Lead())
 	if entry.Via != "" {
 		row.Tone, row.Icon = "edit", "layers"
+		row.Via, row.Note = entry.Via, entry.Note
 	}
 	switch entry.State {
 	case "undone":

@@ -48,7 +48,7 @@ func (f planFixture) plan(t *testing.T, doc *game.GameDoc) *services.Plan {
 		f.editor,
 		f.questID,
 		services.GameChange{Document: doc},
-		false,
+		services.PlanOptions{},
 	)
 	require.NoError(t, err)
 	return plan
@@ -263,7 +263,13 @@ func TestPlan_ARunningGameNeedsToBeAskedFor(t *testing.T) {
 	require.Len(t, plan.Blockers, 1)
 	assert.Empty(t, plan.PlanToken)
 
-	asked, err := f.games.PlanUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, true)
+	asked, err := f.games.PlanUpdate(
+		ctx,
+		f.editor,
+		f.questID,
+		services.GameChange{Document: doc},
+		services.PlanOptions{AllowLive: true},
+	)
 	require.NoError(t, err)
 	assert.Empty(t, asked.Blockers)
 	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, asked.PlanToken)
@@ -275,7 +281,13 @@ func TestApply_AskingIsNotEnoughToChangeARunningGame(t *testing.T) {
 	ctx := context.Background()
 	doc := f.doc(t)
 	doc.Structure.Children[0].Title = "Pick a heron"
-	asked, err := f.games.PlanUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, true)
+	asked, err := f.games.PlanUpdate(
+		ctx,
+		f.editor,
+		f.questID,
+		services.GameChange{Document: doc},
+		services.PlanOptions{AllowLive: true},
+	)
 	require.NoError(t, err)
 	require.NotEmpty(t, asked.PlanToken)
 
@@ -283,7 +295,13 @@ func TestApply_AskingIsNotEnoughToChangeARunningGame(t *testing.T) {
 
 	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, asked.PlanToken)
 	require.ErrorIs(t, err, services.ErrAPILiveScope, "it started after the plan")
-	_, err = f.games.PlanUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, true)
+	_, err = f.games.PlanUpdate(
+		ctx,
+		f.editor,
+		f.questID,
+		services.GameChange{Document: doc},
+		services.PlanOptions{AllowLive: true},
+	)
 	require.ErrorIs(t, err, services.ErrAPILiveScope)
 	assert.Equal(t, "Pick a bird", f.doc(t).Structure.Children[0].Title)
 }
@@ -317,7 +335,13 @@ func TestScopes_EachAllowsOneThing(t *testing.T) {
 		return errors.Join(listErr, errors.New("none listed"))
 	}
 	change := func(p services.Principal, questID string, doc *game.GameDoc) error {
-		plan, planErr := f.games.PlanUpdate(ctx, p, questID, services.GameChange{Document: doc}, true)
+		plan, planErr := f.games.PlanUpdate(
+			ctx,
+			p,
+			questID,
+			services.GameChange{Document: doc},
+			services.PlanOptions{AllowLive: true},
+		)
 		if planErr != nil {
 			return planErr
 		}
@@ -382,7 +406,7 @@ func TestPlan_NeedsTheUpdatePermission(t *testing.T) {
 		reader,
 		f.questID,
 		services.GameChange{Document: f.doc(t)},
-		false,
+		services.PlanOptions{},
 	)
 
 	require.ErrorIs(t, err, services.ErrAPIScope)
@@ -431,7 +455,7 @@ func TestSaveAsTemplate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, doc.Structure.Children, 1)
 
-	_, err = f.games.PlanUpdate(ctx, f.editor, template.ID, services.GameChange{Document: doc}, false)
+	_, err = f.games.PlanUpdate(ctx, f.editor, template.ID, services.GameChange{Document: doc}, services.PlanOptions{})
 	require.ErrorIs(t, err, services.ErrAPITemplate, "the API never changes a template")
 }
 
@@ -603,7 +627,7 @@ func TestApply_AnUndoneChangeIsNotAppliedAgain(t *testing.T) {
 // forgetful writes nothing down, as a database that fills up mid-apply would.
 type forgetful struct{ services.GameAPIHistory }
 
-func (forgetful) RecordAs(context.Context, string, string, string) (*models.QuestEdit, error) {
+func (forgetful) RecordAs(context.Context, string, string, string, string) (*models.QuestEdit, error) {
 	return nil, errors.New("database or disk is full")
 }
 
@@ -627,6 +651,6 @@ func TestApply_AChangeThatWasMadeIsReported(t *testing.T) {
 	require.NoError(t, err, "an error would make the caller retry a change that was made")
 	assert.Zero(t, applied.HistoryEntryID)
 	assert.Equal(t, plan.Changes, applied.Changes)
-	assert.Contains(t, applied.Note, "could not be recorded")
+	assert.Contains(t, applied.Warning, "could not be recorded")
 	assert.Equal(t, "Pick a heron", f.doc(t).Structure.Children[0].Title)
 }

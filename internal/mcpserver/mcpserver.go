@@ -27,7 +27,7 @@ const instructions = `Rapua builds location-based quest games. Each game is a JS
 
 To change a game:
 1. get_outline for its structure, settings and ids, then get_objective for the objectives you will change. get_game returns everything, and is large.
-2. plan_update with edits: a list of small changes, made in order, that leave everything else alone. The plan lists each change, what it would cost players, and anything blocking it.
+2. plan_update with edits: a list of small changes, made in order, that leave everything else alone. Always add a note saying what the change does and why, in plain words and at most 200 characters, such as "Shortened the harbour clues, because teams were running out of time". History shows it beside the change, where counts alone would not say what happened. The plan lists each change, what it would cost players, and anything blocking it.
 3. Show the plan to the person. Get their explicit go-ahead before applying anything that removes content or touches a game that is running: changes reach players straight away.
 4. apply_update with the same edits and the plan_token. A plan expires after 30 minutes, and is refused if the game changed since.
 
@@ -172,6 +172,7 @@ type planInput struct {
 	Edits     []game.Edit    `json:"edits,omitempty"      jsonschema:"changes to make in order, leaving the rest of the game alone"`
 	Document  map[string]any `json:"document,omitempty"   jsonschema:"instead of edits: the whole game document, edited from get_game"`
 	AllowLive bool           `json:"allow_live,omitempty" jsonschema:"plan a change to a running game; ask the person first"`
+	Note      string         `json:"note,omitempty"       jsonschema:"what this change does and why, in plain words for the person reading the game's History; at most 200 characters"`
 }
 
 type applyInput struct {
@@ -266,7 +267,8 @@ func (t tools) planUpdate(ctx context.Context, _ *mcp.CallToolRequest, in planIn
 	if err != nil {
 		return nil, nil, err
 	}
-	plan, err := t.games.PlanUpdate(ctx, t.p, in.GameID, change, in.AllowLive)
+	plan, err := t.games.PlanUpdate(ctx, t.p, in.GameID, change,
+		services.PlanOptions{AllowLive: in.AllowLive, Note: in.Note})
 	if err != nil {
 		return nil, nil, t.fail(err)
 	}

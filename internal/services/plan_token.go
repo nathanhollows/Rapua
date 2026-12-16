@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	planTokenVersion = "v2"
+	planTokenVersion = "v3"
 	planTokenTTL     = 30 * time.Minute
-	planTokenFields  = 8
+	planTokenFields  = 9
 )
 
 var (
@@ -42,7 +42,9 @@ type PlanClaims struct {
 	ContentHash string
 	LastEdit    int64
 	AllowLive   bool
-	Expires     time.Time
+	// Note goes into the History entry, so it is fixed when the change is planned.
+	Note    string
+	Expires time.Time
 }
 
 // PlanTokenService signs plans so apply can trust one without storing it.
@@ -76,6 +78,7 @@ func (s *PlanTokenService) Sign(claims PlanClaims) (string, time.Time, error) {
 	payload := strings.Join([]string{
 		planTokenVersion, claims.TokenID, claims.QuestID, claims.ChangeHash, claims.ContentHash, allow,
 		strconv.FormatInt(expires.Unix(), 10), strconv.FormatInt(claims.LastEdit, 10),
+		claims.Note,
 	}, "|")
 	token := base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + s.sign(payload)
 	return token, expires, nil
@@ -100,7 +103,8 @@ func (s *PlanTokenService) Verify(token string) (PlanClaims, error) {
 		return PlanClaims{}, ErrPlanInvalid
 	}
 
-	parts := strings.Split(payload, "|")
+	// The note comes last, and may hold the separator.
+	parts := strings.SplitN(payload, "|", planTokenFields)
 	if len(parts) != planTokenFields || parts[0] != planTokenVersion {
 		return PlanClaims{}, ErrPlanInvalid
 	}
@@ -114,7 +118,7 @@ func (s *PlanTokenService) Verify(token string) (PlanClaims, error) {
 	}
 	claims := PlanClaims{
 		TokenID: parts[1], QuestID: parts[2], ChangeHash: parts[3], ContentHash: parts[4],
-		LastEdit: lastEdit, AllowLive: parts[5] == "1", Expires: time.Unix(expiry, 0).UTC(),
+		LastEdit: lastEdit, AllowLive: parts[5] == "1", Note: parts[8], Expires: time.Unix(expiry, 0).UTC(),
 	}
 	if !s.now().Before(claims.Expires) {
 		return PlanClaims{}, ErrPlanExpired

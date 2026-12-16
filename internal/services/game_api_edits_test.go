@@ -2,12 +2,14 @@ package services_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
+	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,7 +19,7 @@ func (f planFixture) edit(t *testing.T, edits ...game.Edit) (*services.Plan, *ga
 	t.Helper()
 	ctx := context.Background()
 	change := services.GameChange{Edits: edits}
-	plan, err := f.games.PlanUpdate(ctx, f.editor, f.questID, change, false)
+	plan, err := f.games.PlanUpdate(ctx, f.editor, f.questID, change, services.PlanOptions{})
 	require.NoError(t, err)
 	require.NotEmpty(t, plan.PlanToken, plan.Blockers)
 	applied, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, change, plan.PlanToken)
@@ -85,7 +87,7 @@ func TestEdits_SayWhichOneIsWrong(t *testing.T) {
 	_, err := f.games.PlanUpdate(context.Background(), f.editor, f.questID, services.GameChange{Edits: []game.Edit{
 		{Op: game.EditSet, Target: "bird", Fields: map[string]any{"title": "Heron"}},
 		{Op: game.EditRemove, Target: "heron"},
-	}}, false)
+	}}, services.PlanOptions{})
 
 	var invalid *services.InvalidDocumentError
 	require.ErrorAs(t, err, &invalid)
@@ -97,7 +99,7 @@ func TestEdits_LintStillBlocks(t *testing.T) {
 	f := setupPlan(t)
 	plan, err := f.games.PlanUpdate(context.Background(), f.editor, f.questID, services.GameChange{Edits: []game.Edit{
 		{Op: game.EditSet, Target: "bird", Fields: map[string]any{"slug": nil}},
-	}}, false)
+	}}, services.PlanOptions{})
 	require.NoError(t, err)
 	assert.NotEmpty(t, plan.Blockers)
 	assert.Empty(t, plan.PlanToken)
@@ -111,17 +113,17 @@ func TestEdits_ApplyOnlyWhatWasPlanned(t *testing.T) {
 			{Op: game.EditSet, Target: "bird", Fields: map[string]any{"title": title}},
 		}}
 	}
-	plan, err := f.games.PlanUpdate(ctx, f.editor, f.questID, rename("Heron"), false)
+	plan, err := f.games.PlanUpdate(ctx, f.editor, f.questID, rename("Heron"), services.PlanOptions{})
 	require.NoError(t, err)
 
 	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, rename("Duck"), plan.PlanToken)
 	require.ErrorIs(t, err, services.ErrPlanInvalid)
 
-	_, err = f.games.PlanUpdate(ctx, f.editor, f.questID, services.GameChange{}, false)
+	_, err = f.games.PlanUpdate(ctx, f.editor, f.questID, services.GameChange{}, services.PlanOptions{})
 	require.ErrorIs(t, err, services.ErrAPIOneChange)
 	both := rename("Duck")
 	both.Document = f.doc(t)
-	_, err = f.games.PlanUpdate(ctx, f.editor, f.questID, both, false)
+	_, err = f.games.PlanUpdate(ctx, f.editor, f.questID, both, services.PlanOptions{})
 	require.ErrorIs(t, err, services.ErrAPIOneChange)
 }
 
@@ -165,9 +167,78 @@ func TestEdits_RemovingWhatOpensAnotherObjectiveIsABlocker(t *testing.T) {
 	for _, target := range []string{"bird", blockID} {
 		plan, err := f.games.PlanUpdate(context.Background(), f.editor, f.questID, services.GameChange{
 			Edits: []game.Edit{{Op: game.EditRemove, Target: target}},
-		}, false)
+		}, services.PlanOptions{})
 		require.NoError(t, err)
 		assert.Contains(t, strings.Join(plan.Blockers, " "), "UNDEFINED_VAR", "nothing would ever open the vault")
 		assert.Empty(t, plan.PlanToken)
 	}
+}
+
+func TestPlanNote_ReachesHistory(t *testing.T) {
+	f := setupPlan(t)
+	ctx := context.Background()
+	change := services.GameChange{Edits: []game.Edit{
+		{Op: game.EditSet, Target: "bird", Fields: map[string]any{"title": "Heron"}},
+	}}
+	plan, err := f.games.PlanUpdate(ctx, f.editor, f.questID, change, services.PlanOptions{
+		Note: "  Renamed the bird,\n\tas <b>parrots</b> | are \u202e gone 👩\u200d👧 می\u200cروم",
+	})
+	require.NoError(t, err)
+	applied, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, change, plan.PlanToken)
+	require.NoError(t, err)
+
+	var edit models.QuestEdit
+	require.NoError(t, f.dbc.NewSelect().Model(&edit).Where("id = ?", applied.HistoryEntryID).Scan(ctx))
+	assert.Equal(
+		t,
+		"Renamed the bird, as <b>parrots</b> | are gone 👩\u200d👧 می\u200cروم",
+		edit.Note,
+		"one line of plain text",
+	)
+}
+
+func TestPlanNote_HasALimit(t *testing.T) {
+	f := setupPlan(t)
+	plan := func(length int) error {
+		_, err := f.games.PlanUpdate(context.Background(), f.editor, f.questID, services.GameChange{Edits: []game.Edit{
+			{Op: game.EditSet, Target: "bird", Fields: map[string]any{"title": "Heron"}},
+		}}, services.PlanOptions{Note: strings.Repeat("ā", length)})
+		return err
+	}
+	require.NoError(t, plan(services.MaxPlanNote), "characters, not bytes")
+	require.ErrorIs(t, plan(services.MaxPlanNote+1), services.ErrAPINoteTooLong)
+}
+
+func TestPlanNote_IsAskedForOnALargePlan(t *testing.T) {
+	f := setupPlan(t)
+	warnings := func(stops int, note string) string {
+		var edits []game.Edit
+		for i := range stops {
+			edits = append(edits, game.Edit{Op: game.EditAdd, After: "bird", Objective: map[string]any{
+				"slug": fmt.Sprintf("stop-%d", i), "title": fmt.Sprintf("Stop %d", i),
+			}})
+		}
+		plan, err := f.games.PlanUpdate(context.Background(), f.editor, f.questID,
+			services.GameChange{Edits: edits}, services.PlanOptions{Note: note})
+		require.NoError(t, err)
+		return strings.Join(plan.Warnings, " ")
+	}
+	assert.Contains(t, warnings(6, ""), "has no note")
+	assert.NotContains(t, warnings(6, "More stops"), "has no note")
+	assert.NotContains(t, warnings(1, ""), "has no note")
+}
+
+func TestPlanNote_IsAskedForHoweverFewLinesSayIt(t *testing.T) {
+	f := setupPlan(t)
+	var edits []game.Edit
+	for range 20 {
+		edits = append(edits, game.Edit{
+			Op: game.EditAdd, Into: "bird", List: "reveal", Block: map[string]any{"type": "text", "content": "Hi"},
+		})
+	}
+	plan, err := f.games.PlanUpdate(context.Background(), f.editor, f.questID,
+		services.GameChange{Edits: edits}, services.PlanOptions{Note: "\u200d"})
+	require.NoError(t, err)
+	assert.Less(t, len(plan.Changes), 5, "blocks alike share a line")
+	assert.Contains(t, strings.Join(plan.Warnings, " "), "has no note", "nor does an invisible note count")
 }

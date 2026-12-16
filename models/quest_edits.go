@@ -26,7 +26,8 @@ type QuestEdit struct {
 	// the run's first step, so what was tried is still known, and the history
 	// leaves it out as there is nothing to undo.
 	Abandoned bool `bun:"abandoned,notnull,default:false"`
-	// Note describes an entry with no changes.
+	// Note describes an entry with no changes, or says in its author's words what
+	// a bulk change was for.
 	Note string `bun:"note,notnull,type:varchar(255)"`
 	// Via names the API token that made a bulk change. Such an entry never
 	// stacks or merges, so it is undone whole.

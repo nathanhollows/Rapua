@@ -20,7 +20,7 @@ func (h *historyHarness) apply(change func(doc *game.GameDoc)) *models.QuestEdit
 	_, err := h.history.Record(ctx, h.questID, h.userID)
 	require.NoError(h.t, err)
 	h.edit(change)
-	edit, err := h.history.RecordAs(ctx, h.questID, h.userID, "Claude")
+	edit, err := h.history.RecordAs(ctx, h.questID, h.userID, "Claude", "Birds are easier to find")
 	require.NoError(h.t, err)
 	return edit
 }
@@ -45,6 +45,9 @@ func TestBulk_AnUnrecordedHumanEditIsNotSweptIn(t *testing.T) {
 	assert.Equal(t, "Bulk change via Claude", rows[0].Name)
 	assert.Equal(t, "1 objective edited", rows[0].Summary)
 	assert.Equal(t, "Bulk change via “Claude”: 1 objective edited", rows[0].Sentence)
+	assert.Equal(t, "Birds are easier to find", rows[0].Note)
+	assert.Empty(t, rows[1].Note)
+	assert.False(t, rows[0].Origin, "only a note without changes marks where the log begins")
 	assert.Equal(t, "Renamed it to “Pick a heron”", rows[1].Summary, "the human's edit has its own row")
 	assert.Len(t, rows[0].Edits, 1, "nothing of the human's is in the bulk change")
 }

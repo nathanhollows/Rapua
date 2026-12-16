@@ -65,8 +65,7 @@ func (t *tally) phrases(noun string) []string {
 // counts a bulk change is listed by, and one line per change naming what it
 // touches. The drawer's own lines say what undoing does, so they cannot serve.
 func (s *Service) Describe(changes []game.Change) (string, []string) {
-	_, titles := unitsOf(changes)
-	words := &wording{explicit: true, blockName: blocks.NameForType, titles: titles}
+	words := &wording{explicit: true, blockName: blocks.NameForType, moves: movesOf(changes)}
 	lines := phrasesOf(changes, words)
 	for i := range lines {
 		lines[i] = capitalise(lines[i])
@@ -78,9 +77,17 @@ func (s *Service) Describe(changes []game.Change) (string, []string) {
 // large to say in a sentence. The row opens to one line per change.
 func bulkSummary(changes []game.Change) string {
 	objectives, blocks := newTally(), newTally()
+	moves := movesOf(changes)
 	settings := false
 	for i := range changes {
 		change := &changes[i]
+		if move := moves[change.BlockID]; move != nil {
+			blocks.moved[change.BlockID] = true
+			if move.edited {
+				blocks.edited[change.BlockID] = true
+			}
+			continue
+		}
 		switch change.Kind {
 		case game.ChangeSetting:
 			settings = true

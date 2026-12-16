@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
@@ -37,7 +39,7 @@ type PlanDamage struct {
 	Live                      bool   `json:"live"`
 	Runs                      int    `json:"runs"`
 	RunsWithProgressOnRemoved int    `json:"runs_with_progress_on_removed"`
-	Note                      string `json:"note"`
+	Undo                      string `json:"undo"`
 }
 
 // Applied is a plan carried out.
@@ -45,7 +47,9 @@ type Applied struct {
 	HistoryEntryID int64    `json:"history_entry_id,omitempty"`
 	Summary        string   `json:"summary"`
 	Changes        []string `json:"changes"`
-	Note           string   `json:"note"`
+	Undo           string   `json:"undo,omitempty"`
+	// Warning is set when the change was made but History could not record it.
+	Warning string `json:"warning,omitempty"`
 }
 
 // CreateGame makes a game from a document. Nothing is lost by it, so it needs
@@ -111,13 +115,31 @@ func (s *GameAPIService) SaveAsTemplate(
 	return &GameSummary{ID: template.ID, Name: template.Name, Template: true}, nil
 }
 
+// MaxPlanNote is in characters. The column holds 255.
+const MaxPlanNote = 200
+
+// largePlan is how many objectives and blocks changed are too many to make sense of without a note.
+const largePlan = 5
+
+// PlanOptions are what a plan carries besides the change.
+type PlanOptions struct {
+	// AllowLive asks to change a running game.
+	AllowLive bool
+	// Note says what the change does and why, for the person reading History.
+	Note string
+}
+
 // PlanUpdate works out a change against the game as it is now and says what it
 // would do. Only a plan without blockers is signed.
 func (s *GameAPIService) PlanUpdate(
-	ctx context.Context, p Principal, questID string, change GameChange, allowLive bool,
+	ctx context.Context, p Principal, questID string, change GameChange, opts PlanOptions,
 ) (*Plan, error) {
 	if err := change.check(); err != nil {
 		return nil, err
+	}
+	note := plainLine(opts.Note)
+	if utf8.RuneCountInString(note) > MaxPlanNote {
+		return nil, ErrAPINoteTooLong
 	}
 	quest, err := s.changeable(ctx, p, questID)
 	if err != nil {
@@ -159,7 +181,7 @@ func (s *GameAPIService) PlanUpdate(
 	if err = s.measure(ctx, quest, currentIdx, workIdx, plan); err != nil {
 		return nil, err
 	}
-	if plan.Damage.Live && !allowLive {
+	if plan.Damage.Live && !opts.AllowLive {
 		plan.Blockers = append(plan.Blockers, capitalise(ErrAPILiveGame))
 	}
 
@@ -174,23 +196,75 @@ func (s *GameAPIService) PlanUpdate(
 		return plan, nil
 	}
 	plan.Summary, plan.Changes = s.history.Describe(changes)
+	if touched := thingsChanged(changes); note == "" && touched >= largePlan {
+		plan.Warnings = append(plan.Warnings, fmt.Sprintf("This plan changes %d objectives and blocks and has no "+
+			"note. Plan it again with a note saying what it does and why, which the game's History will lead with.",
+			touched))
+	}
 
 	if len(plan.Blockers) > 0 {
 		return plan, nil
 	}
-	changeHash, err := change.hash()
-	if err != nil {
-		return nil, err
-	}
-	token, expires, err := s.plans.Sign(PlanClaims{
-		TokenID: p.Token.ID, QuestID: questID, ChangeHash: changeHash, ContentHash: contentHash,
-		LastEdit: lastEdit, AllowLive: allowLive,
+	return plan, s.sign(plan, change, PlanClaims{
+		TokenID: p.Token.ID, QuestID: questID, ContentHash: contentHash,
+		LastEdit: lastEdit, AllowLive: opts.AllowLive, Note: note,
 	})
+}
+
+func (s *GameAPIService) sign(plan *Plan, change GameChange, claims PlanClaims) error {
+	var err error
+	if claims.ChangeHash, err = change.hash(); err != nil {
+		return err
+	}
+	token, expires, err := s.plans.Sign(claims)
 	if err != nil {
-		return nil, fmt.Errorf("signing the plan: %w", err)
+		return fmt.Errorf("signing the plan: %w", err)
 	}
 	plan.PlanToken, plan.ExpiresAt = token, &expires
-	return plan, nil
+	return nil
+}
+
+// plainLine makes one line of plain text: a History row has no room for
+// paragraphs, and unseen characters could disguise or reorder what it says.
+// The two joiners stay, as emoji and some scripts are misspelt without them.
+func plainLine(text string) string {
+	const zeroWidthNonJoiner, zeroWidthJoiner = '\u200c', '\u200d'
+	visible := false
+	line := strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case unicode.IsGraphic(r):
+			visible = true
+			return r
+		case r == zeroWidthNonJoiner, r == zeroWidthJoiner:
+			return r
+		}
+		return -1
+	}, text)
+	if !visible {
+		return ""
+	}
+	return strings.Join(strings.Fields(line), " ")
+}
+
+// thingsChanged counts objectives and blocks, not lines of the summary, which
+// gives any number of blocks alike a single line.
+func thingsChanged(changes []game.Change) int {
+	things := map[string]bool{}
+	inside := 0
+	for i := range changes {
+		change := &changes[i]
+		if change.BlockID != "" {
+			things["block:"+change.BlockID] = true
+			continue
+		}
+		things["objective:"+change.Unit] = true
+		if change.Kind == game.ChangeObjectiveAdded || change.Kind == game.ChangeObjectiveRemoved {
+			inside += change.Inside
+		}
+	}
+	return len(things) + inside
 }
 
 func (s *GameAPIService) measure(
@@ -205,7 +279,7 @@ func (s *GameAPIService) measure(
 		return fmt.Errorf("counting progress on removed blocks: %w", err)
 	}
 	plan.Damage = PlanDamage{
-		Live: quest.GetStatus() == models.Active, Runs: runs, RunsWithProgressOnRemoved: touched, Note: undoNote,
+		Live: quest.GetStatus() == models.Active, Runs: runs, RunsWithProgressOnRemoved: touched, Undo: undoNote,
 	}
 	return nil
 }
@@ -274,22 +348,22 @@ func (s *GameAPIService) ApplyUpdate(
 	if _, err = s.importer.ImportUpdate(ctx, p.User.ID, questID, work); err != nil {
 		return nil, err
 	}
-	return s.recordApplied(ctx, p, questID, current), nil
+	return s.recordApplied(ctx, p, questID, claims.Note, current), nil
 }
 
 // recordApplied logs a change already made. A failure here is reported in the
 // result: an error would make the caller retry, and the retry would log the
 // change as the person's own edit.
 func (s *GameAPIService) recordApplied(
-	ctx context.Context, p Principal, questID string, before *game.GameDoc,
+	ctx context.Context, p Principal, questID, note string, before *game.GameDoc,
 ) *Applied {
-	applied := &Applied{Changes: []string{}, Note: "Undo this from the game's History."}
-	edit, err := s.history.RecordAs(ctx, questID, p.User.ID, p.Token.Name)
+	applied := &Applied{Changes: []string{}, Undo: "Undo this from the game's History."}
+	edit, err := s.history.RecordAs(ctx, questID, p.User.ID, p.Token.Name, note)
 	switch {
 	case err != nil:
 		s.logger.ErrorContext(ctx, "game api: change made but not recorded",
 			"quest_id", questID, "token_id", p.Token.ID, "error", err)
-		applied.Note = "The change was made, but could not be recorded in History, so it cannot be undone there " +
+		applied.Undo, applied.Warning = "", "The change was made, but could not be recorded in History, so it cannot be undone there "+
 			"on its own. Tell the person, and do not apply it again."
 	case edit == nil:
 		applied.Summary = "Nothing changed."

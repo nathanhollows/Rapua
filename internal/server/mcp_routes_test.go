@@ -176,7 +176,8 @@ func TestMCP_EditsPartOfAGame(t *testing.T) {
 		{"op": "set", "target": "pier", "fields": map[string]any{"title": "Find the old pier", "description": nil}},
 		{"op": "add", "into": "pier", "list": "reveal", "block": map[string]any{"type": "text", "content": "Onwards."}},
 	}
-	plan, result := call(t, session, "plan_update", map[string]any{"game_id": id, "edits": edits})
+	plan, result := call(t, session, "plan_update",
+		map[string]any{"game_id": id, "edits": edits, "note": "Clearer directions to the pier"})
 	require.False(t, result.IsError, errorText(result))
 	assert.Equal(t, []any{}, plan["blockers"], "none is an empty list, not null")
 	_, result = call(t, session, "apply_update",
