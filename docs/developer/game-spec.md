@@ -63,6 +63,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
 **Games that cannot be finished**
 - A password or PIN with no answer, a scan with no codes, a location check with no area, or a quiz with `allow_retry` and no correct option, can never be passed. *(`CANNOT_BE_COMPLETED` warning)*
 - An ordered section that closes before its last children come up leaves them out of reach. *(`ORDERED_CLOSES_EARLY` warning)*
+- An objective the game can't be finished without, waiting on a variable set only by one option of a choice or on the start page, may never open: players can pick another option, or skip the start page. *(`MAY_STAY_LOCKED` warning)*
 - Required fields that are blank, and values a field does not take, warn rather than fail, so a half-built game can still be edited. Clear both before anyone plays. *(`MISSING_REQUIRED_FIELD`, `UNKNOWN_VALUE` warnings)*
 
 

@@ -1,6 +1,7 @@
 package game_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/nathanhollows/Rapua/v8/game"
@@ -295,4 +296,59 @@ func TestLint_AnOrderedSectionThatClosesBeforeItsEnd(t *testing.T) {
 	assert.NotContains(t, warns, "ORDERED_CLOSES_EARLY", "players choose which one to do")
 	_, warns = lintCodes(stages(game.RouteStrategyOrdered, "key"))
 	assert.Contains(t, warns, "ORDERED_CLOSES_EARLY", "the section waits on a gated child, never skipping it")
+}
+
+func TestLintVars_ARequiredObjectiveThatMayStayLocked(t *testing.T) {
+	quiz := func(sets string) game.BlockDoc { return game.BlockDoc{"type": "quiz", "sets": sets} }
+	forked := func(doc *game.GameDoc) { gate(doc).Proof.Blocks = []game.BlockDoc{choice(false, "key", "other")} }
+	cases := map[string]struct {
+		change func(doc *game.GameDoc)
+		warns  bool
+	}{
+		"set by an answer every team gives": {func(*game.GameDoc) {}, false},
+		"set by one option of a choice":     {forked, true},
+		"set by one of several picks": {func(doc *game.GameDoc) {
+			gate(doc).Proof.Blocks = []game.BlockDoc{choice(true, "key", "other")}
+		}, true},
+		"the choice has one option": {func(doc *game.GameDoc) {
+			gate(doc).Proof.Blocks = []game.BlockDoc{choice(false, "key")}
+		}, false},
+		"set somewhere else as well": {func(doc *game.GameDoc) {
+			forked(doc)
+			gate(doc).Reveal.Blocks = []game.BlockDoc{quiz("key")}
+		}, false},
+		"only set on the start page": {func(doc *game.GameDoc) {
+			gate(doc).Proof.Blocks = []game.BlockDoc{quiz("")}
+			doc.Start = append(doc.Start, quiz("key"))
+		}, true},
+		"not every child is needed": {func(doc *game.GameDoc) {
+			forked(doc)
+			doc.Structure.ChildrenMin = intPtr(1)
+		}, false},
+		"a secret is never needed": {func(doc *game.GameDoc) {
+			forked(doc)
+			secret := true
+			door(doc).Secret = &secret
+			door(doc).Proof.Blocks = []game.BlockDoc{{"type": "scan"}}
+		}, false},
+	}
+	for name, tc := range cases {
+		doc := varDoc()
+		tc.change(doc)
+		_, warns := lintCodes(doc)
+		assert.Equal(t, tc.warns, slices.Contains(warns, "MAY_STAY_LOCKED"), name)
+	}
+}
+
+func TestLintVars_MayStayLockedIsReportedOnce(t *testing.T) {
+	doc := varDoc()
+	gate(doc).Proof.Blocks = []game.BlockDoc{choice(false, "key", "other")}
+	proof := door(doc).Proof
+	door(doc).Proof = game.ObjectiveContextDoc{}
+	door(doc).Routing = game.RouteStrategyFreeRoam
+	door(doc).Children = []game.ObjectiveDoc{
+		{Slug: "inner", Title: "Inner", Depends: game.DependsField{"key"}, Proof: proof},
+	}
+	_, warns := lintCodes(doc)
+	assert.Len(t, slices.DeleteFunc(warns, func(code string) bool { return code != "MAY_STAY_LOCKED" }), 1)
 }
