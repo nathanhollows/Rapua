@@ -48,7 +48,7 @@ A tool connected over MCP is told to show you the plan and wait for your go-ahea
 
 ## Undoing a change
 
-Each change made with a token is one entry in the game's History, named after the token: "Bulk change via Claude". Undo it there to put the whole change back. Removed objectives and blocks come back with teams' progress and uploads for 30 days.
+Each change made with a token is one entry in the game's History, named after the token: "Bulk change via Claude". Tools can add a short note on what they changed and why, and the entry then leads with that. The note is the tool's own account; the counts beneath it, and the list you see when you open the entry, are worked out by Rapua. Undo it there to put the whole change back. Removed objectives and blocks come back with teams' progress and uploads for 30 days.
 
 On an objective's own History, the entry shows what it did to that objective, but it can only be undone from the game's History, as a whole.
 

@@ -30,7 +30,7 @@ With a token:
 | GET | `/api/v8/games/{id}/objectives/{id or slug}` | `games:read` | |
 | GET | `/api/v8/games/{id}/lint` | `games:read` | |
 | POST | `/api/v8/games` | `games:create` | a game document |
-| POST | `/api/v8/games/{id}/plan` | `games:update` or `games:update_live` | `{"edits": […], "allow_live": false}` |
+| POST | `/api/v8/games/{id}/plan` | `games:update` or `games:update_live` | `{"edits": […], "note": "…", "allow_live": false}` |
 | POST | `/api/v8/games/{id}/apply` | `games:update` or `games:update_live` | `{"edits": […], "plan_token": "…"}` |
 | POST | `/api/v8/games/{id}/template` | `templates:create` | `{"name": "…"}` |
 
@@ -42,9 +42,11 @@ A change to an existing game is planned, then applied.
 
 1. `GET /games/{id}/outline` for the structure, settings and ids, and `GET /games/{id}/objectives/{id}` for the content you need.
 2. `POST /games/{id}/plan` with your [edits](#edits). The response lists the changes, the damage (`runs`, `runs_with_progress_on_removed`, `live`), warnings, and blockers. With no blockers it carries a `plan_token`, valid for 30 minutes.
-3. `POST /games/{id}/apply` with the same edits and the `plan_token`. The response gives the History entry it made.
+3. `POST /games/{id}/apply` with the same edits and the `plan_token`. The response gives the History entry it made. A `warning` in it means the change was made but History could not record it: tell someone, and don't apply it again.
 
 A plan says no with blockers, not an error status, so it answers 200 either way.
+
+`note` is optional: plain text, at most 200 characters, saying what the change does and why. The History entry leads with it, so whoever reads or undoes the change later knows what it was for. Send it with the plan; the plan token carries it to apply. A plan of five or more changes without one warns.
 
 Plan warnings are only those the change adds. `GET /games/{id}/lint` lists the rest.
 
