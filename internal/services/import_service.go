@@ -708,16 +708,8 @@ func (s *ImportService) reconcileObjective(
 	})
 	state.secret[existingObj.ID] = existingObj.Secret
 
-	for _, pair := range []struct {
-		docs []game.BlockDoc
-		ctx  game.BlockContext
-	}{
-		{objDoc.Proof.Blocks, game.ContextObjectiveProof},
-		{objDoc.Reveal.Blocks, game.ContextObjectiveReveal},
-	} {
-		if err := s.reconcileBlocks(ctx, tx, existingObj.ID, pair.docs, pair.ctx, state); err != nil {
-			return "", err
-		}
+	if err := s.reconcileObjectiveBlocks(ctx, tx, existingObj.ID, objDoc, state); err != nil {
+		return "", err
 	}
 
 	state.result.Updated.Objectives++
@@ -737,16 +729,21 @@ func (s *ImportService) createReconciled(
 	if keepID {
 		id = objDoc.ID
 	}
-	newObjID, blockCount, err := s.createObjective(ctx, tx, questID, parentID, position, objDoc, id)
+	// Its blocks are matched, not created with it: one may be moving in from
+	// another objective, and has to keep its id and teams' progress.
+	bare := objDoc
+	bare.Proof.Blocks, bare.Reveal.Blocks = nil, nil
+	newObjID, _, err := s.createObjective(ctx, tx, questID, parentID, position, bare, id)
 	if err != nil {
 		return "", err
 	}
 	if keepID {
 		state.restoredObjectives = append(state.restoredObjectives, newObjID)
-		state.restoredBlocks = append(state.restoredBlocks, blockIDsOf(objDoc)...)
 	}
 	state.result.Created.Objectives++
-	state.result.Created.Blocks += blockCount
+	if err = s.reconcileObjectiveBlocks(ctx, tx, newObjID, objDoc, state); err != nil {
+		return "", err
+	}
 	// A new row is appended by the repository, which is the right default
 	// but not what the document said. It is placed with the rest.
 	state.placements = append(state.placements, repositories.Placement{
@@ -754,6 +751,17 @@ func (s *ImportService) createReconciled(
 	})
 	state.secret[newObjID] = objDoc.IsSecret()
 	return newObjID, nil
+}
+
+// reconcileObjectiveBlocks reconciles both of an objective's lists.
+func (s *ImportService) reconcileObjectiveBlocks(
+	ctx context.Context, tx *bun.Tx, objectiveID string, objDoc game.ObjectiveDoc, state *reconcileState,
+) error {
+	err := s.reconcileBlocks(ctx, tx, objectiveID, objDoc.Proof.Blocks, game.ContextObjectiveProof, state)
+	if err != nil {
+		return err
+	}
+	return s.reconcileBlocks(ctx, tx, objectiveID, objDoc.Reveal.Blocks, game.ContextObjectiveReveal, state)
 }
 
 // reconcileBlocks reconciles blocks for a given owner+context.
@@ -850,18 +858,6 @@ func (s *ImportService) deleteDroppedBlocks(ctx context.Context, tx *bun.Tx, sta
 		state.result.Deleted.Blocks++
 	}
 	return nil
-}
-
-func blockIDsOf(objDoc game.ObjectiveDoc) []string {
-	var ids []string
-	for _, list := range [][]game.BlockDoc{objDoc.Proof.Blocks, objDoc.Reveal.Blocks} {
-		for _, doc := range list {
-			if id, _ := doc["id"].(string); id != "" {
-				ids = append(ids, id)
-			}
-		}
-	}
-	return ids
 }
 
 // --- Helpers ---

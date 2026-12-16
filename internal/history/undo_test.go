@@ -487,3 +487,28 @@ func TestUndoing_ABlockMovedBetweenProofAndRevealIsNotLost(t *testing.T) {
 	assert.Equal(t, mineID, idIn(node.Proof.Blocks, "prompt", "Mine"), "back in proof with its own id")
 	assert.Equal(t, theirsID, idIn(node.Reveal.Blocks, "prompt", "Theirs"), "back in reveal with its own id")
 }
+
+func TestUndoing_ABlockMovedOutOfADeletedObjectiveGoesBack(t *testing.T) {
+	h, cleanup := newHistoryHarness(t)
+	defer cleanup()
+	ctx := context.Background()
+	before, _ := exportBytes(t, h)
+	h.request(h.userID, func(doc *game.GameDoc) {
+		bird := *findNode(doc, "pick-a-bird")
+		doc.Structure.Children = []game.ObjectiveDoc{{Slug: "fern", Title: "Find a fern", Proof: bird.Proof}}
+	})
+	moved, _ := exportBytes(t, h)
+	require.Equal(t, findNode(before, "pick-a-bird").Proof, findNode(moved, "fern").Proof, "same block, same id")
+
+	undo, err := h.history.Undo(ctx, h.questID, h.userID, newestRow(t, h).ID)
+
+	require.NoError(t, err)
+	after, _ := exportBytes(t, h)
+	assert.Equal(t, before, after)
+
+	_, err = h.history.Undo(ctx, h.questID, h.userID, undo.EntryID)
+
+	require.NoError(t, err)
+	redone, _ := exportBytes(t, h)
+	assert.Equal(t, moved, redone)
+}
