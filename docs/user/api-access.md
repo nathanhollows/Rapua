@@ -26,7 +26,7 @@ A token keeps the permissions it was made with. If a level gains one later, make
 Each permission allows one thing and nothing else.
 
 - **Read games.** Reads a game's document and checks it for problems.
-- **Create games.** A new game never changes anything that exists.
+- **Create games.** From scratch, or as a copy of a game it reaches. A new game never changes anything that exists.
 - **Change games that aren't running.** Games that are closed or scheduled. If one starts in the meantime, the change is refused.
 - **Change running games.** A change reaches players straight away, so a team may lose progress, or find the objective they were on has gone.
 - **Read templates.** All of your templates, whichever games the token reaches.
@@ -34,7 +34,7 @@ Each permission allows one thing and nothing else.
 
 Tools usually read a game before changing it, so tick **Read games** along with either kind of change.
 
-A token can't start, schedule or delete games, and it can't see anything players did. It can't playtest either: starting a run spends a credit, so that stays with you.
+A token can't start, schedule or delete games, and it can't see what players did, only how many teams a game has. It can't start a real playtest either: that spends a credit, so it stays with you.
 
 ## Which games
 

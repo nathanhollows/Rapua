@@ -32,17 +32,24 @@ With a token:
 | POST | `/api/v8/games` | `games:create` | a game document |
 | POST | `/api/v8/games/{id}/plan` | `games:update` or `games:update_live` | `{"edits": […], "note": "…", "allow_live": false}` |
 | POST | `/api/v8/games/{id}/apply` | `games:update` or `games:update_live` | `{"edits": […], "plan_token": "…"}` |
+| POST | `/api/v8/games/{id}/duplicate` | `games:create` | `{"name": "…"}` |
 | POST | `/api/v8/games/{id}/template` | `templates:create` | `{"name": "…"}` |
 
 No permission implies another. `games:update` changes games that are not running, and `games:update_live` changes those that are, checked again when the plan is applied. `/games` lists games with `games:read` and templates with `templates:read`, and reading or linting a template needs `templates:read` instead of `games:read`. Planning a change needs the ids from `GET /games/{id}`, so a token that changes games usually needs `games:read` too. The API never changes a template.
+
+`/games` gives each game's `last_edited` and `runs`, to tell apart games of the same name. `runs` counts teams: `total` includes codes nobody has used, `started` is those that pressed start, and `playing_now` is those that have not finished and did something in the last hour.
+
+The outline gives each block's opening words as `text`. Read the objective for the rest.
+
+`duplicate` makes a new game from a copy, without any teams. Duplicating a template also needs `templates:read`.
 
 ## Plan and apply
 
 A change to an existing game is planned, then applied.
 
 1. `GET /games/{id}/outline` for the structure, settings and ids, and `GET /games/{id}/objectives/{id}` for the content you need.
-2. `POST /games/{id}/plan` with your [edits](#edits). The response lists the changes, the damage (`runs`, `runs_with_progress_on_removed`, `live`), warnings, and blockers. With no blockers it carries a `plan_token`, valid for 30 minutes.
-3. `POST /games/{id}/apply` with the same edits and the `plan_token`. The response gives the History entry it made. A `warning` in it means the change was made but History could not record it: tell someone, and don't apply it again.
+2. `POST /games/{id}/plan` with your [edits](#edits). The response lists the changes, the damage (`runs` as above, `runs_with_progress_on_removed`, `live`), warnings, and blockers. With no blockers it carries a `plan_token`, valid for 30 minutes.
+3. `POST /games/{id}/apply` with the same edits and the `plan_token`. The response gives the History entry it made, and lists the id of every objective and block it `added`. A `warning` in it means the change was made but History could not record it: tell someone, and don't apply it again.
 
 A plan says no with blockers, not an error status, so it answers 200 either way.
 
@@ -57,7 +64,7 @@ Plan warnings are only those the change adds. `GET /games/{id}/lint` lists the r
 | `op` | Fields | |
 |---|---|---|
 | `set` | `target`, `fields` | Changes only the fields named. `null` clears one. |
-| `add` | `objective` or `block`, and a place | Adds something new. Leave ids off it. |
+| `add` | `objective`, `block`, `objectives` or `blocks`, and a place | Adds something new. Leave ids off it. The plurals take a list and keep its order. |
 | `move` | `target` and a place | Moves an objective with everything in it, or a block. Ids and teams' progress are kept. |
 | `remove` | `target` | Removes an objective with everything in it, or a block. |
 
@@ -107,7 +114,7 @@ The `plan_token` is signed, not stored. It binds the token, the game, the exact 
 
 Each apply is recorded as one History entry with `via` set to the token's name. It never stacks or merges with other entries, so a person can undo it as a unit. Unrecorded edits made before the apply are recorded under their author first, so they are never folded into it.
 
-If the change is made but History cannot record it, apply still answers 200, without a `history_entry_id` and with a `note` saying so. Do not retry it.
+If the change is made but History cannot record it, apply still answers 200, without a `history_entry_id` and with a `warning` saying so. Do not retry it.
 
 ## Errors
 
@@ -128,6 +135,6 @@ Errors look like `{"error": {"code": "…", "message": "…", "details": …}}`.
 
 ## MCP
 
-`/mcp` serves the streamable HTTP transport, statelessly, behind the same token. Its tools are `whoami`, `get_spec`, `lint_document`, `list_games`, `get_game`, `get_outline`, `get_objective`, `lint_game`, `plan_update`, `apply_update`, `create_game` and `save_as_template`, and the spec is the resource `rapua://spec/v8`. The server's instructions tell agents to show a plan and wait for a person's go-ahead before removing content or changing a running game.
+`/mcp` serves the streamable HTTP transport, statelessly, behind the same token. Its tools are `whoami`, `get_spec`, `lint_document`, `list_games`, `get_game`, `get_outline`, `get_objective`, `lint_game`, `plan_update`, `apply_update`, `create_game`, `duplicate_game` and `save_as_template`, and the spec is the resource `rapua://spec/v8`. The server's instructions tell agents to show a plan and wait for a person's go-ahead before removing content or changing a running game.
 
 The tools call `services.GameAPIService`, as the JSON handlers do, so both enforce the same rules.
