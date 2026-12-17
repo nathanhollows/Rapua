@@ -143,7 +143,9 @@ func documentSpec() ObjectSpec { //nolint:funlen
 				"too: nothing below this objective is reachable until its proof clears. Clearing the " +
 				"proof is what completes an objective, which is what the frontier, the journal and the " +
 				"leaderboard all count. The root carries no proof or reveal content of its own " +
-				"(ROOT_HAS_CONTENT).",
+				"(ROOT_HAS_CONTENT). Open a proof that has blocks with a header block that has an icon: the page itself " +
+				"shows only the objective's title and description, as plain text. Give the header its own words, not " +
+				"the title again.",
 			Fields: objectiveContextFields,
 		},
 		{
@@ -153,7 +155,8 @@ func documentSpec() ObjectSpec { //nolint:funlen
 			Description: "Blocks shown once proof completes. They replace the proof, which players cannot go back to, " +
 				"so repeat here anything they still need. Without a proof the objective opens straight to its reveal. On a section this is its own " +
 				"content, and the section is offered to a player until they have seen it, then steps " +
-				"back and its children are offered in its place.",
+				"back and its children are offered in its place. Open a reveal with a header block that has an icon, " +
+				"naming what players found: above it the page shows only the title, which is the task they just did.",
 			Fields: objectiveContextFields,
 		},
 		{
