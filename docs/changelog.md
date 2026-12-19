@@ -3,12 +3,12 @@ title: "Changelog"
 sidebar: true
 order: 100
 tag: updated
-tag_until: 2027-01-07
+tag_until: 2027-01-14
 ---
 
 # Changelog
 
-## 8.2.0 (unreleased)
+## 8.2.0 (2026-12-20)
 
 AI agents and scripts can now read and change your games, with a plan to check first and one undo to reverse it.
 
