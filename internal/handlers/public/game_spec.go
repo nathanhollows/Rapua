@@ -7,8 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/nathanhollows/Rapua/v8/blocks"
-	"github.com/nathanhollows/Rapua/v8/game"
+	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/internal/specgen"
 )
 
@@ -36,7 +35,7 @@ func (h *Handler) LintDoc(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result := game.LintJSON(data, blocks.Registry())
+	result := services.LintDocument(data)
 
 	// INVALID_JSON means the bytes weren't valid JSON at all — return 400 directly.
 	if result.HasError("INVALID_JSON") {

@@ -11,7 +11,7 @@ func (b *MarkdownBlock) GetSpec() game.BlockSpec {
 		Name:        "Markdown",
 		Description: "Renders Markdown content. Supports headings, lists, links, bold, italic, and images.",
 		Fields: []game.FieldSpec{
-			{Name: "content", Type: "markdown", Required: true, Description: "Markdown text to display"},
+			{Name: "content", Type: fieldTypeMarkdown, Required: true, Description: "Markdown text to display"},
 		},
 	}
 }
@@ -38,7 +38,7 @@ func (b *ButtonBlock) GetSpec() game.BlockSpec {
 			{Name: "link", Type: "string", Required: true, Description: "URL the button opens"},
 			{Name: "text", Type: "string", Required: true, Description: "Button label text"},
 			{Name: "style", Type: "enum", Description: "Button visual style",
-				Enum: []string{"primary", "secondary", "accent", "ghost"}},
+				Enum: []string{"primary", "secondary", styleAccent, "info", "success", "warning", "error"}},
 		},
 	}
 }
@@ -49,8 +49,8 @@ func (b *ChecklistBlock) GetSpec() game.BlockSpec {
 		Name:        "Checklist",
 		Description: "An interactive checklist players can tick off.",
 		Fields: []game.FieldSpec{
-			{Name: "content", Type: "markdown", Description: "Optional introductory text above the checklist"},
-			{Name: "items", Type: "list", Required: true, Description: "Checklist items",
+			{Name: "content", Type: fieldTypeMarkdown, Description: "Optional introductory text above the checklist"},
+			{Name: "items", Type: fieldTypeList, Required: true, Description: "Checklist items",
 				Items: &game.FieldSpec{
 					Type: "object",
 					Fields: []game.FieldSpec{
@@ -114,7 +114,7 @@ func (b *HeaderBlock) GetSpec() game.BlockSpec {
 			{Name: "icon", Type: "string", Description: "Icon name (Lucide icon)"},
 			{Name: "title", Type: "string", Required: true, Description: "Header title text"},
 			{Name: "size", Type: "enum", Description: "Title font size",
-				Enum: []string{"sm", "md", "lg", "xl", "2xl", "3xl"}},
+				Enum: []string{"small", "medium", "large"}},
 		},
 	}
 }
@@ -140,7 +140,7 @@ func (b *PasswordBlock) GetSpec() game.BlockSpec {
 		Fields: []game.FieldSpec{
 			{Name: "prompt", Type: "string", Description: "Question or instruction shown to the player"},
 			{Name: "answer", Type: "string", Required: true, Description: "Correct answer (case-insensitive)"},
-			{Name: "unlocked_content", Type: "markdown", Description: "Content shown after a correct answer"},
+			{Name: "unlocked_content", Type: fieldTypeMarkdown, Description: "Content shown after a correct answer"},
 		},
 	}
 }
@@ -190,7 +190,9 @@ func (b *ScanBlock) GetSpec() game.BlockSpec {
 				},
 			},
 			{
-				Name: "allow_typing", Type: "bool", Default: "false",
+				Name:        "allow_typing",
+				Type:        "bool",
+				Default:     "false",
 				Description: "Let players type the code as well as scan it. Off means a code passed along in a message does not count",
 			},
 			{
@@ -224,7 +226,7 @@ func (b *PincodeBlock) GetSpec() game.BlockSpec {
 		Fields: []game.FieldSpec{
 			{Name: "prompt", Type: "string", Description: "Question or instruction shown to the player"},
 			{Name: "pincode", Type: "string", Required: true, Description: "Correct PIN (digits only)"},
-			{Name: "unlocked_content", Type: "markdown", Description: "Content shown after a correct PIN"},
+			{Name: "unlocked_content", Type: fieldTypeMarkdown, Description: "Content shown after a correct PIN"},
 		},
 	}
 }
@@ -235,8 +237,8 @@ func (b *QuizBlock) GetSpec() game.BlockSpec {
 		Name:        "Quiz",
 		Description: "Multiple choice question with configurable answer options.",
 		Fields: []game.FieldSpec{
-			{Name: "question", Type: "markdown", Required: true, Description: "Question text"},
-			{Name: "options", Type: "list", Required: true, Description: "Answer choices",
+			{Name: "question", Type: fieldTypeMarkdown, Required: true, Description: "Question text"},
+			{Name: "options", Type: fieldTypeList, Required: true, Description: "Answer choices",
 				Items: &game.FieldSpec{
 					Type: "object",
 					Fields: []game.FieldSpec{
@@ -247,8 +249,13 @@ func (b *QuizBlock) GetSpec() game.BlockSpec {
 				}},
 			{Name: "multiple_choice", Type: "bool", Description: "Allow selecting multiple options"},
 			{Name: "randomise_order", Type: "bool", Description: "Shuffle option order for each player"},
-			{Name: "allow_retry", Type: "bool", Description: "Allow players to retry after an incorrect answer"},
-			{Name: "unlocked_content", Type: "markdown", Description: "Content shown after a correct answer"},
+			{
+				Name: "allow_retry",
+				Type: "bool",
+				Description: "Let players try again until they are right, so the block completes only on a correct answer. " +
+					"When false, the first answer completes the block even if it is wrong, for whatever points it earned",
+			},
+			{Name: "unlocked_content", Type: fieldTypeMarkdown, Description: "Content shown after a correct answer"},
 		},
 	}
 }
@@ -259,7 +266,7 @@ func (b *RandomTextBlock) GetSpec() game.BlockSpec {
 		Name:        "Random Text",
 		Description: "Shows one randomly selected text from a list, deterministically chosen per team.",
 		Fields: []game.FieldSpec{
-			{Name: "texts", Type: "list", Required: true, Description: "List of texts to randomly select from",
+			{Name: "texts", Type: fieldTypeList, Required: true, Description: "List of texts to randomly select from",
 				Items: &game.FieldSpec{Type: "string"}},
 		},
 	}
@@ -282,8 +289,8 @@ func (b *SortingBlock) GetSpec() game.BlockSpec {
 		Name:        "Sorting",
 		Description: "Players drag and drop items into the correct order.",
 		Fields: []game.FieldSpec{
-			{Name: "content", Type: "markdown", Description: "Instructions or question shown above the items"},
-			{Name: "items", Type: "list", Required: true, Description: "Items to sort",
+			{Name: "content", Type: fieldTypeMarkdown, Description: "Instructions or question shown above the items"},
+			{Name: "items", Type: fieldTypeList, Required: true, Description: "Items to sort",
 				Items: &game.FieldSpec{
 					Type: "object",
 					Fields: []game.FieldSpec{
@@ -292,8 +299,16 @@ func (b *SortingBlock) GetSpec() game.BlockSpec {
 						{Name: "position", Type: "int", Required: true, Description: "Correct 1-based position"},
 					},
 				}},
-			{Name: "scoring", Type: "enum", Description: "How points are awarded",
-				Enum: []string{"all_or_nothing", "partial"}},
+			{
+				Name:    "scoring",
+				Type:    "enum",
+				Default: AllOrNothing,
+				Enum:    []string{AllOrNothing, CorrectItemCorrectPlace, RetryUntilCorrect},
+				Description: "How an attempt is judged. all_or_nothing completes on the first attempt, right or wrong, " +
+					"and gives points only for a perfect order. correct_item_correct_place also completes on the first " +
+					"attempt, with a share of the points for each item in its place. retry_until_correct completes " +
+					"only once the order is right",
+			},
 		},
 	}
 }
@@ -307,7 +322,7 @@ func (b *StartGameButtonBlock) GetSpec() game.BlockSpec {
 			{Name: "scheduled_text", Type: "string", Description: "Button label shown before the game starts"},
 			{Name: "active_text", Type: "string", Description: "Button label shown when the game is active"},
 			{Name: "style", Type: "enum", Description: "Button visual style",
-				Enum: []string{"primary", "secondary", "accent"}},
+				Enum: []string{"primary", "secondary", styleAccent, "neutral"}},
 		},
 	}
 }
@@ -331,7 +346,12 @@ func (b *ToggleTextBlock) GetSpec() game.BlockSpec {
 		Description: "Collapsible text section with a title and hidden content.",
 		Fields: []game.FieldSpec{
 			{Name: "title", Type: "string", Required: true, Description: "Visible toggle button label"},
-			{Name: "content", Type: "markdown", Required: true, Description: "Hidden content revealed when toggled"},
+			{
+				Name:        "content",
+				Type:        fieldTypeMarkdown,
+				Required:    true,
+				Description: "Hidden content revealed when toggled",
+			},
 		},
 	}
 }
@@ -375,7 +395,7 @@ func (b *ChoiceBlock) GetSpec() game.BlockSpec {
 				Description: "Label for the submit button (default: \"Confirm choice\")"},
 			{Name: "multi_select", Type: "bool", Required: false,
 				Description: "Allow selecting multiple options (default: false, a single choice)"},
-			{Name: "options", Type: "list", Required: true,
+			{Name: "options", Type: fieldTypeList, Required: true,
 				Description: "Choices presented to the player",
 				Items: &game.FieldSpec{
 					Type: "object",

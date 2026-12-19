@@ -11,6 +11,8 @@ const (
 	RunKey     ContextKey = "run"
 	PreviewKey ContextKey = "preview"
 	StatusKey  ContextKey = "status"
+	// APITokenKey holds the token a request was made with, beside the user it acts as.
+	APITokenKey ContextKey = "api_token"
 )
 
 // UserStatus represents the current status of the application.

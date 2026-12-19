@@ -49,7 +49,7 @@ func (p *Preview) IsEmpty() bool {
 }
 
 func previewOf(changes []game.Change, blockName func(string) string) Preview {
-	p := &previewBuilder{blockName: blockName, seen: map[string]bool{}}
+	p := &previewBuilder{blockName: blockName, seen: map[string]bool{}, moves: movesOf(changes)}
 	for i := range changes {
 		p.add(&changes[i], changes)
 	}
@@ -58,23 +58,46 @@ func previewOf(changes []game.Change, blockName func(string) string) Preview {
 		Rows: p.rows, Going: p.going, Fields: p.fields, Blocks: p.blocks, Ghosts: p.ghosts,
 		BlockGhosts: p.blockGhosts,
 	}
-	preview.Lines = p.lines
-	if extra := len(preview.Lines) - maxPreviewLines; extra > 0 {
-		preview.Lines = append(preview.Lines[:maxPreviewLines], fmt.Sprintf("And %d more", extra))
+	extra := 0
+	for i, line := range p.lines {
+		if i < maxPreviewLines {
+			preview.Lines = append(preview.Lines, line.String())
+		} else {
+			extra += line.count
+		}
+	}
+	if extra > 0 {
+		preview.Lines = append(preview.Lines, fmt.Sprintf("And %d more", extra))
 	}
 	return preview
+}
+
+// previewLine is one effect of the undo. Blocks have no names, so several can
+// share a line, which then has to say how many it stands for.
+type previewLine struct {
+	one   string
+	many  func(count int) string
+	count int
+}
+
+func (l *previewLine) String() string {
+	if l.count > 1 && l.many != nil {
+		return capitalise(l.many(l.count))
+	}
+	return capitalise(l.one)
 }
 
 type previewBuilder struct {
 	blockName func(string) string
 	seen      map[string]bool
+	moves     map[string]*blockMove
 
 	rows   []string
 	going  []string
 	fields []PreviewField
 	blocks []string
 	ghosts []PreviewGhost
-	lines  []string
+	lines  []*previewLine
 
 	blockGhosts []PreviewBlockGhost
 }
@@ -101,8 +124,22 @@ func (p *previewBuilder) block(id string) {
 
 func (p *previewBuilder) line(text string) {
 	if text != "" && p.once("line:"+text) {
-		p.lines = append(p.lines, capitalise(text))
+		p.lines = append(p.lines, &previewLine{one: text, count: 1})
 	}
+}
+
+// tally is line for text that different things can share, counting each id once.
+func (p *previewBuilder) tally(id, one string, many func(count int) string) {
+	if !p.once("tally:" + one + ":" + id) {
+		return
+	}
+	for _, line := range p.lines {
+		if line.one == one {
+			line.count++
+			return
+		}
+	}
+	p.lines = append(p.lines, &previewLine{one: one, many: many, count: 1})
 }
 
 func (p *previewBuilder) add(change *game.Change, all []game.Change) {
@@ -141,24 +178,62 @@ func (p *previewBuilder) add(change *game.Change, all []game.Change) {
 	case game.ChangeBlockField:
 		p.row(change.Unit)
 		p.block(change.BlockID)
-		p.line(fmt.Sprintf("The %s goes back to %s", p.blockWords(change, change.Field), thenText(change.Before)))
+		name, field := p.blockWords(change), strings.ReplaceAll(change.Field, "_", " ")
+		then := thenText(change.Before)
+		p.tally(change.BlockID, fmt.Sprintf("The %s’s %s goes back to %s", name, field, then), func(n int) string {
+			return fmt.Sprintf("%s goes back to %s on %d %ss", field, then, n, name)
+		})
 	case game.ChangeBlockAdded:
 		p.row(change.Unit)
 		p.block(change.BlockID)
-		p.line("The " + p.blockWords(change, "") + " is removed" + pageTail(change))
+		if p.movedBack(change) {
+			return
+		}
+		name, tail := p.blockWords(change), pageTail(change)
+		p.tally(change.BlockID, "The "+name+" is removed"+tail, func(n int) string {
+			return fmt.Sprintf("%d %ss are removed%s", n, name, tail)
+		})
 	case game.ChangeBlockRemoved:
 		p.row(change.Unit)
 		p.blockGhosts = append(p.blockGhosts, PreviewBlockGhost{
-			Unit: change.Unit, Context: change.Context, Index: change.FromIndex, Title: p.blockWords(change, ""),
+			Unit: change.Unit, Context: change.Context, Index: change.FromIndex, Title: p.blockWords(change),
 		})
-		p.line("The " + p.blockWords(change, "") + " comes back" + pageTail(change))
+		if p.movedBack(change) {
+			return
+		}
+		name, tail := p.blockWords(change), pageTail(change)
+		p.tally(change.BlockID, "The "+name+" comes back"+tail, func(n int) string {
+			return fmt.Sprintf("%d %ss come back%s", n, name, tail)
+		})
 	case game.ChangeBlocksReordered:
 		p.row(change.Unit)
 		for _, id := range movedIDs(anyStrings(change.Before), anyStrings(change.After)) {
 			p.block(id)
 		}
-		p.line("The blocks go back to their old order" + pageTail(change))
+		p.tally(change.Unit, "The blocks go back to their old order"+pageTail(change), func(n int) string {
+			return fmt.Sprintf("The blocks in %d objectives go back to their old order", n)
+		})
 	}
+}
+
+// movedBack words both halves of a block's move as the one thing undoing it does.
+func (p *previewBuilder) movedBack(change *game.Change) bool {
+	move := p.moves[change.BlockID]
+	if move == nil {
+		return false
+	}
+	if move.returned() && !move.edited {
+		name, where := p.blockWords(change), move.backTo()
+		p.tally(change.BlockID, "The "+name+" stays in "+where, func(n int) string {
+			return fmt.Sprintf("%d %ss stay in %s", n, name, where)
+		})
+		return true
+	}
+	name, where := p.blockWords(change), move.backTo()
+	p.tally(change.BlockID, "The "+name+" moves back to "+where, func(n int) string {
+		return fmt.Sprintf("%d %ss move back to %s", n, name, where)
+	})
+	return true
 }
 
 func (p *previewBuilder) reordered(change *game.Change) {
@@ -219,17 +294,11 @@ func movedIDs(before, after []string) []string {
 	return moved
 }
 
-func (p *previewBuilder) blockWords(change *game.Change, field string) string {
-	name := p.blockName(change.BlockType)
-	if name == "" {
-		name = "block"
-	} else {
-		name += " block"
+func (p *previewBuilder) blockWords(change *game.Change) string {
+	if name := p.blockName(change.BlockType); name != "" {
+		return name + " block"
 	}
-	if field == "" {
-		return name
-	}
-	return fmt.Sprintf("%s’s %s", name, strings.ReplaceAll(field, "_", " "))
+	return "block"
 }
 
 // pageTail skips objective blocks: the highlighted row already shows where.

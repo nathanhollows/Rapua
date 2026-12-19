@@ -128,6 +128,10 @@ func readLog(edits []models.QuestEdit) (ledger, []Entry) {
 		if edits[i].Abandoned {
 			protected[edits[i].ID] = true
 		}
+		// A bulk change is undone whole, so nothing may be folded into it.
+		if edits[i].Via != "" {
+			protected[edits[i].ID] = true
+		}
 	}
 
 	book := ledger{

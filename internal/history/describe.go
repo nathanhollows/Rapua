@@ -27,28 +27,48 @@ type historyDescription struct {
 }
 
 func describeChanges(changes []game.Change, blockName func(blockType string) string) historyDescription {
-	units, titles := unitsOf(changes)
+	return describePart(changes, changes, blockName)
+}
+
+// describePart words some of an edit's changes. It takes them all because a
+// block moved between objectives is only a move when both ends are known.
+func describePart(part, all []game.Change, blockName func(blockType string) string) historyDescription {
+	units, titles := unitsOf(part)
+	moves := movesOf(all)
 	// With one unit the row heading already names it.
 	explicit := len(units) > 1
 
 	return historyDescription{
 		Name:     nameOf(units, titles),
-		Summary:  sentence(phrasesOf(changes, &wording{explicit: explicit, blockName: blockName, titles: titles})),
-		Sentence: sentence(phrasesOf(changes, &wording{explicit: true, blockName: blockName, titles: titles})),
+		Summary:  sentence(phrasesOf(part, &wording{explicit: explicit, blockName: blockName, moves: moves})),
+		Sentence: sentence(phrasesOf(part, &wording{explicit: true, blockName: blockName, moves: moves})),
 		Units:    units,
 	}
 }
 
+// phrasesOf gives blocks that read the same one phrase with a count, since a
+// phrase said once would pass for one block.
 func phrasesOf(changes []game.Change, words *wording) []string {
-	var phrases []string
-	seen := map[string]bool{}
+	type group struct {
+		change *game.Change
+		blocks map[string]bool
+	}
+	var order []string
+	groups := map[string]*group{}
 	for i := range changes {
-		phrase := words.phrase(&changes[i], changes)
-		if phrase == "" || seen[phrase] {
+		one := words.phrase(&changes[i], changes, 1)
+		if one == "" {
 			continue
 		}
-		seen[phrase] = true
-		phrases = append(phrases, phrase)
+		if groups[one] == nil {
+			groups[one] = &group{change: &changes[i], blocks: map[string]bool{}}
+			order = append(order, one)
+		}
+		groups[one].blocks[changes[i].BlockID] = true
+	}
+	phrases := make([]string, 0, len(order))
+	for _, one := range order {
+		phrases = append(phrases, words.phrase(groups[one].change, changes, len(groups[one].blocks)))
 	}
 	return phrases
 }
@@ -112,7 +132,7 @@ func capitalise(text string) string {
 type wording struct {
 	explicit  bool
 	blockName func(string) string
-	titles    map[string]string
+	moves     map[string]*blockMove
 }
 
 func (w *wording) subject(change *game.Change) string {
@@ -145,7 +165,8 @@ func (w *wording) of(change *game.Change) string {
 	return ""
 }
 
-func (w *wording) phrase(change *game.Change, all []game.Change) string {
+// phrase words a change made to count blocks alike. Other kinds ignore count.
+func (w *wording) phrase(change *game.Change, all []game.Change, count int) string {
 	switch change.Kind {
 	case game.ChangeSetting:
 		return settingPhrase(change)
@@ -163,11 +184,17 @@ func (w *wording) phrase(change *game.Change, all []game.Change) string {
 		}
 		return "reordered what is inside " + quoted(titleOrObjective(change.UnitTitle))
 	case game.ChangeBlockAdded:
-		return "added " + w.block(change) + w.place(change, "to")
+		if move := w.moves[change.BlockID]; move != nil {
+			return w.move(move, w.block(change, count))
+		}
+		return "added " + w.block(change, count) + w.place(change, "to")
 	case game.ChangeBlockRemoved:
-		return "removed " + w.block(change) + w.place(change, "from")
+		if move := w.moves[change.BlockID]; move != nil {
+			return w.move(move, w.block(change, count))
+		}
+		return "removed " + w.block(change, count) + w.place(change, "from")
 	case game.ChangeBlockField:
-		return "edited " + w.block(change) + w.place(change, "on")
+		return "edited " + w.block(change, count) + w.place(change, "on")
 	case game.ChangeBlocksReordered:
 		return "reordered the blocks" + w.place(change, "on")
 	}
@@ -299,8 +326,11 @@ func insideTail(change *game.Change) string {
 	return fmt.Sprintf(", with %d inside", change.Inside)
 }
 
-func (w *wording) block(change *game.Change) string {
+func (w *wording) block(change *game.Change, count int) string {
 	name := w.blockName(change.BlockType)
+	if count > 1 {
+		return strings.Join(strings.Fields(fmt.Sprintf("%d %s blocks", count, name)), " ")
+	}
 	if name == "" {
 		return "a block"
 	}

@@ -90,7 +90,7 @@ func (s *Service) recordUndo(
 	}
 
 	target := undone.ID
-	edit, err := s.store(ctx, questID, userID, after, game.Diff(before.doc, after.doc), "", &target)
+	edit, err := s.store(ctx, questID, userID, after, game.Diff(before.doc, after.doc), "", &target, "")
 	if err != nil {
 		return nil, err
 	}

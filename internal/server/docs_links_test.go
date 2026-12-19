@@ -122,5 +122,5 @@ func docMarkdownToAST(t *testing.T, markdown string) ast.Node {
 // and nothing here serves a request.
 func testRouter() *chi.Mux {
 	logger := slog.New(slog.DiscardHandler)
-	return setupRouter(logger, &public.Handler{}, &players.PlayerHandler{}, &admin.Handler{})
+	return setupRouter(logger, &public.Handler{}, &players.PlayerHandler{}, &admin.Handler{}, nil)
 }

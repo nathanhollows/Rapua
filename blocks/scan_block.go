@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/nathanhollows/Rapua/v8/game"
 )
 
 const (
@@ -273,4 +275,19 @@ func (b *ScanBlock) Submission(input map[string][]string, state PlayerState) jso
 		return nil
 	}
 	return marshalSubmission(map[string]any{"scanned": reportText(scanned), "modality": modality})
+}
+
+// ValidateBlockDoc implements game.BlockDocValidator.
+func (b *ScanBlock) ValidateBlockDoc(path string, doc game.BlockDoc) ([]game.LintDiag, []game.LintDiag) {
+	codes, _ := doc["codes"].([]any)
+	for _, code := range codes {
+		fields, _ := code.(map[string]any)
+		if !isBlank(fields["value"]) {
+			return nil, nil
+		}
+	}
+	return nil, []game.LintDiag{{
+		Path: path + ".codes", Code: codeCannotBeCompleted,
+		Message: "this block has no code to scan, so players can never get past it",
+	}}
 }

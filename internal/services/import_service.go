@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
 
 	"github.com/nathanhollows/Rapua/v8/blocks"
@@ -130,7 +131,9 @@ func (s *ImportService) ImportCreate(ctx context.Context, userID string, doc *ga
 // be shown them alone.
 type InvalidDocumentError struct {
 	Messages []string
-	report   string
+	// Diagnostics keeps each error's code and path, which an agent needs to find it.
+	Diagnostics []string
+	report      string
 }
 
 func newInvalidDocumentError(errs []game.LintDiag) *InvalidDocumentError {
@@ -141,8 +144,9 @@ func newInvalidDocumentError(errs []game.LintDiag) *InvalidDocumentError {
 		messages[i] = e.Message
 	}
 	return &InvalidDocumentError{
-		Messages: messages,
-		report:   fmt.Sprintf("document has %d lint error(s): %v", len(errs), report),
+		Messages:    messages,
+		Diagnostics: report,
+		report:      fmt.Sprintf("document has %d lint error(s): %v", len(errs), report),
 	}
 }
 
@@ -172,18 +176,21 @@ func (s *ImportService) ImportUpdateRestoring(
 	return s.importUpdateWith(ctx, userID, questID, doc, true, known)
 }
 
-// introducedErrors matches by code and message because paths are positions,
-// which an undo can shift.
-func introducedErrors(found, known []game.LintDiag) []game.LintDiag {
+// introducedDiags keeps the diagnostics not already known. It matches by subject
+// because paths are positions, which an undo or a move can shift, and because
+// two blocks with the same fault get the same message.
+func introducedDiags(found, known []game.LintDiag) []game.LintDiag {
+	key := func(diag game.LintDiag) string {
+		return diag.Code + "\x00" + diag.Subject + "\x00" + diag.Message
+	}
 	tolerated := map[string]int{}
 	for _, diag := range known {
-		tolerated[diag.Code+"\x00"+diag.Message]++
+		tolerated[key(diag)]++
 	}
 	var introduced []game.LintDiag
 	for _, diag := range found {
-		key := diag.Code + "\x00" + diag.Message
-		if tolerated[key] > 0 {
-			tolerated[key]--
+		if tolerated[key(diag)] > 0 {
+			tolerated[key(diag)]--
 			continue
 		}
 		introduced = append(introduced, diag)
@@ -200,7 +207,7 @@ func (s *ImportService) importUpdateWith(
 ) (*ImportResult, error) {
 	// Lint the document
 	lintResult := game.Lint(doc, blocks.Registry())
-	if introduced := introducedErrors(lintResult.Errors, known); len(introduced) > 0 {
+	if introduced := introducedDiags(lintResult.Errors, known); len(introduced) > 0 {
 		return nil, newInvalidDocumentError(introduced)
 	}
 
@@ -240,6 +247,12 @@ func (s *ImportService) importUpdateWith(
 		blockByID[b.ID] = b
 	}
 
+	// Read before the transaction: a pool read while it is open deadlocks SQLite.
+	settings, err := s.instanceSettingsRepo.GetByQuestID(ctx, questID)
+	if err != nil {
+		return nil, fmt.Errorf("import update: load settings: %w", err)
+	}
+
 	tx, err := s.transactor.BeginTx(ctx, &sql.TxOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("import update: begin transaction: %w", err)
@@ -254,7 +267,7 @@ func (s *ImportService) importUpdateWith(
 		}
 	}()
 
-	importResult, err := s.importUpdate(ctx, tx, existing, doc, objByID, objBySlug, blockByID, restoring)
+	importResult, err := s.importUpdate(ctx, tx, existing, settings, doc, objByID, objBySlug, blockByID, restoring)
 	if err != nil {
 		if rbErr := tx.Rollback(); rbErr != nil {
 			return nil, fmt.Errorf("import update: %w; rollback failed: %w", err, rbErr)
@@ -432,6 +445,7 @@ func (s *ImportService) importUpdate(
 	ctx context.Context,
 	tx *bun.Tx,
 	existing *models.Quest,
+	settings *models.QuestSettings,
 	doc *game.GameDoc,
 	objByID map[string]*models.Objective,
 	objBySlug map[string]*models.Objective,
@@ -446,11 +460,6 @@ func (s *ImportService) importUpdate(
 		return nil, fmt.Errorf("update instance: %w", err)
 	}
 
-	// Update settings
-	settings, err := s.instanceSettingsRepo.GetByQuestID(ctx, existing.ID)
-	if err != nil {
-		return nil, fmt.Errorf("load settings: %w", err)
-	}
 	settings.EnablePoints = doc.Settings.EnablePoints
 	settings.ShowLeaderboard = doc.Settings.ShowLeaderboard
 	settings.ProgressFeedback = game.ProgressFeedback(doc.Settings.ProgressFeedback).Normalised()
@@ -699,16 +708,8 @@ func (s *ImportService) reconcileObjective(
 	})
 	state.secret[existingObj.ID] = existingObj.Secret
 
-	for _, pair := range []struct {
-		docs []game.BlockDoc
-		ctx  game.BlockContext
-	}{
-		{objDoc.Proof.Blocks, game.ContextObjectiveProof},
-		{objDoc.Reveal.Blocks, game.ContextObjectiveReveal},
-	} {
-		if err := s.reconcileBlocks(ctx, tx, existingObj.ID, pair.docs, pair.ctx, state); err != nil {
-			return "", err
-		}
+	if err := s.reconcileObjectiveBlocks(ctx, tx, existingObj.ID, objDoc, state); err != nil {
+		return "", err
 	}
 
 	state.result.Updated.Objectives++
@@ -728,16 +729,21 @@ func (s *ImportService) createReconciled(
 	if keepID {
 		id = objDoc.ID
 	}
-	newObjID, blockCount, err := s.createObjective(ctx, tx, questID, parentID, position, objDoc, id)
+	// Its blocks are matched, not created with it: one may be moving in from
+	// another objective, and has to keep its id and teams' progress.
+	bare := objDoc
+	bare.Proof.Blocks, bare.Reveal.Blocks = nil, nil
+	newObjID, _, err := s.createObjective(ctx, tx, questID, parentID, position, bare, id)
 	if err != nil {
 		return "", err
 	}
 	if keepID {
 		state.restoredObjectives = append(state.restoredObjectives, newObjID)
-		state.restoredBlocks = append(state.restoredBlocks, blockIDsOf(objDoc)...)
 	}
 	state.result.Created.Objectives++
-	state.result.Created.Blocks += blockCount
+	if err = s.reconcileObjectiveBlocks(ctx, tx, newObjID, objDoc, state); err != nil {
+		return "", err
+	}
 	// A new row is appended by the repository, which is the right default
 	// but not what the document said. It is placed with the rest.
 	state.placements = append(state.placements, repositories.Placement{
@@ -745,6 +751,17 @@ func (s *ImportService) createReconciled(
 	})
 	state.secret[newObjID] = objDoc.IsSecret()
 	return newObjID, nil
+}
+
+// reconcileObjectiveBlocks reconciles both of an objective's lists.
+func (s *ImportService) reconcileObjectiveBlocks(
+	ctx context.Context, tx *bun.Tx, objectiveID string, objDoc game.ObjectiveDoc, state *reconcileState,
+) error {
+	err := s.reconcileBlocks(ctx, tx, objectiveID, objDoc.Proof.Blocks, game.ContextObjectiveProof, state)
+	if err != nil {
+		return err
+	}
+	return s.reconcileBlocks(ctx, tx, objectiveID, objDoc.Reveal.Blocks, game.ContextObjectiveReveal, state)
 }
 
 // reconcileBlocks reconciles blocks for a given owner+context.
@@ -762,35 +779,33 @@ func (s *ImportService) reconcileBlocks(
 	state.walked = append(state.walked, blockList{ownerID: ownerID, ctx: blockCtx})
 
 	for i, doc := range docs {
-		idVal, hasID := doc["id"]
-		idStr, _ := idVal.(string)
-		if hasID && idStr != "" {
-			// Match existing block by ID
-			if _, exists := blockByID[idStr]; exists {
-				state.seenBlockIDs[idStr] = true
-				// Update: replace Data and Points. Owner and context follow the
-				// document, as a block can be moved between lists.
-				blockType, _ := doc["type"].(string)
-				data, points := docToDataAndPoints(doc)
-				existing := blockByID[idStr]
-				existing.Type = blockType
-				existing.Data = data
-				existing.Points = points
-				existing.Ordering = i
-				existing.OwnerID = ownerID
-				existing.Context = blockCtx
-				blockByID[idStr] = existing
-
-				if _, err := tx.NewUpdate().
-					Model(&existing).
-					Column("type", "data", "points", "ordering", "owner_id", "context").
-					WherePK().
-					Exec(ctx); err != nil {
-					return fmt.Errorf("update block %q: %w", idStr, err)
-				}
-				result.Updated.Blocks++
-				continue
+		idStr, _ := doc["id"].(string)
+		if existing, exists := blockByID[idStr]; exists && idStr != "" {
+			state.seenBlockIDs[idStr] = true
+			// Update: replace Data and Points. Owner and context follow the
+			// document, as a block can be moved between lists.
+			blockType, _ := doc["type"].(string)
+			data, points, err := updatedBlockData(existing, doc, state.restoring)
+			if err != nil {
+				return fmt.Errorf("block %q: %w", idStr, err)
 			}
+			existing.Type = blockType
+			existing.Data = data
+			existing.Points = points
+			existing.Ordering = i
+			existing.OwnerID = ownerID
+			existing.Context = blockCtx
+			blockByID[idStr] = existing
+
+			if _, err := tx.NewUpdate().
+				Model(&existing).
+				Column("type", "data", "points", "ordering", "owner_id", "context").
+				WherePK().
+				Exec(ctx); err != nil {
+				return fmt.Errorf("update block %q: %w", idStr, err)
+			}
+			result.Updated.Blocks++
+			continue
 		}
 
 		// Create new block (ID absent or not found in DB)
@@ -845,18 +860,6 @@ func (s *ImportService) deleteDroppedBlocks(ctx context.Context, tx *bun.Tx, sta
 	return nil
 }
 
-func blockIDsOf(objDoc game.ObjectiveDoc) []string {
-	var ids []string
-	for _, list := range [][]game.BlockDoc{objDoc.Proof.Blocks, objDoc.Reveal.Blocks} {
-		for _, doc := range list {
-			if id, _ := doc["id"].(string); id != "" {
-				ids = append(ids, id)
-			}
-		}
-	}
-	return ids
-}
-
 // --- Helpers ---
 
 // docToBlock converts a BlockDoc to a blocks.Block ready for DB insertion.
@@ -895,6 +898,31 @@ func docToBlock(doc game.BlockDoc, ownerID string, ordering int, keepID bool) (b
 		}
 	}
 	return block, nil
+}
+
+// updatedBlockData is what to store for a block the quest already has. A changed
+// block is parsed, as one its type cannot read breaks the page it sits on. An
+// undo writes back what the log held, and an unchanged block may be an old row
+// its type no longer reads: neither is this document's to correct.
+func updatedBlockData(existing models.Block, doc game.BlockDoc, restoring bool) (json.RawMessage, int, error) {
+	data, points := docToDataAndPoints(doc)
+	blockType, _ := doc["type"].(string)
+	if restoring || (existing.Type == blockType && sameJSON(existing.Data, data)) {
+		return data, points, nil
+	}
+	block, err := docToBlock(doc, existing.OwnerID, existing.Ordering, true)
+	if err != nil {
+		return nil, 0, err
+	}
+	return block.GetData(), points, nil
+}
+
+func sameJSON(a, b json.RawMessage) bool {
+	var left, right any
+	if json.Unmarshal(a, &left) != nil || json.Unmarshal(b, &right) != nil {
+		return false
+	}
+	return reflect.DeepEqual(left, right)
 }
 
 // docToDataAndPoints extracts the block-specific data JSON and points from a BlockDoc.

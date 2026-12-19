@@ -20,6 +20,10 @@ type HistoryRow struct {
 	// Tone is the colour of the page's preview marks: edit, move, remove or add.
 	Tone string
 	Icon string
+	// Note is what a bulk change was for, in the words of Via, the token that
+	// made it. The row leads with it, and Text becomes the line beneath.
+	Note string
+	Via  string
 	// Origin is where the history begins, drawn as a rule rather than a row.
 	Origin bool
 	At     time.Time
@@ -164,13 +168,20 @@ templ historyRow(entry HistoryRow) {
 				<span class="history-tile" aria-hidden="true">
 					@icon(historyIcon(entry), templ.Attributes{"class": "w-4 h-4"})
 				</span>
-				<span class="history-say">
-					for _, part := range historyParts(historyText(entry)) {
-						if part.Name {
-							<b>{ part.Text }</b>
-						} else {
-							{ part.Text }
-						}
+				<span class="history-words">
+					if entry.Note != "" {
+						<span class="history-say"><b>{ entry.Via }</b>: { entry.Note }</span>
+						<span class="history-counts">{ entry.Summary }</span>
+					} else {
+						<span class="history-say">
+							for _, part := range historyParts(historyText(entry)) {
+								if part.Name {
+									<b>{ part.Text }</b>
+								} else {
+									{ part.Text }
+								}
+							}
+						</span>
 					}
 				</span>
 			</button>

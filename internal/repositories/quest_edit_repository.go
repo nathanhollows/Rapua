@@ -19,6 +19,9 @@ type QuestEditRepository interface {
 	// List is newest first. A limit of zero or less means no limit.
 	List(ctx context.Context, questID string, limit int) ([]models.QuestEdit, error)
 
+	// LastEdited is when each quest's newest entry was made. A quest with no
+	// history is not in the result.
+	LastEdited(ctx context.Context, questIDs []string) (map[string]time.Time, error)
 	QuestIDsWithEditsBefore(ctx context.Context, before time.Time) ([]string, error)
 	// UpdateMergedTx writes Changes, Merged, FirstAt and Abandoned onto the entry with edit.ID.
 	UpdateMergedTx(ctx context.Context, tx *bun.Tx, edit *models.QuestEdit) error
@@ -79,6 +82,29 @@ func (r *questEditRepository) List(ctx context.Context, questID string, limit in
 		return nil, err
 	}
 	return edits, nil
+}
+
+func (r *questEditRepository) LastEdited(
+	ctx context.Context, questIDs []string,
+) (map[string]time.Time, error) {
+	edited := make(map[string]time.Time, len(questIDs))
+	if len(questIDs) == 0 {
+		return edited, nil
+	}
+	newest := r.db.NewSelect().
+		Model((*models.QuestEdit)(nil)).
+		ColumnExpr("MAX(id)").
+		Where("quest_id IN (?)", bun.In(questIDs)).
+		Group("quest_id")
+	var edits []models.QuestEdit
+	err := r.db.NewSelect().Model(&edits).Column("quest_id", "created_at").Where("id IN (?)", newest).Scan(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range edits {
+		edited[edits[i].QuestID] = edits[i].CreatedAt
+	}
+	return edited, nil
 }
 
 func (r *questEditRepository) QuestIDsWithEditsBefore(ctx context.Context, before time.Time) ([]string, error) {

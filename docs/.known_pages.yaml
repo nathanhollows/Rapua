@@ -1,5 +1,6 @@
 - /docs/changelog
 - /docs/deprecations
+- /docs/developer/api
 - /docs/developer/comment-guidelines
 - /docs/developer/contributing
 - /docs/developer/data-flow
@@ -16,6 +17,7 @@
 - /docs/developer/run-events
 - /docs/developer/versioning
 - /docs/index
+- /docs/user/api-access
 - /docs/user/blocks/alert
 - /docs/user/blocks/broker
 - /docs/user/blocks/button

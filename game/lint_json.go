@@ -10,7 +10,7 @@ import (
 // ObjectiveDoc) that are silently dropped by the JSON parser, then runs the
 // full Lint pass on the parsed document.
 func LintJSON(data []byte, registry BlockRegistry) LintResult {
-	rawWarnings := checkUnknownFieldsRaw(data)
+	rawWarnings := UnknownFields(data)
 
 	var doc GameDoc
 	if err := json.Unmarshal(data, &doc); err != nil {
@@ -38,16 +38,18 @@ var (
 	}
 	knownObjectiveDocFields = map[string]bool{
 		"id": true, "slug": true, "title": true, "description": true, "draft": true, "pass_through": true,
-		"secret": true, "depends": true, "proof": true, "reveal": true,
+		"secret": true, "depends": true, listProof: true, listReveal: true,
 		"routing": true, "children_min": true, "children_max": true,
-		"max_next": true, "finish_label": true, "children": true,
+		"max_next": true, "finish_label": true, listChildren: true,
 	}
 	// No "sets": only a block can set a variable, so what gates a player is
 	// always something they did rather than somewhere they stood.
 	knownObjectiveContextDocFields = map[string]bool{"blocks": true}
 )
 
-func checkUnknownFieldsRaw(data []byte) []LintDiag {
+// UnknownFields lists the fields of a raw document that the format does not
+// have. Fields inside blocks are left to Lint, which knows each block's type.
+func UnknownFields(data []byte) []LintDiag {
 	var raw map[string]any
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil

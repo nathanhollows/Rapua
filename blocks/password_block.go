@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/nathanhollows/Rapua/v8/game"
 )
 
 type PasswordBlock struct {
@@ -131,4 +133,15 @@ func (b *PasswordBlock) Submission(input map[string][]string, state PlayerState)
 		return nil
 	}
 	return marshalSubmission(map[string]string{"answer": reportText(input["answer"][0])})
+}
+
+// ValidateBlockDoc implements game.BlockDocValidator.
+func (b *PasswordBlock) ValidateBlockDoc(path string, doc game.BlockDoc) ([]game.LintDiag, []game.LintDiag) {
+	if !isBlank(doc["answer"]) {
+		return nil, nil
+	}
+	return nil, []game.LintDiag{{
+		Path: path + ".answer", Code: codeCannotBeCompleted,
+		Message: "this block has no answer, so players can never get past it",
+	}}
 }

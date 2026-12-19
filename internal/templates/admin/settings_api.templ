@@ -1,0 +1,311 @@
+package templates
+
+import (
+	"github.com/nathanhollows/Rapua/v8/models"
+	"strings"
+	"time"
+)
+
+templ SettingsAPI(tokens []models.APIToken, games []models.Quest) {
+	<div class="panel p-8 grid gap-6">
+		<div class="flex flex-wrap items-center justify-between gap-4">
+			<div>
+				<h2 class="text-2xl font-extrabold">API access</h2>
+				<p class="text-sm">Tokens let other tools work with your games.</p>
+			</div>
+			<button
+				type="button"
+				class="btn btn-primary"
+				hx-get="/admin/settings/api/new"
+				hx-target="#api_token_modal"
+				hx-swap="innerHTML"
+			>New token</button>
+		</div>
+		@APITokenList(tokens, games, false)
+	</div>
+	<!-- Opens once its content has arrived, so it never shows the token asked about last. -->
+	<dialog
+		id="api_token_modal"
+		class="modal modal-bottom sm:modal-middle"
+		hx-on::after-swap="if (this.childElementCount && !this.open) this.showModal()"
+		_="on close set my innerHTML to ''"
+	></dialog>
+}
+
+templ APITokenModal(games []models.Quest) {
+	<div class="modal-box">
+		<form method="dialog">
+			<button class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3" aria-label="Close">✕</button>
+		</form>
+		<h3 class="text-2xl font-extrabold">New token</h3>
+		<form hx-post="/admin/settings/api" hx-target="#api_token_modal" hx-swap="innerHTML" class="grid gap-5 pt-4">
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend">Name</legend>
+				<input name="name" type="text" class="input w-full" required maxlength="100" placeholder="Claude on my laptop"/>
+				<p class="label">Shown in History beside its changes.</p>
+			</fieldset>
+			<fieldset
+				class="fieldset"
+				_="on change
+					if #api-level-custom.checked remove .hidden from #api-custom else add .hidden to #api-custom end
+					if #api-level-run.checked or (#api-level-custom.checked and #api-scope-live.checked)
+						remove .hidden from #api-live-warning
+					else
+						add .hidden to #api-live-warning
+					end"
+			>
+				<legend class="fieldset-legend">What can it do?</legend>
+				@apiTokenLevel(models.APITokenLook, "Look", "Read your games and templates.", false)
+				@apiTokenLevel(models.APITokenBuild, "Build", "Also create games, change ones that aren't running, and save templates.", true)
+				@apiTokenLevel(models.APITokenRun, "Run", "Also change games while teams are playing.", false)
+				@apiTokenLevel(models.APITokenCustom, "Custom", "Choose exactly what it can do.", false)
+				<div id="api-custom" class="hidden grid pl-8">
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input type="checkbox" name="scopes" value={ models.ScopeGamesRead } class="checkbox checkbox-sm" checked/>
+						Read games
+					</label>
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input type="checkbox" name="scopes" value={ models.ScopeGamesCreate } class="checkbox checkbox-sm"/>
+						Create games
+					</label>
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input type="checkbox" name="scopes" value={ models.ScopeGamesUpdate } class="checkbox checkbox-sm"/>
+						Change games that aren't running
+					</label>
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input id="api-scope-live" type="checkbox" name="scopes" value={ models.ScopeGamesUpdateLive } class="checkbox checkbox-sm"/>
+						Change running games
+					</label>
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input type="checkbox" name="scopes" value={ models.ScopeTemplatesRead } class="checkbox checkbox-sm"/>
+						Read templates
+					</label>
+					<label class="flex items-center gap-3 py-1 cursor-pointer">
+						<input type="checkbox" name="scopes" value={ models.ScopeTemplatesCreate } class="checkbox checkbox-sm"/>
+						Save games as templates
+					</label>
+				</div>
+				<div id="api-live-warning" role="alert" class="hidden alert alert-warning alert-soft text-sm">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 shrink-0" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+					<span>
+						Changing a game while teams are playing can break it for them: they may lose progress, or find the objective they were on has gone. Changes can be undone from History.
+					</span>
+				</div>
+			</fieldset>
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend">Which games?</legend>
+				<div class="join">
+					<input
+						class="join-item btn btn-sm"
+						type="radio"
+						name="games"
+						value="all"
+						aria-label="All games"
+						checked
+						_="on change add .hidden to #api-game-picker"
+					/>
+					<input
+						class="join-item btn btn-sm"
+						type="radio"
+						name="games"
+						value="selected"
+						aria-label="Selected games"
+						_="on change remove .hidden from #api-game-picker"
+					/>
+				</div>
+				<div id="api-game-picker" class="hidden grid gap-1 pt-2 max-h-56 overflow-y-auto">
+					if len(games) == 0 {
+						<p class="text-sm">You have no games yet.</p>
+					}
+					for _, game := range games {
+						<label class="flex items-center gap-3 py-1 cursor-pointer">
+							<input type="checkbox" name="quest_ids" value={ game.ID } class="checkbox checkbox-sm"/>
+							{ game.Name }
+						</label>
+					}
+				</div>
+			</fieldset>
+			<div class="modal-action mt-0">
+				<button type="button" class="btn" _="on click call #api_token_modal.close()">Cancel</button>
+				<button type="submit" class="btn btn-primary">Create token</button>
+			</div>
+		</form>
+	</div>
+}
+
+templ apiTokenLevel(level, name, description string, checked bool) {
+	<label class="flex items-start gap-3 py-1 cursor-pointer">
+		<input
+			id={ "api-level-" + level }
+			type="radio"
+			name="level"
+			value={ level }
+			class="radio radio-sm mt-0.5"
+			if checked {
+				checked
+			}
+		/>
+		<span class="grid">
+			<span class="font-bold">{ name }</span>
+			<span>{ description }</span>
+		</span>
+	</label>
+}
+
+// APITokenCreated replaces the form once the token exists. It is the only time
+// the secret is shown.
+templ APITokenCreated(secret, siteURL string) {
+	<div class="modal-box grid gap-4">
+		<h3 class="text-2xl font-extrabold">Copy your token</h3>
+		<p class="text-sm">It won't be shown again.</p>
+		<div class="join w-full">
+			<input id="api-secret" type="text" class="input join-item w-full font-mono" readonly value={ secret }/>
+			<button
+				type="button"
+				class="btn join-item"
+				_="on click call navigator.clipboard.writeText(#api-secret.value) then put 'Copied' into me"
+			>Copy</button>
+		</div>
+		<details>
+			<summary class="text-sm cursor-pointer">Connect Claude Code</summary>
+			<pre class="mt-2 text-xs whitespace-pre-wrap break-all bg-base-200 p-3 rounded">claude mcp add --transport http rapua { siteURL }/mcp --header "Authorization: Bearer { secret }"</pre>
+		</details>
+		<div class="modal-action mt-0">
+			<form method="dialog">
+				<button class="btn">Done</button>
+			</form>
+		</div>
+	</div>
+}
+
+// APITokenRevokeModal says whether the token is in use, so nobody revokes a
+// working token thinking it is an old one.
+templ APITokenRevokeModal(token models.APIToken, now time.Time) {
+	<div class="modal-box outline-2 outline-offset-1 outline-error">
+		<h3 class="text-lg font-bold">Revoke { token.Name }?</h3>
+		<p class="pt-4">{ apiTokenUsage(token, now) }</p>
+		<p class="pt-2">Anything using it stops working straight away. This can't be undone.</p>
+		<div class="modal-action">
+			<button type="button" class="btn" _="on click call #api_token_modal.close()">Nevermind</button>
+			<button
+				type="button"
+				class="btn btn-error"
+				hx-post={ "/admin/settings/api/" + token.ID + "/revoke" }
+				hx-swap="none"
+				_="on click call #api_token_modal.close()"
+			>Revoke</button>
+		</div>
+		<form method="dialog">
+			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" aria-label="Close">✕</button>
+		</form>
+	</div>
+}
+
+func apiTokenUsage(token models.APIToken, now time.Time) string {
+	used := token.LastUsedAt.Time
+	if used.IsZero() {
+		return "It has never been used."
+	}
+	date := used.Format("2 Jan 2006")
+	if now.Sub(used) >= 14*day {
+		return "It was last used on " + date + "."
+	}
+	return "It was last used " + ago(used, now) + ", on " + date + "."
+}
+
+// APITokenList lists the tokens. oob swaps it in place after a change made in
+// the modal or by a row's button.
+templ APITokenList(tokens []models.APIToken, games []models.Quest, oob bool) {
+	<div id="api-tokens" if oob {
+	hx-swap-oob="true"
+}>
+		if len(tokens) == 0 {
+			<p class="text-sm">No tokens yet.</p>
+		} else {
+			<ul class="divide-y divide-base-300">
+				for _, token := range tokens {
+					<li class={ "flex flex-wrap items-center justify-between gap-3 py-3", templ.KV("opacity-60", token.Revoked()) }>
+						<div class="grid gap-0.5">
+							<p class="font-bold">
+								{ token.Name }
+								<span class="font-mono font-normal text-sm">{ token.Prefix }…</span>
+							</p>
+							<p class="text-sm">{ apiTokenSummary(token, games) }</p>
+						</div>
+						if token.Revoked() {
+							<span class="badge badge-sm">Revoked</span>
+						} else {
+							<button
+								type="button"
+								class="btn btn-sm btn-ghost text-error"
+								hx-get={ "/admin/settings/api/" + token.ID + "/revoke" }
+								hx-target="#api_token_modal"
+								hx-swap="innerHTML"
+							>Revoke</button>
+						}
+					</li>
+				}
+			</ul>
+		}
+	</div>
+}
+
+func apiTokenSummary(token models.APIToken, games []models.Quest) string {
+	summary := map[string]string{
+		models.APITokenLook:   "Look",
+		models.APITokenBuild:  "Build",
+		models.APITokenRun:    "Run",
+		models.APITokenCustom: "Custom: " + apiTokenAbilities(token),
+	}[token.Level()]
+	parts := []string{summary, apiTokenGames(token, games)}
+	if token.LastUsedAt.Time.IsZero() {
+		parts = append(parts, "Never used")
+	} else {
+		parts = append(parts, "Used "+token.LastUsedAt.Time.Format("2 Jan 2006"))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// apiTokenAbilities spells out a custom token, which has no name to go by.
+func apiTokenAbilities(token models.APIToken) string {
+	var abilities []string
+	if token.Can(models.ScopeGamesRead) {
+		abilities = append(abilities, "read")
+	}
+	if token.Can(models.ScopeGamesCreate) {
+		abilities = append(abilities, "create")
+	}
+	if token.Can(models.ScopeGamesUpdate) {
+		abilities = append(abilities, "change")
+	}
+	if token.Can(models.ScopeGamesUpdateLive) {
+		abilities = append(abilities, "change running games")
+	}
+	switch {
+	case token.Can(models.ScopeTemplatesCreate) && token.Can(models.ScopeTemplatesRead):
+		abilities = append(abilities, "read and save templates")
+	case token.Can(models.ScopeTemplatesCreate):
+		abilities = append(abilities, "save templates")
+	case token.Can(models.ScopeTemplatesRead):
+		abilities = append(abilities, "read templates")
+	}
+	return strings.Join(abilities, ", ")
+}
+
+func apiTokenGames(token models.APIToken, games []models.Quest) string {
+	if token.AllQuests {
+		return "All games"
+	}
+	names := make([]string, 0, len(token.QuestIDs))
+	for _, id := range token.QuestIDs {
+		for _, game := range games {
+			if game.ID == id {
+				names = append(names, game.Name)
+			}
+		}
+	}
+	if len(names) == 0 {
+		return "No games"
+	}
+	return strings.Join(names, ", ")
+}

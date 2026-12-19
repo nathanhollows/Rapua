@@ -265,6 +265,13 @@ type LeaderBoardService interface {
 	) ([]services.LeaderBoardTeamData, error)
 }
 
+// APITokenService manages the tokens an admin gives to agents and scripts.
+type APITokenService interface {
+	Create(ctx context.Context, userID string, spec services.NewAPIToken) (*models.APIToken, string, error)
+	List(ctx context.Context, userID string) ([]models.APIToken, error)
+	Revoke(ctx context.Context, userID, tokenID string) error
+}
+
 // Handler provides admin functionality for managing game instances.
 type Handler struct {
 	logger                  *slog.Logger
@@ -294,6 +301,7 @@ type Handler struct {
 	userService             UserService
 	leaderBoardService      LeaderBoardService
 	stripeService           StripeService
+	apiTokenService         APITokenService
 }
 
 func NewAdminHandler(
@@ -324,6 +332,7 @@ func NewAdminHandler(
 	userService UserService,
 	leaderBoardService LeaderBoardService,
 	stripeService StripeService,
+	apiTokenService APITokenService,
 ) *Handler {
 	return &Handler{
 		logger:                  logger,
@@ -353,6 +362,7 @@ func NewAdminHandler(
 		userService:             userService,
 		leaderBoardService:      leaderBoardService,
 		stripeService:           stripeService,
+		apiTokenService:         apiTokenService,
 	}
 }
 

@@ -262,6 +262,8 @@ func (l *linter) checkVariables() {
 	l.checkRandomisedWindows(g)
 	l.checkExclusiveBands(g)
 	l.checkBandClosesFirst(g)
+	l.checkOrderedClosesEarly(g)
+	l.checkMayStayLocked(g)
 }
 
 // checkVarReferences reports gates on names nothing in play sets, and returns
@@ -662,6 +664,37 @@ func (g *varGraph) exclusiveLoss(n *varNode) (int, []string) {
 	return lost, groups
 }
 
+// checkOrderedClosesEarly warns about an ordered section that closes before its
+// last children come up. Players there have no choice of which to do, so those
+// children can never be reached. A gated child uses up a place like any other, as
+// the section waits on it rather than passing it by.
+func (l *linter) checkOrderedClosesEarly(g *varGraph) {
+	for _, n := range g.nodes {
+		if n.draft || n.doc.Routing != RouteStrategyOrdered {
+			continue
+		}
+		closesAt := FillBand(n.doc.ChildrenMin, n.doc.ChildrenMax, n.visibleChildCount()).Max
+		listed := 0
+		var lost []string
+		for _, c := range n.children {
+			if c.doc.IsSecret() {
+				continue
+			}
+			if listed >= closesAt {
+				lost = append(lost, c.doc.Slug)
+			}
+			listed++
+		}
+		if closesAt <= 0 || len(lost) == 0 {
+			continue
+		}
+		l.warnf(n.path+".children_max", "ORDERED_CLOSES_EARLY",
+			"objective %q is done in order and closes after %d, so players can never reach %s; raise "+
+				"children_max, or omit children_min and children_max to require all of them",
+			n.doc.Slug, closesAt, strings.Join(lost, ", "))
+	}
+}
+
 // checkBandClosesFirst warns about a gated child whose keys are all held by its
 // siblings, in a section that closes once that many siblings are done. The
 // section closes on the last of them, and a child of a closed section stays
@@ -717,4 +750,60 @@ func childOnPathTo(parent, n *varNode) *varNode {
 		}
 	}
 	return nil
+}
+
+// checkMayStayLocked warns about an objective the game cannot finish without,
+// waiting on a variable that players can finish everything else and never set.
+func (l *linter) checkMayStayLocked(g *varGraph) {
+	for _, n := range g.nodes {
+		if n.draft || !n.required() {
+			continue
+		}
+		// Children on different options of one choice are reported on their section.
+		if lost, _ := g.exclusiveLoss(n.parent); lost > 0 {
+			continue
+		}
+		for i, name := range n.doc.Depends {
+			if !n.parent.waitsFor(name) && g.missable(name) {
+				l.warnf(fmt.Sprintf("%s.depends[%d]", n.path, i), "MAY_STAY_LOCKED",
+					"the game can't be finished without objective %q, but players can miss %q: it is only set "+
+						"by picking an option or on the start page, which can be skipped; make the objective "+
+						"optional, or set the variable somewhere every team must go", n.doc.Slug, name)
+			}
+		}
+	}
+}
+
+// required is whether every section from the root down needs n finished.
+func (n *varNode) required() bool {
+	if n.parent == nil {
+		return false
+	}
+	for c := n; c.parent != nil; c = c.parent {
+		visible := c.parent.visibleChildCount()
+		if c.doc.IsSecret() || FillBand(c.parent.doc.ChildrenMin, c.parent.doc.ChildrenMax, visible).Min < visible {
+			return false
+		}
+	}
+	return true
+}
+
+// waitsFor is whether n is already behind name, itself or through a parent.
+func (n *varNode) waitsFor(name string) bool {
+	for p := n; p != nil; p = p.parent {
+		if slices.Contains(p.doc.Depends, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// missable is whether every block that sets name can be passed without setting
+// it: a choice with another option, or anything on the start page.
+func (g *varGraph) missable(name string) bool {
+	setters := livingSetters(g.setters[name])
+	return len(setters) > 0 && !slices.ContainsFunc(setters, func(b *varBlock) bool {
+		another := b.chooses && slices.ContainsFunc(b.sets, func(other string) bool { return other != name })
+		return b.ctx != ContextStart && !another
+	})
 }

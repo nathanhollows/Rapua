@@ -78,7 +78,7 @@ func (b *ButtonBlock) GetStyles() map[string]string {
 		"":          "Default",
 		"primary":   "Primary",
 		"secondary": "Secondary",
-		"accent":    "Accent",
+		styleAccent: "Accent",
 		"info":      "Info",
 		"success":   "Success",
 		"warning":   "Warning",

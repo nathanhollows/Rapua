@@ -37,6 +37,8 @@ var unrecorded = map[string]string{
 	"POST /admin/media/upload":                    "an upload is not part of the export until a block uses it",
 	"POST /admin/settings/profile":                "the account, not a quest",
 	"POST /admin/settings/security":               "the account, not a quest",
+	"POST /admin/settings/api":                    "the account, not a quest",
+	"POST /admin/settings/api/{id}/revoke":        "the account, not a quest",
 	"DELETE /admin/settings/delete-account":       "the account, not a quest",
 	"POST /admin/credits/purchase/create-session": "the account, not a quest",
 }

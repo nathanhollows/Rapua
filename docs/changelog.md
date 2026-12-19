@@ -3,10 +3,32 @@ title: "Changelog"
 sidebar: true
 order: 100
 tag: updated
-tag_until: 2027-01-07
+tag_until: 2027-01-14
 ---
 
 # Changelog
+
+## 8.2.0 (2026-12-20)
+
+AI agents and scripts can now read and change your games, with a plan to check first and one undo to reverse it.
+
+### Added
+
+- [API tokens](/docs/user/api-access) under Settings → API access, limited to looking, building or running games, and to the games you choose.
+- An [API](/docs/developer/api) and an MCP server at `/mcp` to read, lint, create and change games, and save them as templates.
+- Small edits to part of a game: rearrange objectives, change settings, and add, change, move or remove blocks, leaving the rest alone.
+- Games can be duplicated through the API, to try a change on a copy.
+- Changes to existing games are planned first: what would change, what it costs teams, and whether the game is running.
+- Each change made with a token is one "Bulk change" entry in History, with a note from the tool on what it did and why, undone in one step.
+- Warnings for games that can't be finished: a password or PIN with no answer, a scan with no codes, a location check with no area, a retry quiz with no right option, an ordered section that closes before its last stops, and an objective every team needs that only opens for those who picked one option.
+- Warnings for required fields left blank, and for values a block doesn't recognise.
+
+### Fixed
+
+- A change to blocks in several objectives could not be undone from anywhere.
+- History described a moved block as removed and added, and several alike as one. It now says moved, and how many.
+- History cut long titles short even when the entry was open.
+- The game spec listed values that did nothing for header sizes, button styles and sorting scores.
 
 ## 8.1.0 (2026-12-13)
 

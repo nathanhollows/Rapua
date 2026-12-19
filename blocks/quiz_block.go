@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/nathanhollows/Rapua/v8/game"
 )
 
 // QuizBlock allows players to answer multiple choice questions.
@@ -399,4 +401,26 @@ func (b *QuizBlock) Submission(_ map[string][]string, state PlayerState) json.Ra
 		return nil
 	}
 	return marshalSubmission(map[string][]string{"selected_options": data.SelectedOptions})
+}
+
+// ValidateBlockDoc implements game.BlockDocValidator.
+func (b *QuizBlock) ValidateBlockDoc(path string, doc game.BlockDoc) ([]game.LintDiag, []game.LintDiag) {
+	retry, _ := doc["allow_retry"].(bool)
+	options, _ := doc["options"].([]any)
+	if !retry || len(options) == 0 {
+		return nil, nil
+	}
+	for _, option := range options {
+		fields, _ := option.(map[string]any)
+		if correct, _ := fields["correct"].(bool); correct {
+			return nil, nil
+		}
+	}
+	return nil, []game.LintDiag{
+		{
+			Path:    path + ".options",
+			Code:    codeCannotBeCompleted,
+			Message: "players retry this quiz until they are right, but no option is correct, so they can never get past it",
+		},
+	}
 }
