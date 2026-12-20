@@ -531,6 +531,17 @@
   outline-offset: -1px;
 }
 
+/* A row's keys and locks give way before its title does: a squeezed title
+   wrapped a word to a line, while a cut-short name is still in full in its
+   tooltip. Shrinking, not overflow, so the tooltips are not clipped. */
+.objective-vars { display: flex; align-items: center; gap: .75rem; min-width: 0; flex-shrink: 100; }
+.objective-var { display: inline-flex; align-items: center; gap: .25rem; min-width: 0; }
+.objective-var:not(.badge) { color: color-mix(in oklch, var(--color-base-content) 70%, transparent); }
+.objective-var .truncate { min-width: 0; }
+/* A closed tooltip still widens the page, and one opening right from a mark at
+   the end of a long row put a scrollbar under the whole tree. */
+.objective-var:not(:hover, :focus-visible) > .tooltip-content { display: none; }
+
 /* The system pages hang their pin where a marker would go, so the gutter is
    one column down the whole page. No line joins them: they are outside the
    quest on purpose, and the top-level routing governs what sits between. */

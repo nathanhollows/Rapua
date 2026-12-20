@@ -40,6 +40,8 @@ type ObjectiveTreeNode struct {
 	// BlockVars is what this objective's own blocks set and wait on. Its
 	// children's blocks are on their own rows.
 	BlockVars services.VarUsage
+	// LocalVars are the variables nothing but this row sets or waits on.
+	LocalVars map[string]bool
 }
 
 // publishedCount is how many of these rows a band counts: in play, and not a

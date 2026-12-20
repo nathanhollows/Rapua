@@ -2,6 +2,7 @@ package admin
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
@@ -72,12 +73,60 @@ func (h *Handler) Locations(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// attachBlockVars gives each row what its own blocks set and wait on.
+// attachBlockVars gives each row what its own blocks set and wait on, and
+// which of those variables never leave it.
 func attachBlockVars(nodes []*templates.ObjectiveTreeNode, usage map[string]services.VarUsage) {
-	for _, node := range nodes {
-		node.BlockVars = usage[node.Objective.ID]
-		attachBlockVars(node.Children, usage)
+	users := varOwners(nodes, usage)
+	var attach func([]*templates.ObjectiveTreeNode)
+	attach = func(nodes []*templates.ObjectiveTreeNode) {
+		for _, node := range nodes {
+			node.BlockVars = usage[node.Objective.ID]
+			node.LocalVars = localVars(node.Objective.ID, users)
+			attach(node.Children)
+		}
 	}
+	attach(nodes)
+}
+
+// varOwners maps each variable to every owner that sets or waits on it: rows,
+// their blocks and the quest's own pages alike.
+func varOwners(nodes []*templates.ObjectiveTreeNode, usage map[string]services.VarUsage) map[string]map[string]bool {
+	users := make(map[string]map[string]bool)
+	note := func(name, owner string) {
+		if users[name] == nil {
+			users[name] = make(map[string]bool)
+		}
+		users[name][owner] = true
+	}
+	for owner, u := range usage {
+		for _, ref := range append(slices.Clone(u.Gated), u.Sets...) {
+			for _, name := range ref.Vars {
+				note(name, owner)
+			}
+		}
+	}
+	var walk func([]*templates.ObjectiveTreeNode)
+	walk = func(nodes []*templates.ObjectiveTreeNode) {
+		for _, node := range nodes {
+			for _, name := range node.Objective.Depends {
+				note(name, node.Objective.ID)
+			}
+			walk(node.Children)
+		}
+	}
+	walk(nodes)
+	return users
+}
+
+// localVars is every variable only this owner touches.
+func localVars(owner string, users map[string]map[string]bool) map[string]bool {
+	local := make(map[string]bool)
+	for name, owners := range users {
+		if len(owners) == 1 && owners[owner] {
+			local[name] = true
+		}
+	}
+	return local
 }
 
 // buildObjectiveTree nests FindTree's flat, parent-first rows by pointer, so

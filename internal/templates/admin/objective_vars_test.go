@@ -40,3 +40,44 @@ func TestObjectiveTree_BadgesVariables(t *testing.T) {
 	assert.NotContains(t, plain, "stays hidden")
 	assert.NotContains(t, plain, "Sets a variable")
 }
+
+// A choice that reveals content on its own page names nothing another row could
+// match, so its variables fold into one mark rather than repeating under the
+// key and the hidden page. A variable another row uses keeps its name.
+func TestObjectiveTree_FoldsRowOnlyVariablesIntoReveals(t *testing.T) {
+	node := &ObjectiveTreeNode{
+		Objective: models.Objective{ID: "gates", Slug: "gates", Title: "Gates"},
+		BlockVars: services.VarUsage{
+			Sets: []services.VarRef{
+				{BlockName: "Choice", Vars: []string{"found", "missing"}},
+				{BlockName: "Quiz", Vars: []string{"searched"}},
+			},
+			Gated: []services.VarRef{
+				{BlockName: "Text", Vars: []string{"found"}},
+				{BlockName: "Image", Vars: []string{"missing"}},
+			},
+		},
+		LocalVars: map[string]bool{"found": true, "missing": true},
+	}
+	html := renderRow(t, node)
+
+	assert.Contains(t, html, "Reveals here")
+	assert.Contains(t, html, "The Text block stays hidden until <span class=\"font-mono\">found</span> is set.")
+	assert.Contains(t, html, `data-var-key="searched"`, "the linked key keeps its name")
+	assert.NotContains(t, html, "found, missing", "the row-only names are not listed at rest")
+	assert.NotContains(t, html, "Hidden content", "every hidden block is revealed by the row itself")
+}
+
+// A key nothing waits on yet is still a key: folding it away would hide the
+// variable an author is about to lock something on.
+func TestObjectiveTree_AnUnusedKeyIsNotAReveal(t *testing.T) {
+	node := &ObjectiveTreeNode{
+		Objective: models.Objective{ID: "pier", Slug: "pier", Title: "Pier"},
+		BlockVars: services.VarUsage{Sets: []services.VarRef{{BlockName: "Quiz", Vars: []string{"done"}}}},
+		LocalVars: map[string]bool{"done": true},
+	}
+	html := renderRow(t, node)
+
+	assert.NotContains(t, html, "Reveals here")
+	assert.Contains(t, html, `data-var-key="done"`)
+}

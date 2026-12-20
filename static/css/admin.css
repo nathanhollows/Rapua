@@ -8068,6 +8068,31 @@ p.label {
   }
   outline-offset: -1px;
 }
+.objective-vars {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+  flex-shrink: 100;
+}
+.objective-var {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-width: 0;
+}
+.objective-var:not(.badge) {
+  color: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    color: color-mix(in oklch, var(--color-base-content) 70%, transparent);
+  }
+}
+.objective-var .truncate {
+  min-width: 0;
+}
+.objective-var:not(:hover, :focus-visible) > .tooltip-content {
+  display: none;
+}
 .objective-outside-mark {
   position: absolute;
   left: 0;

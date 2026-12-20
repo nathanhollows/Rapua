@@ -23,49 +23,109 @@ import (
 // means for a team, block by block, and what the outline shows: a bare
 // "Sets" or "Hidden until set" over a list of names left the author to work
 // out who sets what, and when.
+//
+// A variable set and waited on within the row, and nowhere else, has no partner
+// to match, so its names would only repeat under both marks. Those blocks fold
+// into one "Reveals here" mark instead.
 templ objectiveVarsBadges(node *ObjectiveTreeNode) {
+	{{ vars := splitRowVars(node) }}
+	<span class="objective-vars">
+		@rowVarsMarks(node, vars)
+	</span>
+}
+
+templ rowVarsMarks(node *ObjectiveTreeNode, vars rowVars) {
 	if len(node.Objective.Depends) > 0 {
 		@varTooltip(
-			"badge badge-sm badge-ghost gap-1 shrink-0 font-mono",
+			"objective-var objective-var-lock badge badge-sm badge-ghost font-mono",
 			"Locked",
 			lockedPhrases(node.Objective.Depends),
 			varOutlineNote(false, len(node.Objective.Depends)),
 			templ.Attributes{"data-var-lock": strings.Join(node.Objective.Depends, " ")},
 		) {
-			@icon("lock", templ.Attributes{"class": "w-3 h-3"})
-			{ strings.Join(node.Objective.Depends, ", ") }
+			@icon("lock", templ.Attributes{"class": "w-3 h-3 shrink-0"})
+			<span class="truncate">{ strings.Join(node.Objective.Depends, ", ") }</span>
 		}
 	}
-	if len(node.BlockVars.Gated) > 0 {
+	if len(vars.gated) > 0 {
 		@varTooltip(
-			"shrink-0 inline-flex items-center gap-1 text-base-content/70",
+			"objective-var",
 			"Hidden content",
-			hiddenPhrases(node.BlockVars.Gated),
-			varOutlineNote(false, varRefCount(node.BlockVars.Gated)),
-			templ.Attributes{"data-var-lock": varRefNames(node.BlockVars.Gated)},
+			hiddenPhrases(vars.gated),
+			varOutlineNote(false, varRefCount(vars.gated)),
+			templ.Attributes{"data-var-lock": varRefNames(vars.gated)},
 		) {
 			@icon("file-lock", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
-			@varNames(node.BlockVars.Gated)
+			@varNames(vars.gated)
 		}
 	}
-	if len(node.BlockVars.Sets) > 0 {
+	if len(vars.sets) > 0 {
 		@varTooltip(
-			"shrink-0 inline-flex items-center gap-1 text-base-content/70",
-			setsHeading(node.BlockVars.Sets),
-			setsPhrases(node.BlockVars.Sets),
-			varOutlineNote(true, varRefCount(node.BlockVars.Sets)),
-			templ.Attributes{"data-var-key": varRefNames(node.BlockVars.Sets)},
+			"objective-var",
+			setsHeading(vars.sets),
+			setsPhrases(vars.sets),
+			varOutlineNote(true, varRefCount(vars.sets)),
+			templ.Attributes{"data-var-key": varRefNames(vars.sets)},
 		) {
 			@icon("key-round", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
-			@varNames(node.BlockVars.Sets)
+			@varNames(vars.sets)
 		}
 	}
+	if len(vars.revealSets) > 0 {
+		@varTooltip(
+			"objective-var",
+			"Reveals on this page",
+			append(setsPhrases(vars.revealSets), hiddenPhrases(vars.revealGated)...),
+			"Nothing else in the quest uses these variables.",
+			templ.Attributes{},
+		) {
+			@icon("split", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
+			<span class="text-xs font-semibold">Reveals here</span>
+		}
+	}
+}
+
+// rowVars sorts a row's blocks by whether their variables reach another row.
+// The reveals are blocks whose every variable is set and waited on here and
+// nowhere else.
+type rowVars struct {
+	gated, sets             []services.VarRef
+	revealGated, revealSets []services.VarRef
+}
+
+func splitRowVars(node *ObjectiveTreeNode) rowVars {
+	setHere := strings.Fields(varRefNames(node.BlockVars.Sets))
+	waitedHere := strings.Fields(varRefNames(node.BlockVars.Gated))
+	reveals := func(ref services.VarRef) bool {
+		for _, name := range ref.Vars {
+			if !node.LocalVars[name] || !slices.Contains(setHere, name) || !slices.Contains(waitedHere, name) {
+				return false
+			}
+		}
+		return true
+	}
+	var out rowVars
+	for _, ref := range node.BlockVars.Gated {
+		if reveals(ref) {
+			out.revealGated = append(out.revealGated, ref)
+		} else {
+			out.gated = append(out.gated, ref)
+		}
+	}
+	for _, ref := range node.BlockVars.Sets {
+		if reveals(ref) {
+			out.revealSets = append(out.revealSets, ref)
+		} else {
+			out.sets = append(out.sets, ref)
+		}
+	}
+	return out
 }
 
 // varNames is the names a mark holds, in the monospace the lock badge uses,
 // because these are identifiers and will be typed wrong.
 templ varNames(refs []services.VarRef) {
-	<span class="font-mono text-xs">{ strings.ReplaceAll(varRefNames(refs), " ", ", ") }</span>
+	<span class="font-mono text-xs truncate">{ strings.ReplaceAll(varRefNames(refs), " ", ", ") }</span>
 }
 
 // varRefNames is every variable the refs name, once each, space-separated for
@@ -233,6 +293,7 @@ func varRefCount(refs []services.VarRef) int {
 // ObjectiveDependsButton is the folded form of an objective's gate, matching
 // the lock on a content block: the names it waits on, or a faint open lock
 // when it waits on nothing. The root has none: it is the quest and always open.
+// Clicking it again closes the editor rather than fetching a fresh one.
 templ ObjectiveDependsButton(objective models.Objective) {
 	@objectiveDependsButton(objective, false)
 }
@@ -257,6 +318,7 @@ templ objectiveDependsButton(objective models.Objective, oob bool) {
 			hx-get={ "/admin/objective/" + objective.Slug + "/depends" }
 			hx-target="#objective-depends-edit"
 			hx-swap="innerHTML"
+			hx-on::confirm="const slot = document.getElementById('objective-depends-edit'); if (slot.childElementCount) { event.preventDefault(); slot.replaceChildren(); }"
 		>
 			if len(objective.Depends) == 0 {
 				@icon("lock-open", templ.Attributes{"class": "w-4 h-4"})
