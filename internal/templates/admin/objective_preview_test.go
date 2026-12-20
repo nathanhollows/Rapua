@@ -162,6 +162,8 @@ func TestEditObjective_EachPreviewOffersThePhoneFrame(t *testing.T) {
 	html := renderEditor(t)
 
 	assert.Equal(t, 2, strings.Count(html, `data-frame-toggle`), "proof and reveal")
+	assert.Equal(t, 2, strings.Count(html, `data-frame-toggle data-ignore-lock`),
+		"a live quest's lock must not stop the preview being redrawn")
 	assert.Contains(t, html, "Phone view")
 	assert.Equal(t, 2, strings.Count(html, `class="cf-dock player"`), "the player's dock, on proof and reveal")
 	assert.Contains(t, html, `/static/js/objective-editor.js`)

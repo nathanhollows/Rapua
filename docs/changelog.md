@@ -20,6 +20,7 @@ tag_until: 2027-01-14
 - A toast kept counting down while someone read it with the keyboard or a screen reader. Focusing it now pauses it, as hovering did.
 - The tooltip on a block's lock and variable button was cut off by the block. It now opens above the button.
 - Clicking a lock or key button a second time reloaded its editor. It now closes it.
+- The phone view toggle in the objective editor was disabled while a live quest was locked. It only changes the preview, so it now always works.
 
 ## 8.2.0 (2026-12-20)
 

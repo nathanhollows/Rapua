@@ -146,9 +146,11 @@ templ blockSection(data blockSectionData) {
 			<aside class="cs-phonecol" aria-label={ z.Name + " preview" }>
 				<div class="cf-prevhead">
 					<span class="kicker">Preview</span>
+					<!-- Exempt from the live-quest lock: it changes how the preview is
+					drawn on this screen, not the quest. -->
 					<label class="cf-frame">
 						<span>Phone view</span>
-						<input type="checkbox" class="toggle toggle-sm toggle-primary" data-frame-toggle/>
+						<input type="checkbox" class="toggle toggle-sm toggle-primary" data-frame-toggle data-ignore-lock/>
 					</label>
 				</div>
 				<div class="cf-phone">
