@@ -190,7 +190,7 @@ func blockVarsButton(block blocks.Block, oob bool) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"btn btn-sm gap-1 font-mono font-normal tooltip tooltip-bottom vars-btn\" data-tip=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"btn btn-sm gap-1 font-mono font-normal tooltip vars-btn\" data-tip=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

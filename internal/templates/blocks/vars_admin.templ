@@ -83,7 +83,7 @@ templ blockVarsButton(block blocks.Block, oob bool) {
 			if oob {
 				hx-swap-oob="true"
 			}
-			class="btn btn-sm gap-1 font-mono font-normal tooltip tooltip-bottom vars-btn"
+			class="btn btn-sm gap-1 font-mono font-normal tooltip vars-btn"
 			data-tip={ blockVarsTip(block) }
 			aria-label={ blockVarsTip(block) }
 			hx-get={ "/admin/blocks/" + block.GetID() + "/vars" }

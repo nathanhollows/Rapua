@@ -17,6 +17,7 @@ tag_until: 2027-01-14
 ### Fixed
 
 - A toast kept counting down while someone read it with the keyboard or a screen reader. Focusing it now pauses it, as hovering did.
+- The tooltip on a block's lock and variable button was cut off by the block. It now opens above the button.
 
 ## 8.2.0 (2026-12-20)
 
