@@ -13,11 +13,13 @@ tag_until: 2027-01-14
 ### Changed
 
 - Toasts in the editor and on the site have a new look, and stay longer when they offer Undo or report an error.
+- In the quest tree, a choice that only reveals content on its own page is now one "Reveals here" mark, and the row no longer lists its variables twice. Names that link to other rows stay, and are cut short before the objective's title is.
 
 ### Fixed
 
 - A toast kept counting down while someone read it with the keyboard or a screen reader. Focusing it now pauses it, as hovering did.
 - The tooltip on a block's lock and variable button was cut off by the block. It now opens above the button.
+- Clicking a lock or key button a second time reloaded its editor. It now closes it.
 
 ## 8.2.0 (2026-12-20)
 

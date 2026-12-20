@@ -64,7 +64,7 @@ func blockVarsTip(block blocks.Block) string {
 
 // BlockVarsButton is the folded form of a block's variable: a key for what it
 // sets, a lock for what it waits on, with the names beside it. Clicking it
-// opens the editor beneath the block's title.
+// opens the editor beneath the block's title, and clicking it again closes it.
 templ BlockVarsButton(block blocks.Block) {
 	@blockVarsButton(block, false)
 }
@@ -89,6 +89,7 @@ templ blockVarsButton(block blocks.Block, oob bool) {
 			hx-get={ "/admin/blocks/" + block.GetID() + "/vars" }
 			hx-target={ "#" + blockVarsEditID(block) }
 			hx-swap="innerHTML"
+			hx-on::confirm="const slot = document.querySelector(this.getAttribute('hx-target')); if (slot && slot.childElementCount) { event.preventDefault(); slot.replaceChildren(); }"
 		>
 			if kind == blockVarSets {
 				if block.GetSets() == "" {
