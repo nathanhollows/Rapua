@@ -374,6 +374,18 @@ func (s objectiveService) CreateObjective(
 		return models.Objective{}, errors.New("title cannot be empty")
 	}
 
+	// The same check Reposition makes: a parent from a stale tab, or a forged
+	// one, would leave the new row stranded at the top level.
+	if parentID != "" {
+		parent, err := s.objectiveRepo.GetByID(ctx, parentID)
+		if err != nil {
+			return models.Objective{}, fmt.Errorf("finding parent: %w", err)
+		}
+		if parent.QuestID != questID {
+			return models.Objective{}, fmt.Errorf("%w: %q", ErrObjectiveNotInQuest, parentID)
+		}
+	}
+
 	slug, err := s.generateUniqueSlug(ctx, questID, title, "")
 	if err != nil {
 		return models.Objective{}, fmt.Errorf("generating slug: %w", err)

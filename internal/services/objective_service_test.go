@@ -58,6 +58,16 @@ func TestObjectiveService_CreateObjective(t *testing.T) {
 		_, parseErr := models.ParseRouteStrategy(string(objective.Routing))
 		assert.NoError(t, parseErr, "and it must be one of the real strategies")
 	})
+
+	t.Run("refuses a parent from another quest", func(t *testing.T) {
+		// A stale tab or a forged id would otherwise strand the new row.
+		other, err := service.CreateObjective(context.Background(), validQuestID(t, dbc), "", "Elsewhere")
+		require.NoError(t, err)
+		_, err = service.CreateObjective(context.Background(), validQuestID(t, dbc), other.ID, "Stray")
+		require.ErrorIs(t, err, services.ErrObjectiveNotInQuest)
+		_, err = service.CreateObjective(context.Background(), validQuestID(t, dbc), "no-such-row", "Stray")
+		require.Error(t, err)
+	})
 }
 
 // A real failure while checking slug availability must propagate, not be
