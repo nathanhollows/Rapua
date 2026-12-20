@@ -1,83 +1,71 @@
 package templates
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-// An objective's own gate is named on the row; what its blocks set or wait on
-// is an icon. Each tooltip says in a sentence what the mark means for a team,
-// naming the block and the variable, and what the hover outlines.
-func TestObjectiveTree_BadgesVariables(t *testing.T) {
+// A row's own lock is a pill of its own, ahead of the one for what its blocks
+// wait for and set.
+func TestObjectiveTree_SplitsTheLockFromWhatTheRowHolds(t *testing.T) {
 	gated := &ObjectiveTreeNode{
 		Objective: models.Objective{ID: "door", Slug: "door", Title: "Door", Depends: game.DependsField{"key", "lamp"}},
 		BlockVars: services.VarUsage{
 			Gated: []services.VarRef{{BlockName: "Text", Vars: []string{"met_guide"}}},
-			Sets: []services.VarRef{
-				{BlockName: "Quiz", Vars: []string{"door_open"}},
-				{BlockName: "Choice", Vars: []string{"left", "right"}},
-			},
+			Sets:  []services.VarRef{{BlockName: "Choice", Vars: []string{"left", "right"}}},
 		},
 	}
 	html := renderRow(t, gated)
-	mono := func(name string) string { return `<span class="font-mono">` + name + `</span>` }
-	assert.Contains(t, html, "key, lamp")
-	assert.Contains(t, html, "Teams can&#39;t start this until "+mono("key")+" and "+mono("lamp")+" are both set.")
-	assert.Contains(t, html, "The Text block stays hidden until "+mono("met_guide")+" is set.")
-	assert.Contains(t, html, "Completing the Quiz block sets "+mono("door_open")+".")
-	assert.Contains(t, html,
-		"The Choice block sets "+mono("left")+" or "+mono("right")+", whichever option the team picks.")
-	assert.Contains(t, html, "Rows with a block that sets them are outlined.")
-	assert.Contains(t, html, "Rows with a block that sets it are outlined.")
-	assert.Contains(t, html, "Rows waiting on them are outlined.")
+	lock := strings.Index(html, `<span class="sr-only">Hidden until</span>`)
+	title := strings.Index(html, ">Door</a>")
+	rest := strings.Index(html, `<span class="sr-only">Content hidden until</span>`)
+	require.NotEqual(t, -1, lock)
+	require.NotEqual(t, -1, rest)
+	assert.Less(t, title, lock, "both follow the title")
+	assert.Less(t, lock, rest, "the lock comes first")
+	assert.Contains(t, html, `data-var="left" data-role="sets"`)
 
 	plain := renderRow(t, &ObjectiveTreeNode{Objective: models.Objective{ID: "hall", Slug: "hall", Title: "Hall"}})
-	assert.NotContains(t, plain, "can&#39;t start this")
-	assert.NotContains(t, plain, "stays hidden")
-	assert.NotContains(t, plain, "Sets a variable")
+	assert.NotContains(t, plain, "objective-vars")
 }
 
-// A choice that reveals content on its own page names nothing another row could
-// match, so its variables fold into one mark rather than repeating under the
-// key and the hidden page. A variable another row uses keeps its name.
-func TestObjectiveTree_FoldsRowOnlyVariablesIntoReveals(t *testing.T) {
+// A chip carries its variable and which end of the link it is, for matching
+// pills, and says where the other end is. A variable nothing sets turns the
+// mark amber.
+func TestObjectiveTree_ChipsNameTheOtherEnd(t *testing.T) {
+	index := &VarIndex{
+		SetBy:    map[string][]string{"kept": {"gates"}, "cut": {"gates"}, "searched": {"flowers"}},
+		WaitedBy: map[string][]string{"kept": {"gates"}, "cut": {"gates"}, "searched": {"gates", "guy"}},
+		Titles:   map[string]string{"gates": "Gates", "flowers": "Flowers", "guy": "Right, this guy"},
+	}
 	node := &ObjectiveTreeNode{
 		Objective: models.Objective{ID: "gates", Slug: "gates", Title: "Gates"},
 		BlockVars: services.VarUsage{
-			Sets: []services.VarRef{
-				{BlockName: "Choice", Vars: []string{"found", "missing"}},
-				{BlockName: "Quiz", Vars: []string{"searched"}},
-			},
+			Sets: []services.VarRef{{BlockName: "Choice", Vars: []string{"kept", "cut"}}},
 			Gated: []services.VarRef{
-				{BlockName: "Text", Vars: []string{"found"}},
-				{BlockName: "Image", Vars: []string{"missing"}},
+				{BlockName: "Text", Vars: []string{"kept"}},
+				{BlockName: "Text", Vars: []string{"cut"}},
+				{BlockName: "Image", Vars: []string{"searched"}},
+				{BlockName: "Video", Vars: []string{"lost"}},
 			},
 		},
-		LocalVars: map[string]bool{"found": true, "missing": true},
+		Vars: index,
 	}
 	html := renderRow(t, node)
 
-	assert.Contains(t, html, "Reveals here")
-	assert.Contains(t, html, "The Text block stays hidden until <span class=\"font-mono\">found</span> is set.")
-	assert.Contains(t, html, `data-var-key="searched"`, "the linked key keeps its name")
-	assert.NotContains(t, html, "found, missing", "the row-only names are not listed at rest")
-	assert.NotContains(t, html, "Hidden content", "every hidden block is revealed by the row itself")
-}
-
-// A key nothing waits on yet is still a key: folding it away would hide the
-// variable an author is about to lock something on.
-func TestObjectiveTree_AnUnusedKeyIsNotAReveal(t *testing.T) {
-	node := &ObjectiveTreeNode{
-		Objective: models.Objective{ID: "pier", Slug: "pier", Title: "Pier"},
-		BlockVars: services.VarUsage{Sets: []services.VarRef{{BlockName: "Quiz", Vars: []string{"done"}}}},
-		LocalVars: map[string]bool{"done": true},
-	}
-	html := renderRow(t, node)
-
-	assert.NotContains(t, html, "Reveals here")
-	assert.Contains(t, html, `data-var-key="done"`)
+	assert.Contains(t, html, `data-var="kept" data-role="waits" title="Set by this page.">kept</span>`)
+	assert.Contains(t, html, `data-var="kept" data-role="sets" title="Used by this page.">kept</span>`)
+	assert.Contains(t, html, `data-var="searched" data-role="waits" title="Set by Flowers.">searched</span>`)
+	assert.Contains(
+		t,
+		html,
+		`class="var-chip var-chip-warn" data-var="lost" data-role="waits" title="Nothing in the quest sets this.">lost</span>`,
+	)
+	assert.Contains(t, html, "var-tone-warn")
 }

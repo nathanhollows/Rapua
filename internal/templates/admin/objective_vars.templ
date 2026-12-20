@@ -5,132 +5,118 @@ import (
 	"strings"
 
 	"github.com/nathanhollows/Rapua/v8/internal/services"
+	bTemplates "github.com/nathanhollows/Rapua/v8/internal/templates/blocks"
 	"github.com/nathanhollows/Rapua/v8/models"
 )
 
-// objectiveVarsBadges summarises a row's variables. The objective's own gate is
-// a labelled pill, because it decides whether the player can enter at all;
-// what its blocks set or wait on is a bare icon, since it only changes what
-// happens once they are there.
-//
-// A hidden block is a locked page, not a padlock: a padlock told apart from the
-// objective's own only by being fainter read as a disabled one.
-//
-// Every mark names its variables at rest. Matching a key to its lock is done by
-// reading names, and a name kept behind a hover is one nobody compares. Each
-// also carries them as data, so hovering it can light up the rows on the other
-// end (see highlightVarPartners). The tooltip says in a sentence what the mark
-// means for a team, block by block, and what the outline shows: a bare
-// "Sets" or "Hidden until set" over a list of names left the author to work
-// out who sets what, and when.
-//
-// A variable set and waited on within the row, and nowhere else, has no partner
-// to match, so its names would only repeat under both marks. Those blocks fold
-// into one "Reveals here" mark instead.
+// objectiveVarsBadges is a row's variables as coloured icons: a locked page
+// when content waits, a key when blocks set something. An icon turns amber when
+// nothing sets what it waits for. Hovering a pill lights the pills holding the
+// other end of its names (see showVarLinks).
 templ objectiveVarsBadges(node *ObjectiveTreeNode) {
-	{{ vars := splitRowVars(node) }}
-	<span class="objective-vars">
-		@rowVarsMarks(node, vars)
-	</span>
+	@varPill(rowVarMarks(node, false))
 }
 
-templ rowVarsMarks(node *ObjectiveTreeNode, vars rowVars) {
-	if len(node.Objective.Depends) > 0 {
-		@varTooltip(
-			"objective-var objective-var-lock badge badge-sm badge-ghost font-mono",
-			"Locked",
-			lockedPhrases(node.Objective.Depends),
-			varOutlineNote(false, len(node.Objective.Depends)),
-			templ.Attributes{"data-var-lock": strings.Join(node.Objective.Depends, " ")},
-		) {
-			@icon("lock", templ.Attributes{"class": "w-3 h-3 shrink-0"})
-			<span class="truncate">{ strings.Join(node.Objective.Depends, ", ") }</span>
-		}
-	}
-	if len(vars.gated) > 0 {
-		@varTooltip(
-			"objective-var",
-			"Hidden content",
-			hiddenPhrases(vars.gated),
-			varOutlineNote(false, varRefCount(vars.gated)),
-			templ.Attributes{"data-var-lock": varRefNames(vars.gated)},
-		) {
-			@icon("file-lock", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
-			@varNames(vars.gated)
-		}
-	}
-	if len(vars.sets) > 0 {
-		@varTooltip(
-			"objective-var",
-			setsHeading(vars.sets),
-			setsPhrases(vars.sets),
-			varOutlineNote(true, varRefCount(vars.sets)),
-			templ.Attributes{"data-var-key": varRefNames(vars.sets)},
-		) {
-			@icon("key-round", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
-			@varNames(vars.sets)
-		}
-	}
-	if len(vars.revealSets) > 0 {
-		@varTooltip(
-			"objective-var",
-			"Reveals on this page",
-			append(setsPhrases(vars.revealSets), hiddenPhrases(vars.revealGated)...),
-			"Nothing else in the quest uses these variables.",
-			templ.Attributes{},
-		) {
-			@icon("split", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
-			<span class="text-xs font-semibold">Reveals here</span>
-		}
+// objectiveLockBadge is the objective's own lock, apart from its content's:
+// whether a team can enter at all is a different question.
+templ objectiveLockBadge(node *ObjectiveTreeNode) {
+	@varPill(rowVarMarks(node, true))
+}
+
+templ varPill(marks []varMark) {
+	if len(marks) > 0 {
+		<span class="objective-vars" tabindex="0">
+			<span class="var-icons" aria-hidden="true">
+				for _, mark := range marks {
+					<span class={ "var-tone-" + mark.tone() }>
+						@icon(mark.icon, templ.Attributes{"class": "w-3.5 h-3.5"})
+					</span>
+				}
+			</span>
+			<span class="var-detail">
+				for _, mark := range marks {
+					<span class={ "var-group", "var-tone-" + mark.tone() } title={ mark.label }>
+						@icon(mark.icon, templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
+						<span class="sr-only">{ mark.label }</span>
+						for _, chip := range mark.chips {
+							<span
+								class={ "var-chip", templ.KV("var-chip-warn", chip.warn) }
+								data-var={ chip.name }
+								data-role={ mark.role() }
+								title={ chip.where }
+							>{ chip.name }</span>
+						}
+					</span>
+				}
+			</span>
+		</span>
 	}
 }
 
-// rowVars sorts a row's blocks by whether their variables reach another row.
-// The reveals are blocks whose every variable is set and waited on here and
-// nowhere else.
-type rowVars struct {
-	gated, sets             []services.VarRef
-	revealGated, revealSets []services.VarRef
+// varMark is one icon: what kind of link it is, and a chip per variable.
+type varMark struct {
+	icon, label string
+	sets        bool
+	chips       []varChip
 }
 
-func splitRowVars(node *ObjectiveTreeNode) rowVars {
-	setHere := strings.Fields(varRefNames(node.BlockVars.Sets))
-	waitedHere := strings.Fields(varRefNames(node.BlockVars.Gated))
-	reveals := func(ref services.VarRef) bool {
-		for _, name := range ref.Vars {
-			if !node.LocalVars[name] || !slices.Contains(setHere, name) || !slices.Contains(waitedHere, name) {
-				return false
-			}
-		}
-		return true
-	}
-	var out rowVars
-	for _, ref := range node.BlockVars.Gated {
-		if reveals(ref) {
-			out.revealGated = append(out.revealGated, ref)
-		} else {
-			out.gated = append(out.gated, ref)
+// varChip is a variable. where says, in words, which rows hold the other end.
+type varChip struct {
+	name, where string
+	warn        bool
+}
+
+func (m varMark) tone() string {
+	for _, chip := range m.chips {
+		if chip.warn {
+			return "warn"
 		}
 	}
-	for _, ref := range node.BlockVars.Sets {
-		if reveals(ref) {
-			out.revealSets = append(out.revealSets, ref)
-		} else {
-			out.sets = append(out.sets, ref)
+	return m.role()
+}
+
+// role is which end of a link the mark's names are, for matching pills.
+func (m varMark) role() string {
+	if m.sets {
+		return "sets"
+	}
+	return "waits"
+}
+
+// rowVarMarks is the objective's own lock when lock is set, and otherwise
+// what its blocks set, then what they wait for.
+func rowVarMarks(node *ObjectiveTreeNode, lock bool) []varMark {
+	var out []varMark
+	self, ix := node.Objective.ID, node.Vars
+	waitChips := func(names []string) []varChip {
+		var chips []varChip
+		for _, name := range names {
+			where, warn := ix.setWhere(name, self)
+			chips = append(chips, varChip{name: name, where: where, warn: warn})
 		}
+		return chips
+	}
+	if lock {
+		if deps := node.Objective.Depends; len(deps) > 0 {
+			out = append(out, varMark{icon: "lock", label: "Hidden until", chips: waitChips(deps)})
+		}
+		return out
+	}
+	if sets := varRefNames(node.BlockVars.Sets); len(sets) > 0 {
+		mark := varMark{icon: "key-round", label: "Sets", sets: true}
+		for _, name := range sets {
+			mark.chips = append(mark.chips, varChip{name: name, where: ix.useWhere(name, self)})
+		}
+		out = append(out, mark)
+	}
+	if waits := varRefNames(node.BlockVars.Gated); len(waits) > 0 {
+		out = append(out, varMark{icon: "file-lock", label: "Content hidden until", chips: waitChips(waits)})
 	}
 	return out
 }
 
-// varNames is the names a mark holds, in the monospace the lock badge uses,
-// because these are identifiers and will be typed wrong.
-templ varNames(refs []services.VarRef) {
-	<span class="font-mono text-xs truncate">{ strings.ReplaceAll(varRefNames(refs), " ", ", ") }</span>
-}
-
-// varRefNames is every variable the refs name, once each, space-separated for
-// a data attribute. Variable names never hold a space.
-func varRefNames(refs []services.VarRef) string {
+// varRefNames is every variable the refs name, once each.
+func varRefNames(refs []services.VarRef) []string {
 	var names []string
 	for _, ref := range refs {
 		for _, name := range ref.Vars {
@@ -139,155 +125,7 @@ func varRefNames(refs []services.VarRef) string {
 			}
 		}
 	}
-	return strings.Join(names, " ")
-}
-
-// objectiveVarAttrs is what a row holds for highlightVarPartners to match: the
-// variables its blocks set, and those it or its blocks wait on. An empty side
-// is left off, so the script's attribute selector skips the row.
-func objectiveVarAttrs(node *ObjectiveTreeNode) templ.Attributes {
-	attrs := templ.Attributes{}
-	if sets := varRefNames(node.BlockVars.Sets); sets != "" {
-		attrs["data-var-sets"] = sets
-	}
-	waits := varRefNames(append([]services.VarRef{{Vars: node.Objective.Depends}}, node.BlockVars.Gated...))
-	if waits != "" {
-		attrs["data-var-waits"] = waits
-	}
-	return attrs
-}
-
-// varTooltip wraps a mark in its explanation: a heading for what the mark
-// is, a sentence per block, and a note on what hovering outlines. The
-// sentences are kept in pieces so variable names can be set in the monospace
-// they are typed in.
-templ varTooltip(class, heading string, lines []varPhrase, note string, attrs templ.Attributes) {
-	<span class={ "tooltip tooltip-right", class } tabindex="0" { attrs... }>
-		<span class="tooltip-content w-72 p-3 text-left font-sans whitespace-normal flex flex-col gap-1">
-			<span class="font-semibold">{ heading }</span>
-			for _, line := range lines {
-				<span>
-					for _, piece := range line {
-						if piece.name {
-							<span class="font-mono">{ piece.text }</span>
-						} else {
-							{ piece.text }
-						}
-					}
-				</span>
-			}
-			<span class="text-xs text-neutral-content/70">{ note }</span>
-		</span>
-		{ children... }
-	</span>
-}
-
-// varPhrase is one sentence of a mark's tooltip, in pieces: plain words, and
-// the variable names among them.
-type varPhrase []varPiece
-
-type varPiece struct {
-	text string
-	name bool
-}
-
-func varWords(text string) varPiece {
-	return varPiece{text: text}
-}
-
-// varNameList names variables the way a sentence lists things: "a", "a and
-// b", "a, b and c", with conj in place of "and" where only one of them counts.
-func varNameList(names []string, conj string) varPhrase {
-	var out varPhrase
-	for i, name := range names {
-		switch {
-		case i == 0:
-		case i == len(names)-1:
-			out = append(out, varWords(" "+conj+" "))
-		default:
-			out = append(out, varWords(", "))
-		}
-		out = append(out, varPiece{text: name, name: true})
-	}
-	return out
-}
-
-// varSetClause says the variables are set, saying "both" or "all" when there
-// are several, because every one of them has to be.
-func varSetClause(names []string) varPhrase {
-	out := varNameList(names, "and")
-	switch len(names) {
-	case 1:
-		return append(out, varWords(" is set"))
-	case 2:
-		return append(out, varWords(" are both set"))
-	default:
-		return append(out, varWords(" are all set"))
-	}
-}
-
-// lockedPhrases explains an objective's own lock.
-func lockedPhrases(names []string) []varPhrase {
-	line := append(varPhrase{varWords("Teams can't start this until ")}, varSetClause(names)...)
-	return []varPhrase{append(line, varWords("."))}
-}
-
-// hiddenPhrases explains, block by block, what on this objective's page stays
-// out of sight and until when.
-func hiddenPhrases(refs []services.VarRef) []varPhrase {
-	out := make([]varPhrase, 0, len(refs))
-	for _, ref := range refs {
-		line := append(varPhrase{varWords("The " + ref.BlockName + " block stays hidden until ")}, varSetClause(ref.Vars)...)
-		out = append(out, append(line, varWords(".")))
-	}
-	return out
-}
-
-// setsPhrases explains, block by block, what completing it sets. A block
-// declaring several variables is a choice, which sets only the one its
-// picked option names.
-func setsPhrases(refs []services.VarRef) []varPhrase {
-	out := make([]varPhrase, 0, len(refs))
-	for _, ref := range refs {
-		if len(ref.Vars) == 1 {
-			out = append(out, varPhrase{
-				varWords("Completing the " + ref.BlockName + " block sets "),
-				varPiece{text: ref.Vars[0], name: true},
-				varWords("."),
-			})
-			continue
-		}
-		line := append(varPhrase{varWords("The " + ref.BlockName + " block sets ")}, varNameList(ref.Vars, "or")...)
-		out = append(out, append(line, varWords(", whichever option the team picks.")))
-	}
-	return out
-}
-
-// setsHeading is singular for one block, a choice included: whichever option
-// is picked, it sets only one.
-func setsHeading(refs []services.VarRef) string {
-	if len(refs) == 1 || varRefCount(refs) == 1 {
-		return "Sets a variable"
-	}
-	return "Sets variables"
-}
-
-// varOutlineNote says what the hover outlines, which is otherwise a change
-// elsewhere on the page with nothing to say why.
-func varOutlineNote(sets bool, names int) string {
-	it := "it"
-	if names > 1 {
-		it = "them"
-	}
-	if sets {
-		return "Rows waiting on " + it + " are outlined."
-	}
-	return "Rows with a block that sets " + it + " are outlined."
-}
-
-// varRefCount is how many distinct variables the refs name.
-func varRefCount(refs []services.VarRef) int {
-	return len(strings.Fields(varRefNames(refs)))
+	return names
 }
 
 // ObjectiveDependsButton is the folded form of an objective's gate, matching
@@ -324,7 +162,7 @@ templ objectiveDependsButton(objective models.Objective, oob bool) {
 				@icon("lock-open", templ.Attributes{"class": "w-4 h-4"})
 				<span class="font-sans font-semibold">No lock</span>
 			} else {
-				@icon("lock", templ.Attributes{"class": "w-4 h-4 text-primary"})
+				@icon("lock", templ.Attributes{"class": "w-4 h-4 var-ink var-tone-waits"})
 				<span class="text-sm">{ strings.Join(objective.Depends, ", ") }</span>
 			}
 			@icon("chevron-down", templ.Attributes{"class": "w-3.5 h-3.5 text-(--soft)"})
@@ -341,7 +179,7 @@ func objectiveDependsTip(objective models.Objective) string {
 
 // ObjectiveDependsEditor picks the variables an objective waits on from those
 // the quest sets. Saving folds it back into the button.
-templ ObjectiveDependsEditor(objective models.Objective, known []string) {
+templ ObjectiveDependsEditor(objective models.Objective, known []string, unusable map[string]string) {
 	<form
 		class="panel flex flex-wrap items-center gap-2 px-5 py-4"
 		hx-post={ "/admin/objective/" + objective.Slug + "/depends" }
@@ -349,7 +187,7 @@ templ ObjectiveDependsEditor(objective models.Objective, known []string) {
 		hx-swap="innerHTML"
 		_="on keydown[key is 'Escape'] set innerHTML of #objective-depends-edit to ''"
 	>
-		@icon("lock", templ.Attributes{"class": "w-4 h-4 text-primary"})
+		@icon("lock", templ.Attributes{"class": "w-4 h-4 var-ink var-tone-waits"})
 		<span class="text-sm">Locked until these are set</span>
 		// Sent even with nothing ticked, so unticking the last one opens the
 		// objective rather than leaving the request with no opinion.
@@ -357,18 +195,7 @@ templ ObjectiveDependsEditor(objective models.Objective, known []string) {
 		if len(objectiveDependsChoices(objective, known)) == 0 {
 			<span class="text-sm opacity-70">No block sets a variable yet. Give an interactive block a key first.</span>
 		}
-		for _, name := range objectiveDependsChoices(objective, known) {
-			<input
-				type="checkbox"
-				name="depends"
-				value={ name }
-				aria-label={ name }
-				class="btn btn-xs font-mono"
-				if slices.Contains(objective.Depends, name) {
-					checked
-				}
-			/>
-		}
+		@bTemplates.DependsChoices(objectiveDependsChoices(objective, known), objective.Depends, unusable)
 		<span class="flex gap-1 ml-auto">
 			<button type="button" class="btn btn-sm btn-ghost" _="on click set innerHTML of #objective-depends-edit to ''">Cancel</button>
 			<button type="submit" class="btn btn-sm btn-primary">Save</button>

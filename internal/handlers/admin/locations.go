@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"maps"
 	"net/http"
 	"slices"
 
@@ -31,13 +32,11 @@ func (h *Handler) Locations(w http.ResponseWriter, r *http.Request) {
 	for i, obj := range objectives {
 		objectiveIDs[i] = obj.ID
 	}
+	// Points are only badges: a tree without them still lets an author work.
 	points, err := h.blockService.FindPointsByOwnerIDs(r.Context(), objectiveIDs)
 	if err != nil {
-		h.handleError(
-			w, r, "Locations: loading objective points", "Error loading point badges",
-			"error", err, "quest_id", user.CurrentQuestID,
-		)
-		return
+		h.logger.ErrorContext(r.Context(), "Locations: loading objective points",
+			"error", err, "quest_id", user.CurrentQuestID)
 	}
 
 	// A lint failure is not a reason to withhold the builder: an author whose
@@ -73,60 +72,59 @@ func (h *Handler) Locations(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// attachBlockVars gives each row what its own blocks set and wait on, and
-// which of those variables never leave it.
+// attachBlockVars gives each row what its own blocks set and wait on, and the
+// quest's index of who sets and waits on what.
 func attachBlockVars(nodes []*templates.ObjectiveTreeNode, usage map[string]services.VarUsage) {
-	users := varOwners(nodes, usage)
+	index := varIndex(nodes, usage)
 	var attach func([]*templates.ObjectiveTreeNode)
 	attach = func(nodes []*templates.ObjectiveTreeNode) {
 		for _, node := range nodes {
 			node.BlockVars = usage[node.Objective.ID]
-			node.LocalVars = localVars(node.Objective.ID, users)
+			node.Vars = index
 			attach(node.Children)
 		}
 	}
 	attach(nodes)
 }
 
-// varOwners maps each variable to every owner that sets or waits on it: rows,
-// their blocks and the quest's own pages alike.
-func varOwners(nodes []*templates.ObjectiveTreeNode, usage map[string]services.VarUsage) map[string]map[string]bool {
-	users := make(map[string]map[string]bool)
-	note := func(name, owner string) {
-		if users[name] == nil {
-			users[name] = make(map[string]bool)
-		}
-		users[name][owner] = true
+// varIndex covers rows, their blocks and the quest's own pages. Rows are added
+// in tree order so summaries list them as they appear.
+func varIndex(nodes []*templates.ObjectiveTreeNode, usage map[string]services.VarUsage) *templates.VarIndex {
+	index := &templates.VarIndex{
+		SetBy: map[string][]string{}, WaitedBy: map[string][]string{}, Titles: map[string]string{},
 	}
-	for owner, u := range usage {
-		for _, ref := range append(slices.Clone(u.Gated), u.Sets...) {
-			for _, name := range ref.Vars {
-				note(name, owner)
+	add := func(side map[string][]string, names []string, owner string) {
+		for _, name := range names {
+			if !slices.Contains(side[name], owner) {
+				side[name] = append(side[name], owner)
 			}
+		}
+	}
+	addUsage := func(owner string) {
+		for _, ref := range usage[owner].Sets {
+			add(index.SetBy, ref.Vars, owner)
+		}
+		for _, ref := range usage[owner].Gated {
+			add(index.WaitedBy, ref.Vars, owner)
 		}
 	}
 	var walk func([]*templates.ObjectiveTreeNode)
 	walk = func(nodes []*templates.ObjectiveTreeNode) {
 		for _, node := range nodes {
-			for _, name := range node.Objective.Depends {
-				note(name, node.Objective.ID)
-			}
+			index.Titles[node.Objective.ID] = node.Objective.Title
+			add(index.WaitedBy, node.Objective.Depends, node.Objective.ID)
+			addUsage(node.Objective.ID)
 			walk(node.Children)
 		}
 	}
 	walk(nodes)
-	return users
-}
-
-// localVars is every variable only this owner touches.
-func localVars(owner string, users map[string]map[string]bool) map[string]bool {
-	local := make(map[string]bool)
-	for name, owners := range users {
-		if len(owners) == 1 && owners[owner] {
-			local[name] = true
+	// Sorted so the order is stable across loads.
+	for _, owner := range slices.Sorted(maps.Keys(usage)) {
+		if _, ok := index.Titles[owner]; !ok {
+			addUsage(owner)
 		}
 	}
-	return local
+	return index
 }
 
 // buildObjectiveTree nests FindTree's flat, parent-first rows by pointer, so

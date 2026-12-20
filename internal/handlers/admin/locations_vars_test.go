@@ -10,21 +10,26 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// A variable is a row's own only while nothing else touches it: another row's
-// lock, another row's block, or the quest's own pages.
-func TestAttachBlockVars_MarksOnlyRowOwnVariablesLocal(t *testing.T) {
-	gates := &templates.ObjectiveTreeNode{Objective: models.Objective{ID: "gates"}}
+// The index covers every owner: rows' locks, rows' blocks and the quest's own
+// pages, which carry no title.
+func TestAttachBlockVars_IndexesEveryOwner(t *testing.T) {
+	gates := &templates.ObjectiveTreeNode{Objective: models.Objective{ID: "gates", Title: "Gates"}}
 	lawn := &templates.ObjectiveTreeNode{Objective: models.Objective{ID: "lawn", Depends: game.DependsField{"key"}}}
 	usage := map[string]services.VarUsage{
 		"gates": {
-			Sets:  []services.VarRef{{Vars: []string{"left", "right", "key", "note"}}},
-			Gated: []services.VarRef{{Vars: []string{"left", "right"}}},
+			Sets:  []services.VarRef{{Vars: []string{"left", "key"}}},
+			Gated: []services.VarRef{{Vars: []string{"left"}}},
 		},
-		"quest": {Gated: []services.VarRef{{Vars: []string{"note"}}}},
+		"quest": {Gated: []services.VarRef{{Vars: []string{"key"}}}},
 	}
 
 	attachBlockVars([]*templates.ObjectiveTreeNode{gates, lawn}, usage)
 
-	assert.Equal(t, map[string]bool{"left": true, "right": true}, gates.LocalVars)
-	assert.Empty(t, lawn.LocalVars)
+	index := gates.Vars
+	assert.Same(t, index, lawn.Vars, "every row shares one index")
+	assert.Equal(t, []string{"gates"}, index.SetBy["key"])
+	assert.Equal(t, []string{"lawn", "quest"}, index.WaitedBy["key"])
+	assert.Equal(t, []string{"gates"}, index.WaitedBy["left"])
+	assert.Equal(t, "Gates", index.Titles["gates"])
+	assert.NotContains(t, index.Titles, "quest")
 }

@@ -5824,12 +5824,6 @@
   .text-info-content {
     color: var(--color-info-content);
   }
-  .text-neutral-content\/70 {
-    color: var(--color-neutral-content);
-    @supports (color: color-mix(in lab, red, red)) {
-      color: color-mix(in oklab, var(--color-neutral-content) 70%, transparent);
-    }
-  }
   .text-primary {
     color: var(--color-primary);
   }
@@ -8061,37 +8055,157 @@ p.label {
   padding-inline: 0;
   padding-bottom: 0;
 }
-.objective-var-match > .objective-row, .objective-var-match > .objective-group > .card-body > .objective-group-header {
-  outline: 2px solid var(--color-base-content);
+:root {
+  --var-waits: oklch(from var(--color-secondary) l c 275);
+}
+.var-tone-waits {
+  --var-tone: var(--var-waits);
+}
+.var-tone-sets {
+  --var-tone: var(--color-success);
+}
+.var-tone-warn {
+  --var-tone: var(--color-warning);
+}
+.var-ink {
+  color: var(--var-tone);
+}
+.btn.var-held {
+  pointer-events: none;
+  text-decoration: line-through;
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed var(--color-base-content);
   @supports (color: color-mix(in lab, red, red)) {
-    outline: 2px solid color-mix(in oklch, var(--color-base-content) 75%, transparent);
+    border: 1px dashed color-mix(in oklch, var(--color-base-content) 35%, transparent);
   }
-  outline-offset: -1px;
+  color: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    color: color-mix(in oklch, var(--color-base-content) 45%, transparent);
+  }
+}
+.tooltip:has(> .var-held) {
+  cursor: not-allowed;
+}
+.objective-passthrough-row:not(.passthrough-blocked)::before, .objective-passthrough-row:not(.passthrough-blocked)::after {
+  display: none;
+}
+.objective-passthrough-row.passthrough-blocked {
+  cursor: not-allowed;
+}
+.objective-passthrough-row.passthrough-blocked > * {
+  opacity: .5;
+}
+.var-tip:not(:hover, :focus-within)::before, .var-tip:not(:hover, :focus-within)::after {
+  display: none;
 }
 .objective-vars {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: .75rem;
+  flex: none;
   min-width: 0;
-  flex-shrink: 100;
+  padding: .1875rem .4375rem;
+  border-radius: 999px;
+  cursor: default;
+  background: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in oklch, var(--color-base-content) 7%, transparent);
+  }
 }
-.objective-var {
+.var-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+}
+.var-icons > span {
+  display: inline-flex;
+  color: var(--var-tone);
+}
+.var-detail {
+  display: none;
+  align-items: center;
+  gap: .625rem;
+  min-width: 0;
+}
+.objective-vars {
+  transition: opacity .15s ease;
+}
+.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) {
+  flex-shrink: 1;
+  outline: none;
+}
+.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) > .var-icons {
+  display: none;
+}
+.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) > .var-detail {
+  display: inline-flex;
+}
+.objective-vars:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-base-content);
+}
+.objective-vars.var-pinned {
+  background: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in oklch, var(--color-base-content) 18%, transparent);
+  }
+}
+.var-group.var-pinned {
+  border-radius: .375rem;
+  background: var(--var-tone);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in oklch, var(--var-tone) 22%, transparent);
+  }
+  box-shadow: 0 0 0 .1875rem var(--var-tone);
+  @supports (color: color-mix(in lab, red, red)) {
+    box-shadow: 0 0 0 .1875rem color-mix(in oklch, var(--var-tone) 22%, transparent);
+  }
+}
+.var-chip.var-pinned {
+  background: var(--var-tone);
+  color: var(--color-base-100);
+}
+.var-linking .objective-vars:not(.var-source, .var-related) {
+  opacity: .3;
+}
+.var-linking :is(.var-source, .var-related) .var-chip:not(.var-chip-match) {
+  opacity: .35;
+}
+.var-linking .var-group:not(:has(.var-chip-match)) {
+  opacity: .35;
+}
+.var-group, .var-chip {
+  cursor: pointer;
+}
+.var-group {
   display: inline-flex;
   align-items: center;
   gap: .25rem;
   min-width: 0;
+  color: var(--var-tone);
 }
-.objective-var:not(.badge) {
+.var-chip {
+  flex: none;
+  padding: 0 .375rem;
+  border-radius: .3125rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: .75rem;
+  line-height: 1.25rem;
   color: var(--color-base-content);
+  background: var(--var-tone);
   @supports (color: color-mix(in lab, red, red)) {
-    color: color-mix(in oklch, var(--color-base-content) 70%, transparent);
+    background: color-mix(in oklch, var(--var-tone) 22%, transparent);
+  }
+  box-shadow: inset 0 0 0 1px var(--var-tone);
+  @supports (color: color-mix(in lab, red, red)) {
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--var-tone) 45%, transparent);
   }
 }
-.objective-var .truncate {
-  min-width: 0;
-}
-.objective-var:not(:hover, :focus-visible) > .tooltip-content {
-  display: none;
+.var-chip-warn {
+  background: var(--color-warning);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in oklch, var(--color-warning) 28%, transparent);
+  }
+  box-shadow: inset 0 0 0 1px var(--color-warning);
 }
 .objective-outside-mark {
   position: absolute;

@@ -2,6 +2,7 @@ package templates
 
 import (
 	"context"
+	"html"
 	"regexp"
 	"strings"
 	"testing"
@@ -393,7 +394,35 @@ func TestRuleMenu_MarksTheRoutingInForce(t *testing.T) {
 	section.Objective.Routing = models.RouteStrategyRandomised
 
 	html := renderRow(t, section)
-	current := regexp.MustCompile(`<a[^>]*aria-current="true"[^>]*>`).FindString(html)
+	current := regexp.MustCompile(`<button[^>]*aria-current="true"[^>]*>`).FindString(html)
 	assert.Contains(t, current, `data-value="randomised"`)
 	assert.Equal(t, 1, strings.Count(html, `aria-current="true"`))
+}
+
+// A band left over from more children reads as the cap it plays as, and a
+// section with nothing visible doesn't ask for "all 0".
+func TestBandWords_StaleAndEmpty(t *testing.T) {
+	two, five := 2, 5
+	assert.Equal(t, "Complete 2+", bandSummary(&two, &five, 3))
+	assert.Equal(t, "all", bandCountWords(0, 0))
+}
+
+// A section finishing with a button can't pass through, so the switch is
+// disabled with a reason. One already on stays usable, to turn it off.
+func TestPassThroughSwitch_BlockedByAFinishButton(t *testing.T) {
+	toggle := regexp.MustCompile(`<input[^>]*objective-passthrough-toggle[^>]*>`)
+	one, three := 1, 3
+
+	ranged := renderRow(t, bandSection(3, &one, &three))
+	assert.Contains(t, toggle.FindString(ranged), "disabled")
+	assert.Contains(t, ranged, "passthrough-blocked")
+	assert.Contains(t, ranged, html.EscapeString(passThroughBlockedTip))
+
+	closes := renderRow(t, bandSection(3, &one, &one))
+	assert.NotContains(t, toggle.FindString(closes), "disabled")
+	assert.NotContains(t, closes, "passthrough-blocked")
+
+	on := bandSection(3, &one, &three)
+	on.Objective.PassThrough = true
+	assert.NotContains(t, toggle.FindString(renderRow(t, on)), "disabled")
 }

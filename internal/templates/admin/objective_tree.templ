@@ -40,8 +40,9 @@ type ObjectiveTreeNode struct {
 	// BlockVars is what this objective's own blocks set and wait on. Its
 	// children's blocks are on their own rows.
 	BlockVars services.VarUsage
-	// LocalVars are the variables nothing but this row sets or waits on.
-	LocalVars map[string]bool
+	// Vars is the quest's variables, for naming the rows on the other end of
+	// this one's.
+	Vars *VarIndex
 }
 
 // publishedCount is how many of these rows a band counts: in play, and not a
@@ -169,6 +170,18 @@ func passThroughNote(node *ObjectiveTreeNode) string {
 		)
 	}
 	return "Players never see this section as a place: what is inside appears in the level above. Its rules still apply."
+}
+
+// passThroughBlockedTip says why the pass-through switch is off limits.
+const passThroughBlockedTip = "Can't pass through: a section with optional objectives looks and plays differently, so it can't blend into the level above."
+
+// passThroughBlocked reports whether the band rules pass-through out: it
+// needs a finish button. syncPassThrough is the script's copy.
+func passThroughBlocked(node *ObjectiveTreeNode) bool {
+	if node.Objective.PassThrough || node.PublishedChildren == 0 {
+		return false
+	}
+	return !game.FillBand(node.Objective.ChildrenMin, node.Objective.ChildrenMax, node.PublishedChildren).AutoCompletes()
 }
 
 // passThroughShown reports whether the ghost is drawn. Only a section that
@@ -303,6 +316,14 @@ func bandSummary(min, max *int, childCount int) string {
 		return "Complete all"
 	}
 	lo, hi := bandRange(min, max, childCount)
+	// A band left over from when the section had more children plays as if
+	// capped at those it has. Lint reports the stale bound itself.
+	if hi > childCount {
+		hi = childCount
+	}
+	if lo > hi {
+		lo = hi
+	}
 	switch {
 	case lo >= hi && hi == childCount:
 		return "Complete all"
@@ -732,14 +753,22 @@ func passThroughMarkClass(node *ObjectiveTreeNode) string {
 // objectivePassThroughSwitch posts straight to
 // /admin/objective/{slug}/pass-through. Only sections carry it: a leaf is never
 // a place, and the quest itself cannot pass through, so neither has one.
+//
+// A section that finishes with a button can't pass through, since players
+// never see the page the button is on, so the switch is disabled while the
+// band asks for one, saying why. One already on stays usable, to turn it off.
 templ objectivePassThroughSwitch(node *ObjectiveTreeNode) {
-	<label class="group/pass flex items-start gap-3 px-4 py-3 cursor-pointer">
+	<label
+		class={ "objective-passthrough-row group/pass flex items-start gap-3 px-4 py-3 cursor-pointer tooltip tooltip-top", templ.KV("passthrough-blocked", passThroughBlocked(node)) }
+		data-tip={ passThroughBlockedTip }
+	>
 		<input
 			type="checkbox"
 			class="toggle toggle-sm toggle-primary objective-passthrough-toggle mt-0.5 shrink-0"
 			data-objective-slug={ node.Objective.Slug }
 			data-pass-through={ fmt.Sprint(node.Objective.PassThrough) }
 			checked?={ node.Objective.PassThrough }
+			disabled?={ passThroughBlocked(node) }
 		/>
 		<span class="flex flex-col gap-0.5">
 			<!-- The ghost the pill shows, so the switch is recognisably what
@@ -831,9 +860,11 @@ templ objectiveRulePicker(node *ObjectiveTreeNode, section bool) {
 							<li>
 								<!-- aria-current marks the live choice: the menu changes the
 								section the moment an option is picked, so it has to show
-								which one is in force. -->
-								<a
-									class="settings-routing-option items-start"
+								which one is in force. A button, so the keyboard can reach
+								it and a save can hand focus back to it. -->
+								<button
+									type="button"
+									class="settings-routing-option items-start text-left"
 									data-value={ string(rs) }
 									data-routing={ string(rs) }
 									data-focus={ "route-" + string(rs) }
@@ -848,7 +879,7 @@ templ objectiveRulePicker(node *ObjectiveTreeNode, section bool) {
 										split evenly instead of leaving one word on the second. -->
 										<span class="text-xs text-base-content/60 text-balance">{ routingNote(rs) }</span>
 									</span>
-								</a>
+								</button>
 							</li>
 						}
 					</ul>
@@ -1017,6 +1048,9 @@ func bandChoice(minChildren, maxChildren *int, childCount int) (count int, carry
 // read in the middle of a sentence.
 func bandCountWords(count, childCount int) string {
 	switch {
+	// No visible children, all drafts or secrets: "all 0" read as a puzzle.
+	case childCount == 0:
+		return "all"
 	case count >= childCount && childCount == 1:
 		return "all"
 	case count >= childCount:
@@ -1155,7 +1189,6 @@ templ objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) {
 			data-child-count={ fmt.Sprint(node.PublishedChildren) }
 			data-mark={ string(node.Mark) }
 			data-secret={ fmt.Sprint(node.Objective.Secret) }
-			{ objectiveVarAttrs(node)... }
 		>
 			@objectiveRailMark(node)
 			<!-- The hue is on the outline, the header band, the rail and the
@@ -1178,6 +1211,7 @@ templ objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) {
 							{ objectiveTitleOrBlank(node.Objective.Title) }
 						</a>
 						@objectiveDraftTag(node)
+						@objectiveLockBadge(node)
 						@objectiveVarsBadges(node)
 						@objectiveLintBadge(node.Lint)
 						<div class="flex-grow"></div>
@@ -1207,7 +1241,6 @@ templ objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) {
 			data-search-text={ node.Objective.Title }
 			data-mark={ string(node.Mark) }
 			data-secret={ fmt.Sprint(node.Objective.Secret) }
-			{ objectiveVarAttrs(node)... }
 		>
 			@objectiveRailMark(node)
 			<div class={ "objective-row group/row flex items-center gap-2 rounded-xl border border-transparent px-3 py-1.5 text-sm", templ.KV("objective-parked", node.OutOfPlay) }>
@@ -1218,6 +1251,7 @@ templ objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) {
 					{ objectiveTitleOrBlank(node.Objective.Title) }
 				</a>
 				@objectiveDraftTag(node)
+				@objectiveLockBadge(node)
 				@objectiveVarsBadges(node)
 				@objectiveLintBadge(node.Lint)
 				<div class="flex-grow"></div>
@@ -1259,7 +1293,8 @@ templ objectiveSortableScript() {
 		var maxV = maxRaw === '' ? null : parseInt(maxRaw, 10);
 		if (minV === null && maxV === null) return 'Complete all';
 		var lo = minV === null ? 0 : minV;
-		var hi = maxV === null ? n : maxV;
+		var hi = Math.min(maxV === null ? n : maxV, n);
+		lo = Math.min(lo, hi);
 		if (lo >= hi) return hi === n ? 'Complete all' : ('Complete ' + hi + ' of ' + n);
 		if (lo === 0 && hi === n) return 'Complete any';
 		if (lo === 0) return 'Complete up to ' + hi;
@@ -1289,7 +1324,7 @@ templ objectiveSortableScript() {
 	// bandCountWords, bandThenLead, bandRestWords and bandCapWords mirror
 	// their Go namesakes.
 	function bandCountWords(n, count) {
-		if (count >= n) return n === 1 ? 'all' : 'all ' + n;
+		if (count >= n) return n <= 1 ? 'all' : 'all ' + n;
 		if (count === 0) return 'none';
 		return count + ' of ' + n;
 	}
@@ -1367,7 +1402,20 @@ templ objectiveSortableScript() {
 		fields.querySelector('.settings-band-explainer').textContent = guided
 			? 'A guided path takes every step, in order, and the section finishes with the last.'
 			: bandSentence(n, state, finishLabelOf(rule));
+		syncPassThrough(rule, n, state, locked);
 		return state;
+	}
+
+	// syncPassThrough is passThroughBlocked for a band being edited: a section
+	// that needs a finish button can't pass through, so the switch is off
+	// limits until the band finishes on its own. One already on stays usable.
+	function syncPassThrough(rule, n, state, locked) {
+		var toggle = rule.querySelector('.objective-passthrough-toggle');
+		if (!toggle) return;
+		var ranged = n > 0 && state.count < n && (state.carry || state.count === 0);
+		var blocked = ranged && toggle.dataset.passThrough !== 'true';
+		toggle.disabled = locked || blocked;
+		toggle.closest('.objective-passthrough-row').classList.toggle('passthrough-blocked', blocked);
 	}
 
 	// editBand applies one answer to the band's questions, redraws at once, and
@@ -1596,32 +1644,59 @@ templ objectiveSortableScript() {
 		if (clearBtn) clearBtn.classList.toggle('invisible', input.value.length === 0);
 	}
 
-	// highlightVarPartners marks the rows on the other end of a lock or key:
-	// what sets the variables a lock waits on, or what waits on those a key
-	// sets. The tooltip names them; this shows where they are in the tree.
-	function highlightVarPartners(badge) {
-		document.querySelectorAll('#objective-tree .objective-var-match').forEach(function(row) {
-			row.classList.remove('objective-var-match');
+	// varTargets is what a pointer or click inside a pill points at: one name,
+	// one group's names through its icon, or every name in the pill.
+	function varTargets(el) {
+		var pill = el && el.closest ? el.closest('#objective-tree .objective-vars') : null;
+		if (!pill) return null;
+		var scope = el.closest('.var-chip') || el.closest('.var-group') || pill;
+		var chips = scope.matches('.var-chip') ? [scope] : Array.prototype.slice.call(scope.querySelectorAll('.var-chip'));
+		return { pill: pill, scope: scope, chips: chips, key: chips.map(function(c) { return c.dataset.role + ':' + c.dataset.var; }).join(' ') };
+	}
+
+	// showVarLinks lights the pills holding the other end of each name: who
+	// sets what this waits for, and what waits for what this sets. Everything
+	// else fades, so the links read without reading every pill.
+	function showVarLinks(targets) {
+		var tree = document.getElementById('objective-tree');
+		if (!tree) return;
+		tree.querySelectorAll('.var-source, .var-related, .var-chip-match').forEach(function(el) {
+			el.classList.remove('var-source', 'var-related', 'var-chip-match');
 		});
-		if (!badge) return;
-		var isLock = badge.dataset.varLock !== undefined;
-		var names = (isLock ? badge.dataset.varLock : badge.dataset.varKey).split(/\s+/).filter(Boolean);
-		var held = isLock ? 'varSets' : 'varWaits';
-		document.querySelectorAll('#objective-tree li[data-var-' + (isLock ? 'sets' : 'waits') + ']').forEach(function(row) {
-			var rowNames = row.dataset[held].split(/\s+/);
-			if (names.some(function(name) { return rowNames.indexOf(name) !== -1; })) {
-				row.classList.add('objective-var-match');
-			}
+		tree.classList.toggle('var-linking', !!targets);
+		if (!targets) return;
+		targets.pill.classList.add('var-source');
+		targets.chips.forEach(function(chip) {
+			chip.classList.add('var-chip-match');
+			var other = chip.dataset.role === 'sets' ? 'waits' : 'sets';
+			tree.querySelectorAll('.var-chip[data-role="' + other + '"]').forEach(function(match) {
+				if (match.dataset.var !== chip.dataset.var) return;
+				match.classList.add('var-chip-match');
+				match.closest('.objective-vars').classList.add('var-related');
+			});
 		});
 	}
 
-	// trackVarBadge runs on every pointer move and focus change, so it only
-	// repaints when the badge under the pointer changes.
-	function trackVarBadge(evt) {
-		var badge = evt.target.closest ? evt.target.closest('[data-var-lock], [data-var-key]') : null;
-		if (badge === window.__varBadge) return;
-		window.__varBadge = badge;
-		highlightVarPartners(badge);
+	// A click pins a selection, so it stays while the pointer goes to look at
+	// the pills it lit. A hover shows over it, and leaving puts it back.
+	function trackVarHover(evt) {
+		if (window.__varPinned && !window.__varPinned.scope.isConnected) window.__varPinned = null;
+		var targets = varTargets(evt.target) || window.__varPinned || null;
+		var key = targets ? targets.key + (targets === window.__varPinned ? '#pin' : '') : '';
+		if (key === window.__varShown) return;
+		window.__varShown = key;
+		showVarLinks(targets);
+	}
+
+	function pinVarLinks(evt) {
+		var targets = varTargets(evt.target);
+		var pinned = window.__varPinned;
+		if (pinned) pinned.scope.classList.remove('var-pinned');
+		var same = targets && pinned && targets.scope === pinned.scope;
+		window.__varPinned = targets && !same ? targets : null;
+		if (window.__varPinned) window.__varPinned.scope.classList.add('var-pinned');
+		window.__varShown = null;
+		showVarLinks(window.__varPinned || targets);
 	}
 
 	// The shuffle shows that a randomised window is a sample, not a fixed set.
@@ -1665,13 +1740,48 @@ templ objectiveSortableScript() {
 		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		var wait = RAIL_SHUFFLE_MIN_MS + Math.random() * (RAIL_SHUFFLE_MAX_MS - RAIL_SHUFFLE_MIN_MS);
 		window.__railShuffle = setTimeout(function() {
+			// A boosted navigation keeps this page's timers running, so the
+			// shuffle ends once the tree is gone. Coming back starts a new one.
+			if (!document.getElementById('objective-tree')) return;
 			// Hidden tabs still fire timers; animating them is wasted work.
 			if (!document.hidden) shuffleRailWindows();
 			scheduleRailShuffle();
 		}, wait);
 	}
 
+	// Own auto-scroll at the edges: native drags scroll differently per browser.
+	// Declared on every run, not inside the bind-once block below, because
+	// initObjectiveTree calls them on each run; the frame lives on window so a
+	// re-run can still stop one an earlier run started.
+	var SCROLL_EDGE = 110;
+	var SCROLL_MAX = 26;
+	function dragScrollTick() {
+		var tree = document.getElementById('objective-tree');
+		if (!tree || !tree.classList.contains('tree-dragging')) { window.__dragScrollFrame = 0; return; }
+		var y = window.__dragPointerY;
+		if (typeof y === 'number') {
+			var height = window.innerHeight;
+			var step = 0;
+			if (y < SCROLL_EDGE) step = -SCROLL_MAX * (1 - Math.max(y, 0) / SCROLL_EDGE);
+			else if (y > height - SCROLL_EDGE) step = SCROLL_MAX * (1 - Math.max(height - y, 0) / SCROLL_EDGE);
+			if (step) window.scrollBy(0, step);
+		}
+		window.__dragScrollFrame = requestAnimationFrame(dragScrollTick);
+	}
+	function startDragScroll() {
+		window.__dragPointerY = undefined;
+		if (!window.__dragScrollFrame) window.__dragScrollFrame = requestAnimationFrame(dragScrollTick);
+	}
+	function stopDragScroll() {
+		window.__dragPointerY = undefined;
+		if (window.__dragScrollFrame) cancelAnimationFrame(window.__dragScrollFrame);
+		window.__dragScrollFrame = 0;
+	}
 	function initObjectiveTree() {
+		// A pin holds the pill it was made on, and a rebuilt tree has new ones:
+		// kept, it faded the whole tree around a pill no longer on the page.
+		window.__varPinned = null;
+		window.__varShown = null;
 		document.querySelectorAll('#objective-tree .objective-children').forEach(function(list) {
 			if (list._objectiveSortable) {
 				list._objectiveSortable.destroy();
@@ -1749,10 +1859,15 @@ templ objectiveSortableScript() {
 	if (!window.__objectiveTreeDelegationBound) {
 		window.__objectiveTreeDelegationBound = true;
 
-		document.body.addEventListener('mouseover', trackVarBadge);
-		document.body.addEventListener('focusin', trackVarBadge);
-		document.body.addEventListener('focusout', function(evt) {
-			if (evt.target === window.__varBadge && !evt.relatedTarget) trackVarBadge({ target: document.body });
+		document.body.addEventListener('mouseover', trackVarHover);
+		document.body.addEventListener('focusin', trackVarHover);
+		document.body.addEventListener('click', function(evt) {
+			if (evt.target.closest('#objective-tree .objective-vars')) pinVarLinks(evt);
+			else if (window.__varPinned && evt.target.closest('#objective-tree')) pinVarLinks(evt);
+		});
+		document.body.addEventListener('keydown', function(evt) {
+			if (evt.key === 'Enter' && evt.target.matches && evt.target.matches('#objective-tree .objective-vars')) pinVarLinks(evt);
+			if (evt.key === 'Escape' && window.__varPinned) pinVarLinks({ target: document.body });
 		});
 
 		// Left half of a row reorders, right half nests inside it. Only a decision:
@@ -1777,32 +1892,7 @@ templ objectiveSortableScript() {
 			if (!width && ghost.parentElement) width = ghost.parentElement.getBoundingClientRect().width - 40;
 			return width / 2;
 		}
-		// Own auto-scroll (edge and wheel): native drags scroll differently per browser.
-		var SCROLL_EDGE = 110;
-		var SCROLL_MAX = 26;
-		var dragScrollFrame = 0;
-		function dragScrollTick() {
-			var tree = document.getElementById('objective-tree');
-			if (!tree || !tree.classList.contains('tree-dragging')) { dragScrollFrame = 0; return; }
-			var y = window.__dragPointerY;
-			if (typeof y === 'number') {
-				var height = window.innerHeight;
-				var step = 0;
-				if (y < SCROLL_EDGE) step = -SCROLL_MAX * (1 - Math.max(y, 0) / SCROLL_EDGE);
-				else if (y > height - SCROLL_EDGE) step = SCROLL_MAX * (1 - Math.max(height - y, 0) / SCROLL_EDGE);
-				if (step) window.scrollBy(0, step);
-			}
-			dragScrollFrame = requestAnimationFrame(dragScrollTick);
-		}
-		function startDragScroll() {
-			window.__dragPointerY = undefined;
-			if (!dragScrollFrame) dragScrollFrame = requestAnimationFrame(dragScrollTick);
-		}
-		function stopDragScroll() {
-			window.__dragPointerY = undefined;
-			if (dragScrollFrame) cancelAnimationFrame(dragScrollFrame);
-			dragScrollFrame = 0;
-		}
+		// Wheel scrolling during a drag; the edge scrolling is startDragScroll's.
 		window.addEventListener('wheel', function(evt) {
 			var tree = document.getElementById('objective-tree');
 			if (!tree || !tree.classList.contains('tree-dragging')) return;
@@ -1846,6 +1936,12 @@ templ objectiveSortableScript() {
 			document.querySelectorAll('#objective-tree .objective-children').forEach(function(list) {
 				if (list._objectiveSortable) list._objectiveSortable.option('disabled', evt.detail.locked);
 			});
+			// Unlocking enables every control at once, the switch a band rules
+			// out included, so each menu settles its own again.
+			document.querySelectorAll('#objective-tree .settings-rule').forEach(function(rule) {
+				var scope = settingsScope(rule);
+				if (scope) syncSettings(scope);
+			});
 		});
 
 		// Capture phase, before the handler below: closes any open picker
@@ -1868,7 +1964,7 @@ templ objectiveSortableScript() {
 			return;
 		}
 		var passThrough = evt.target.closest('.objective-passthrough-toggle');
-		if (passThrough) {
+		if (passThrough && !passThrough.disabled) {
 			rememberOpenRule(passThrough.closest('details.settings-rule'));
 			postObjectiveUpdate('/admin/objective/' + passThrough.dataset.objectiveSlug + '/pass-through', {
 				pass_through: passThrough.dataset.passThrough !== 'true' ? 'true' : 'false',

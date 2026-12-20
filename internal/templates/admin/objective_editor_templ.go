@@ -542,7 +542,7 @@ func objectiveEditorAssets() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = icon("key-round", templ.Attributes{"class": "w-4 h-4", "width": "14", "height": "14"}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = icon("key-round", templ.Attributes{"class": "w-4 h-4 var-ink var-tone-sets", "width": "14", "height": "14"}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -550,7 +550,7 @@ func objectiveEditorAssets() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = icon("lock", templ.Attributes{"class": "w-4 h-4", "width": "14", "height": "14"}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = icon("file-lock", templ.Attributes{"class": "w-4 h-4 var-ink var-tone-waits", "width": "14", "height": "14"}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
