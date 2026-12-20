@@ -8,7 +8,7 @@ tag_until: 2027-01-14
 
 # Changelog
 
-## 8.2.1 (unreleased)
+## 8.3.0 (unreleased)
 
 ### Changed
 
