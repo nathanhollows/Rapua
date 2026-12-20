@@ -23,7 +23,12 @@ func (h *Handler) ObjectiveDependsEdit(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ObjectiveDependsEdit: listing quest variables", "error", err)
 	}
-	if err := templates.ObjectiveDependsEditor(*objective, known).Render(r.Context(), w); err != nil {
+	// A failed check offers every name.
+	unusable, err := h.lintService.UnusableDepends(r.Context(), user.CurrentQuestID, objective.ID, known)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "ObjectiveDependsEdit: checking usable variables", "error", err)
+	}
+	if err := templates.ObjectiveDependsEditor(*objective, known, unusable).Render(r.Context(), w); err != nil {
 		h.logger.ErrorContext(r.Context(), "ObjectiveDependsEdit: rendering editor", "error", err)
 	}
 }

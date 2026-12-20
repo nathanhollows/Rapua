@@ -352,3 +352,19 @@ func TestLintVars_MayStayLockedIsReportedOnce(t *testing.T) {
 	_, warns := lintCodes(doc)
 	assert.Len(t, slices.DeleteFunc(warns, func(code string) bool { return code != "MAY_STAY_LOCKED" }), 1)
 }
+
+// A block waiting on what only a later objective in an ordered section sets
+// would show once players had moved on.
+func TestLintVars_BlockSetLaterInOrder(t *testing.T) {
+	doc := varDoc()
+	doc.Structure.Routing = game.RouteStrategyOrdered
+	door(doc).Depends = nil
+	door(doc).Proof.Blocks = []game.BlockDoc{{"type": "quiz", "sets": "late"}}
+	gate(doc).Reveal.Blocks = []game.BlockDoc{{"type": "text", "depends": []any{"late"}}}
+	_, warns := lintCodes(doc)
+	assert.Contains(t, warns, "BLOCK_DEPENDS_SET_LATER")
+
+	doc.Structure.Routing = game.RouteStrategyFreeRoam
+	_, warns = lintCodes(doc)
+	assert.NotContains(t, warns, "BLOCK_DEPENDS_SET_LATER", "free roam can visit either first")
+}

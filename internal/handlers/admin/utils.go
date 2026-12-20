@@ -34,6 +34,7 @@ type AccessService interface {
 // builder can say so while it is being built rather than only at import.
 type LintService interface {
 	LintQuest(ctx context.Context, questID string) (services.QuestLint, error)
+	UnusableDepends(ctx context.Context, questID, owner string, names []string) (map[string]string, error)
 }
 
 type BlockService interface {

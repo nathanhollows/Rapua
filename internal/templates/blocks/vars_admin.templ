@@ -96,16 +96,16 @@ templ blockVarsButton(block blocks.Block, oob bool) {
 					@icon("key-round", templ.Attributes{"class": "w-3 h-3 opacity-40"})
 					<span class="vars-label">Set a variable</span>
 				} else {
-					@icon("key-round", templ.Attributes{"class": "w-3 h-3 text-primary"})
+					@icon("key-round", templ.Attributes{"class": "w-3 h-3 var-ink var-tone-sets"})
 					<span class="vars-label">Sets</span>
 					<span class="text-xs">{ block.GetSets() }</span>
 				}
 			} else {
 				if len(block.GetDepends()) == 0 {
-					@icon("lock-open", templ.Attributes{"class": "w-3 h-3 opacity-40"})
+					@icon("file-lock", templ.Attributes{"class": "w-3 h-3 opacity-40"})
 					<span class="vars-label">Lock this block</span>
 				} else {
-					@icon("lock", templ.Attributes{"class": "w-3 h-3 text-primary"})
+					@icon("file-lock", templ.Attributes{"class": "w-3 h-3 var-ink var-tone-waits"})
 					<span class="vars-label">Locked until</span>
 					<span class="text-xs">{ strings.Join(block.GetDepends(), ", ") }</span>
 				}
@@ -125,7 +125,7 @@ templ BlockVarsEditSlot(block blocks.Block) {
 // BlockVarsEditor edits a block's variable inline. known is every variable the
 // quest can set, offered as suggestions for a key and as the choices for a
 // lock. Saving folds it back into the button.
-templ BlockVarsEditor(block blocks.Block, known []string) {
+templ BlockVarsEditor(block blocks.Block, known []string, unusable map[string]string) {
 	<form
 		class="flex flex-wrap items-center gap-2 pt-2"
 		hx-put={ "/admin/blocks/" + block.GetID() + "/vars" }
@@ -134,7 +134,7 @@ templ BlockVarsEditor(block blocks.Block, known []string) {
 		_={ "on keydown[key is 'Escape'] set innerHTML of #" + blockVarsEditID(block) + " to ''" }
 	>
 		if varKindOf(block) == blockVarSets {
-			@icon("key-round", templ.Attributes{"class": "w-4 h-4 text-primary"})
+			@icon("key-round", templ.Attributes{"class": "w-4 h-4 var-ink var-tone-sets"})
 			<label class="text-sm" for={ "block-vars-input-" + block.GetID() }>Completing this sets</label>
 			<input
 				id={ "block-vars-input-" + block.GetID() }
@@ -155,7 +155,7 @@ templ BlockVarsEditor(block blocks.Block, known []string) {
 				}
 			</datalist>
 		} else {
-			@icon("lock", templ.Attributes{"class": "w-4 h-4 text-primary"})
+			@icon("file-lock", templ.Attributes{"class": "w-4 h-4 var-ink var-tone-waits"})
 			<span class="text-sm">Show this only once these are set</span>
 			// Sent even with nothing ticked, so unticking the last one clears the
 			// gate rather than leaving the request with no opinion.
@@ -163,18 +163,7 @@ templ BlockVarsEditor(block blocks.Block, known []string) {
 			if len(dependsChoices(block, known)) == 0 {
 				<span class="text-sm opacity-70">No block sets a variable yet. Give an interactive block a key first.</span>
 			}
-			for _, name := range dependsChoices(block, known) {
-				<input
-					type="checkbox"
-					name="depends"
-					value={ name }
-					aria-label={ name }
-					class="btn btn-xs font-mono"
-					if slices.Contains(block.GetDepends(), name) {
-						checked
-					}
-				/>
-			}
+			@DependsChoices(dependsChoices(block, known), block.GetDepends(), unusable)
 		}
 		<span class="flex gap-1 ml-auto">
 			<button
@@ -185,6 +174,69 @@ templ BlockVarsEditor(block blocks.Block, known []string) {
 			<button type="submit" class="btn btn-sm btn-primary">Save</button>
 		</span>
 	</form>
+}
+
+// DependsChoices is the names a lock can wait on. Unusable ones are shown
+// disabled with the reason, not hidden, so an author isn't left hunting for a
+// name they know exists. A ticked one stays enabled so it can be removed.
+templ DependsChoices(choices, current []string, unusable map[string]string) {
+	for _, name := range choiceOrder(choices, current, unusable) {
+		if _, held := unusable[name]; !held {
+			<input
+				type="checkbox"
+				name="depends"
+				value={ name }
+				aria-label={ name }
+				class="btn btn-xs font-mono"
+				if slices.Contains(current, name) {
+					checked
+				}
+			/>
+		} else if slices.Contains(current, name) {
+			<span class="tooltip var-tip" data-tip={ unusableReason(unusable[name]) }>
+				<input type="checkbox" name="depends" value={ name } aria-label={ name + ": does not work here. " + unusableReason(unusable[name]) } class="btn btn-xs font-mono btn-warning" checked/>
+			</span>
+		} else {
+			<span class="tooltip var-tip" data-tip={ unusableReason(unusable[name]) }>
+				<input type="checkbox" aria-label={ name + ": unavailable. " + unusableReason(unusable[name]) } class="btn btn-xs font-mono var-held" disabled/>
+			</span>
+		}
+	}
+}
+
+// choiceOrder sorts usable names first, then ticked unusable ones, then
+// blocked ones, each group alphabetically.
+func choiceOrder(choices, current []string, unusable map[string]string) []string {
+	rank := func(name string) int {
+		if _, held := unusable[name]; !held {
+			return 0
+		}
+		if slices.Contains(current, name) {
+			return 1
+		}
+		return 2
+	}
+	out := slices.Clone(choices)
+	slices.SortStableFunc(out, func(a, b string) int {
+		if r := rank(a) - rank(b); r != 0 {
+			return r
+		}
+		return strings.Compare(a, b)
+	})
+	return out
+}
+
+// unusableReason says why a lock can't wait on a name.
+func unusableReason(reason string) string {
+	switch reason {
+	case game.UnusableNeverSet:
+		return "Only set behind this lock or later in order, so it would never open."
+	case game.UnusableSetLater:
+		return "Only set once players have moved on from here, so they would never see this."
+	case game.UnusableExclusive:
+		return "Another option of a choice this already waits on. Players pick only one."
+	}
+	return ""
 }
 
 // dependsChoices is what a lock can be set to: every variable the quest sets,

@@ -465,6 +465,8 @@ func unmet(deps []string, avail, dead map[string]bool) []string {
 	return out
 }
 
+// reportUnsatisfiable lists only the unmet names, after "waits on": reasonFor
+// parses them from there.
 func (l *linter) reportUnsatisfiable(path, what string, names []string) {
 	quoted := make([]string, len(names))
 	for i, name := range names {
@@ -525,19 +527,26 @@ func (l *linter) checkPagesUnsatisfiable(g *varGraph, avail, dead map[string]boo
 	}
 }
 
-// checkDependsTooLate warns about a proof block waiting on something only set
-// once the proof has cleared. The proof zone is replaced by the reveal at that
-// moment, so the block would appear on a page the player has already left.
+// checkDependsTooLate warns about a block that would appear only once players
+// have left it: a proof block waiting on something set once the proof clears,
+// when the reveal replaces it, or any block waiting on something only later
+// objectives in an ordered section set.
 func (l *linter) checkDependsTooLate(g *varGraph) {
 	for _, n := range g.nodes {
 		if n.draft {
 			continue
 		}
 		for _, b := range n.blocks {
-			if b.ctx != ContextObjectiveProof {
-				continue
-			}
 			for i, name := range b.depends {
+				if setOnlyAfterLeaving(n, livingSetters(g.setters[name])) {
+					l.warnf(fmt.Sprintf("%s.depends[%d]", b.path, i), "BLOCK_DEPENDS_SET_LATER",
+						"%q is only set by objectives that open after this one is finished, so players "+
+							"have moved on before this block shows", name)
+					continue
+				}
+				if b.ctx != ContextObjectiveProof {
+					continue
+				}
 				if setOnlyAfterProof(n, livingSetters(g.setters[name])) {
 					l.warnf(fmt.Sprintf("%s.depends[%d]", b.path, i), "BLOCK_DEPENDS_TOO_LATE",
 						"%q is only set after this objective's proof clears, when its proof blocks are no "+
@@ -560,6 +569,36 @@ func setOnlyAfterProof(n *varNode, setters []*varBlock) bool {
 		}
 		return s.node == n && s.ctx == ContextObjectiveProof
 	})
+}
+
+// setOnlyAfterLeaving reports whether every setter is in an objective that
+// opens only once n is finished: a later child of an ordered section that n,
+// or a section holding n, belongs to.
+func setOnlyAfterLeaving(n *varNode, setters []*varBlock) bool {
+	if len(setters) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(setters, func(s *varBlock) bool { return !opensAfter(s.node, n) })
+}
+
+// opensAfter is whether objective s opens only once n is finished. A secret
+// takes no turn in an ordered section, as canOpen has it: one can be scanned
+// at any time, and one being waited on does not hold up those after it.
+func opensAfter(s, n *varNode) bool {
+	if s == nil {
+		return false
+	}
+	for a := n; a.parent != nil; a = a.parent {
+		p := a.parent
+		theirs := childOnPathTo(p, s)
+		if p.doc.Routing != RouteStrategyOrdered || theirs == nil || a.doc.IsSecret() || theirs.doc.IsSecret() {
+			continue
+		}
+		if slices.Index(p.children, theirs) > slices.Index(p.children, a) {
+			return true
+		}
+	}
+	return false
 }
 
 func livingSetters(setters []*varBlock) []*varBlock {

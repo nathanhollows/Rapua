@@ -234,13 +234,49 @@ func (s *LintService) LintQuest(ctx context.Context, questID string) (QuestLint,
 		return groupByObjective(structural, game.ObjectiveDoc{}, idBySlug, ""), nil
 	}
 
+	doc, err := s.questDoc(ctx, questID, objectives, root)
+	if err != nil {
+		return QuestLint{}, err
+	}
+	result := game.Lint(doc, s.registry)
+	result.Errors = append(result.Errors, structural.Errors...)
+	result.Warnings = append(result.Warnings, structural.Warnings...)
+	return groupByObjective(dropImportOnly(result), doc.Structure, idBySlug, root.ID), nil
+}
+
+// UnusableDepends reports which of names the lock on owner (an objective or
+// block id) cannot wait on, each with its reason: see game.UnusableDepends. A
+// quest too broken to build a document from reports nothing, leaving every
+// name on offer.
+func (s *LintService) UnusableDepends(
+	ctx context.Context, questID, owner string, names []string,
+) (map[string]string, error) {
+	objectives, err := s.objectiveRepo.FindTreeByQuestID(ctx, questID)
+	if err != nil {
+		return nil, fmt.Errorf("loading objectives: %w", err)
+	}
+	root, _ := checkStoredTree(objectives)
+	if root == nil {
+		return map[string]string{}, nil
+	}
+	doc, err := s.questDoc(ctx, questID, objectives, root)
+	if err != nil {
+		return nil, err
+	}
+	return game.UnusableDepends(doc, s.registry, owner, names), nil
+}
+
+// questDoc is the quest as a game document, built from its stored rows.
+func (s *LintService) questDoc(
+	ctx context.Context, questID string, objectives []models.Objective, root *models.Objective,
+) (*game.GameDoc, error) {
 	quest, err := s.questRepo.GetByID(ctx, questID)
 	if err != nil {
-		return QuestLint{}, fmt.Errorf("loading quest: %w", err)
+		return nil, fmt.Errorf("loading quest: %w", err)
 	}
 	settings, err := s.settingsRepo.GetByQuestID(ctx, questID)
 	if err != nil {
-		return QuestLint{}, fmt.Errorf("loading settings: %w", err)
+		return nil, fmt.Errorf("loading settings: %w", err)
 	}
 
 	ownerIDs := make([]string, 0, len(objectives)+1)
@@ -250,7 +286,7 @@ func (s *LintService) LintQuest(ctx context.Context, questID string) (QuestLint,
 	}
 	rawBlocks, err := s.blockRepo.FindModelsByOwnerIDs(ctx, ownerIDs)
 	if err != nil {
-		return QuestLint{}, fmt.Errorf("loading blocks: %w", err)
+		return nil, fmt.Errorf("loading blocks: %w", err)
 	}
 
 	blocksByOwner := make(map[string][]models.Block, len(ownerIDs))
@@ -294,10 +330,7 @@ func (s *LintService) LintQuest(ctx context.Context, questID string) (QuestLint,
 		Structure: buildObjectiveTree(*root, childrenOf, blocksByOwner),
 	}
 
-	result := game.Lint(doc, s.registry)
-	result.Errors = append(result.Errors, structural.Errors...)
-	result.Warnings = append(result.Warnings, structural.Warnings...)
-	return groupByObjective(dropImportOnly(result), doc.Structure, idBySlug, root.ID), nil
+	return doc, nil
 }
 
 // groupByObjective attaches each diagnostic to the row it is about, leaving

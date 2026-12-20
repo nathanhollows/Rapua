@@ -505,3 +505,31 @@ func TestLintService_StaleRandomisedWindowIsNotReported(t *testing.T) {
 	assert.True(t, game.Lint(&doc, blocks.Registry()).HasWarning("MAX_NEXT_IGNORED"),
 		"an import still reads the pair, where the document is the thing being judged")
 }
+
+// The lock check runs on the quest as stored, with the real blocks: in an
+// ordered section the first objective cannot wait on what the second sets.
+func TestLintService_UnusableDependsInOrder(t *testing.T) {
+	f, cleanup := setupLintService(t)
+	defer cleanup()
+	f.insertStartButton(t)
+	root := f.insert(t, models.Objective{Slug: "root"})
+	first := f.insert(t, models.Objective{Slug: "first", ParentID: root.ID, Position: 0})
+	second := f.insert(t, models.Objective{Slug: "second", ParentID: root.ID, Position: 1})
+	for _, b := range []models.Block{
+		{ID: gofakeit.UUID(), OwnerID: first.ID, Type: "password", Context: game.ContextObjectiveProof,
+			Data: []byte(`{"answer":"a","sets":"early"}`)},
+		{ID: gofakeit.UUID(), OwnerID: second.ID, Type: "password", Context: game.ContextObjectiveProof,
+			Data: []byte(`{"answer":"b","sets":"late"}`)},
+	} {
+		_, err := f.dbc.NewInsert().Model(&b).Exec(context.Background())
+		require.NoError(t, err)
+	}
+
+	got, err := f.svc.UnusableDepends(context.Background(), f.questID, first.ID, []string{"early", "late"})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"early": game.UnusableNeverSet, "late": game.UnusableNeverSet}, got)
+
+	got, err = f.svc.UnusableDepends(context.Background(), f.questID, second.ID, []string{"early", "late"})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"late": game.UnusableNeverSet}, got, "it can wait on what the first sets")
+}

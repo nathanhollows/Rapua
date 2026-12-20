@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi"
 	"github.com/nathanhollows/Rapua/v8/blocks"
+	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 	templates "github.com/nathanhollows/Rapua/v8/internal/templates/blocks"
 )
@@ -48,7 +49,15 @@ func (h *Handler) BlockVarsEdit(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "BlockVarsEdit: listing quest variables", "error", err)
 	}
-	if err := templates.BlockVarsEditor(block, known).Render(r.Context(), w); err != nil {
+	// A failed check offers every name. A key editor has no lock to judge.
+	var unusable map[string]string
+	if !game.CanSetVars(block) {
+		unusable, err = h.lintService.UnusableDepends(r.Context(), user.CurrentQuestID, block.GetID(), known)
+		if err != nil {
+			h.logger.ErrorContext(r.Context(), "BlockVarsEdit: checking usable variables", "error", err)
+		}
+	}
+	if err := templates.BlockVarsEditor(block, known, unusable).Render(r.Context(), w); err != nil {
 		h.logger.ErrorContext(r.Context(), "BlockVarsEdit: rendering editor", "error", err)
 	}
 }
