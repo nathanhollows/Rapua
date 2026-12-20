@@ -8,19 +8,25 @@ tag_until: 2027-01-14
 
 # Changelog
 
-## 8.3.0 (unreleased)
+## 8.3.0 (2026-12-21)
 
 ### Changed
 
-- Toasts in the editor and on the site have a new look, and stay longer when they offer Undo or report an error.
-- In the quest tree, a choice that only reveals content on its own page is now one "Reveals here" mark, and the row no longer lists its variables twice. Names that link to other rows stay, and are cut short before the objective's title is.
+- New toasts. Ones with Undo or an error stay longer.
+- The quest tree shows locks, hidden content and keys as coloured icons. Hover or click one to see what it unlocks or what unlocks it.
+- Lock pickers are alphabetical, and block names a lock can't use, saying why.
+- Pass-through is unavailable for a section with optional objectives.
 
 ### Fixed
 
-- A toast kept counting down while someone read it with the keyboard or a screen reader. Focusing it now pauses it, as hovering did.
-- The tooltip on a block's lock and variable button was cut off by the block. It now opens above the button.
-- Clicking a lock or key button a second time reloaded its editor. It now closes it.
-- The phone view toggle in the objective editor was disabled while a live quest was locked. It only changes the preview, so it now always works.
+- Focusing a toast now pauses it.
+- A block's lock tooltip was cut off.
+- A second click on a lock or key button now closes its editor.
+- Routing options can be reached with the keyboard.
+- Adding an objective inside a deleted section made a stray row.
+- Band wording was wrong for some sections.
+- The quest page failed to load when points badges couldn't be read.
+- The phone view toggle stopped working on a locked live quest.
 
 ## 8.2.0 (2026-12-20)
 
