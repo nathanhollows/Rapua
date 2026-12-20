@@ -204,3 +204,16 @@
   letter-spacing: normal;
   text-transform: none;
 }
+
+/* Toasts sit over working screens here, so they keep the public site's motion at
+   a smaller size. */
+#alerts.toasts { width: min(calc(100vw - 2rem), 26rem); gap: .625rem; }
+.toast-item {
+  gap: .625rem; padding: .5625rem .5rem calc(.5625rem + 4px) .625rem; border-radius: 1rem;
+  font-size: .9rem; line-height: 1.3;
+  box-shadow: 0 3px 0 color-mix(in oklab, var(--t-bg) 60%, black), 0 14px 26px -12px rgb(0 0 0 / .45);
+}
+.toast-sticker { width: 2rem; height: 2rem; border-radius: .625rem; rotate: -6deg; }
+.toast-sticker svg { width: 1.125rem; height: 1.125rem; }
+.toast-undo { padding: .3125rem .8125rem; }
+.toast-close { width: 1.875rem; height: 1.875rem; }

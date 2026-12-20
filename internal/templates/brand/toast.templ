@@ -1,0 +1,137 @@
+package brand
+
+import (
+	"fmt"
+	lucide "github.com/kaugesaar/lucide-go"
+	"github.com/nathanhollows/Rapua/v8/internal/flash"
+)
+
+// Toasts is the admin's and the public site's toast. They are appended to the
+// layout's #alerts and never replace it: a screen reader announces what arrives
+// in a live region it already knows, and a toast still showing stays.
+//
+// The timer is the bar's animation, so hovering a toast or reaching it with the
+// keyboard pauses it in CSS, and nobody loses the message halfway.
+templ Toasts(messages ...flash.Message) {
+	<div id="alerts" hx-swap-oob="beforeend">
+		for _, message := range messages {
+			<div
+				class="toast-item"
+				data-style={ string(message.Style) }
+				role={ toastRole(message.Style) }
+				style={ fmt.Sprintf("--life: %ds", toastLife(message)) }
+			>
+				<span class="toast-sticker" aria-hidden="true">
+					@templ.Raw(lucide.Icon(toastIcon(message.Style), templ.Attributes{}))
+				</span>
+				<p class="toast-text">
+					if message.Title != "" {
+						<strong>{ message.Title }</strong>
+					}
+					{ message.Message }
+				</p>
+				if message.UndoEntry != 0 {
+					<button
+						type="button"
+						id="toast-undo"
+						class="toast-undo"
+						hx-post="/admin/history/undo"
+						hx-vals={ fmt.Sprintf(`{"entry": %d}`, message.UndoEntry) }
+						hx-swap="none"
+					>Undo</button>
+				}
+				<button type="button" class="toast-close" data-toast-close aria-label="Close">
+					@templ.Raw(lucide.Icon("x", templ.Attributes{}))
+				</button>
+				<i class="toast-life" aria-hidden="true"></i>
+			</div>
+		}
+	</div>
+}
+
+// An error is read out at once; anything else waits for a pause.
+func toastRole(style flash.Style) string {
+	if style == flash.Error {
+		return "alert"
+	}
+	return "status"
+}
+
+// toastLife is in seconds. An error, or a chance to undo, needs longer to act on.
+func toastLife(message flash.Message) int {
+	if message.Style == flash.Error || message.UndoEntry != 0 {
+		return 9
+	}
+	return 5
+}
+
+func toastIcon(style flash.Style) string {
+	switch style {
+	case flash.Success:
+		return "circle-check"
+	case flash.Error:
+		return "circle-x"
+	case flash.Warning:
+		return "triangle-alert"
+	case flash.Info:
+		return "info"
+	}
+	return "bell"
+}
+
+// ToastScript belongs in every layout with an #alerts. It guards itself because
+// hx-boost swaps keep the document, and listeners would stack.
+templ ToastScript() {
+	<script>
+		(function () {
+			if (window.__toasts) return;
+			window.__toasts = true;
+			function dismiss(toast) {
+				if (!toast || toast.dataset.leaving) return;
+				toast.dataset.leaving = 'true';
+				// The exit animation ends it, with a fallback for reduced motion,
+				// where there is none.
+				toast.addEventListener('animationend', function (e) { if (e.target === toast) toast.remove(); });
+				setTimeout(function () { toast.remove(); }, 400);
+			}
+			document.addEventListener('animationend', function (e) {
+				if (e.target.classList && e.target.classList.contains('toast-life')) dismiss(e.target.closest('.toast-item'));
+			});
+			document.addEventListener('click', function (e) {
+				var close = e.target.closest('[data-toast-close]');
+				if (close) dismiss(close.closest('.toast-item'));
+			});
+			document.addEventListener('keydown', function (e) {
+				if (e.key === 'Escape' && document.activeElement) dismiss(document.activeElement.closest('.toast-item'));
+			});
+		})();
+	</script>
+}
+
+// ToastKit belongs in a layout whose scripts raise toasts of their own. The
+// template is cloned so those toasts match the server's; each kind keeps only
+// its own icon.
+templ ToastKit() {
+	@ToastScript()
+	<template id="toast-template">
+		<div class="toast-item" data-style="success" role="status">
+			<span class="toast-sticker" aria-hidden="true">
+				<span data-icon="undo">
+					@templ.Raw(lucide.Icon("undo-2", templ.Attributes{}))
+				</span>
+				<span data-icon="redo">
+					@templ.Raw(lucide.Icon("redo-2", templ.Attributes{}))
+				</span>
+				<span data-icon="done">
+					@templ.Raw(lucide.Icon("circle-check", templ.Attributes{}))
+				</span>
+			</span>
+			<p class="toast-text"></p>
+			<button type="button" id="toast-undo" class="toast-undo" hx-post="/admin/history/undo" hx-swap="none"></button>
+			<button type="button" class="toast-close" data-toast-close aria-label="Close">
+				@templ.Raw(lucide.Icon("x", templ.Attributes{}))
+			</button>
+			<i class="toast-life" aria-hidden="true"></i>
+		</div>
+	</template>
+}

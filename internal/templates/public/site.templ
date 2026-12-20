@@ -56,7 +56,8 @@ templ siteDocument(title string, extraHead templ.Component) {
 			}
 		</head>
 		<body class="site min-h-svh flex flex-col bg-base-100 text-base-content" hx-headers={ fmt.Sprintf("{\"X-CSRF-TOKEN\": \"%s\"}", ctx.Value("gorilla.csrf.Token")) }>
-			<div class="toast toast-center z-50" id="alerts" role="status" aria-live="polite"></div>
+			<div class="toasts" id="alerts" aria-live="polite"></div>
+			@brand.ToastScript()
 			<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:btn focus:btn-primary">Skip to content</a>
 			{ children... }
 		</body>

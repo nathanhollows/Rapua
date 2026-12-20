@@ -755,38 +755,26 @@ templ historyScript() {
 		// offer is false when the drawer's open row already holds the same action.
 		const announce = (detail, offer = true) => {
 			const alerts = document.getElementById('alerts');
-			if (!alerts) return;
-			const alert = document.createElement('div');
-			alert.setAttribute('role', 'alert');
-			alert.className = 'alert alert-success mb-5';
-			const text = document.createElement('span');
-			text.textContent = detail.message || (detail.redo ? 'Redone.' : 'Undone.');
-			alert.append(text);
+			const template = document.getElementById('toast-template');
+			if (!alerts || !template) return;
+			const toast = template.content.firstElementChild.cloneNode(true);
+			const kind = detail.message ? 'done' : detail.redo ? 'redo' : 'undo';
+			toast.dataset.kind = kind;
+			toast.querySelectorAll('[data-icon]').forEach((icon) => {
+				if (icon.dataset.icon !== kind) icon.remove();
+			});
+			toast.querySelector('.toast-text').textContent = detail.message || (detail.redo ? 'Redone.' : 'Undone.');
+			const button = toast.querySelector('.toast-undo');
 			if (offer && (detail.message || !detail.redo)) {
-				const redo = document.createElement('button');
-				redo.type = 'button';
-				redo.id = 'toast-undo';
-				redo.className = 'btn btn-sm';
-				redo.textContent = detail.message ? 'Undo' : 'Redo';
-				redo.setAttribute('hx-post', '/admin/history/undo');
-				redo.setAttribute('hx-vals', JSON.stringify({ entry: detail.entry }));
-				redo.setAttribute('hx-swap', 'none');
-				alert.append(redo);
+				button.textContent = detail.message ? 'Undo' : 'Redo';
+				button.setAttribute('hx-vals', JSON.stringify({ entry: detail.entry }));
+				// Matches the server's toasts: a chance to undo stays longer.
+				toast.style.setProperty('--life', '9s');
+			} else {
+				button.remove();
 			}
-			alerts.append(alert);
-			if (window.htmx) window.htmx.process(alert);
-			// Paused while it is being read or focused, so Undo does not vanish under the pointer.
-			let timer = null;
-			const start = () => {
-				clearTimeout(timer);
-				timer = setTimeout(() => alert.remove(), 8000);
-			};
-			const pause = () => clearTimeout(timer);
-			alert.addEventListener('mouseenter', pause);
-			alert.addEventListener('mouseleave', start);
-			alert.addEventListener('focusin', pause);
-			alert.addEventListener('focusout', start);
-			start();
+			alerts.append(toast);
+			if (window.htmx) window.htmx.process(toast);
 		};
 
 		// Stored so the offer survives the redirect after a delete.

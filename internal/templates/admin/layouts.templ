@@ -18,7 +18,8 @@ templ Layout(contents templ.Component, user models.User, section string, title s
 		<body class="h-lvh flex flex-col" hx-headers={ fmt.Sprintf("{\"X-CSRF-TOKEN\": \"%s\"}", ctx.Value("gorilla.csrf.Token")) }>
 			<div id="app" data-v-app="" class={ "flex-1", templ.KV("bg-base-200", shadedSection(section, title)) }>
 				@nav(user, section)
-				<div class="toast toast-center z-50" id="alerts"></div>
+				<div class="toasts" id="alerts" aria-live="polite"></div>
+				@brand.ToastKit()
 				<span id="mapbox_key" class="hidden" data-key={ os.Getenv("MAPBOX_KEY") }></span>
 				<main class="max-w-7xl m-auto pb-8">
 					@contents
@@ -53,7 +54,8 @@ templ FacilitatorLayout(contents templ.Component, title string, admin bool) {
 						}
 					</div>
 				</div>
-				<div class="toast toast-center z-50" id="alerts"></div>
+				<div class="toasts" id="alerts" aria-live="polite"></div>
+				@brand.ToastKit()
 				<main class="max-w-3xl m-auto pb-8">
 					@contents
 				</main>

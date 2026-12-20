@@ -14,6 +14,7 @@ import (
 	"github.com/nathanhollows/Rapua/v8/internal/flash"
 	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
+	"github.com/nathanhollows/Rapua/v8/internal/templates/brand"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -413,6 +414,11 @@ func TestRenderHistoryDrawerPreview(t *testing.T) {
 	require.NoError(t, err)
 	css := "file://" + filepath.Join(wd, "..", "..", "..", "static", "css", "admin.css")
 
+	sample := flash.NewSuccess("Objective moved")
+	sample.UndoEntry = 3
+	toasts := renderComponent(t, brand.ToastKit()) +
+		`<template id="sample-toast">` + renderComponent(t, Toast(*sample)) + `</template>`
+
 	doc := fmt.Sprintf(`<!DOCTYPE html>
 <html lang="en" data-theme="dracula">
 <head>
@@ -420,7 +426,7 @@ func TestRenderHistoryDrawerPreview(t *testing.T) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="%s">
 </head>
-<body class="bg-base-200 min-h-screen"><div id="alerts" class="toast toast-center z-50"></div><div id="app"><main>%s</main></div>
+<body class="bg-base-200 min-h-screen"><div id="alerts" class="toasts" aria-live="polite"></div>%s<div id="app"><main>%s</main></div>
 <script>
 // selfTest exercises script behaviour that Go tests cannot see.
 function selfTest(picks) {
@@ -443,13 +449,13 @@ function selfTest(picks) {
   out.push('redoRowClosed=' + more.hidden);
   sessionStorage.setItem('rapua.history.after', JSON.stringify({ entry: 7, redo: false, drawer: true }));
   document.dispatchEvent(new Event('DOMContentLoaded'));
-  var fromDrawer = document.querySelector('#alerts [role=alert]:last-child');
-  out.push('drawerAlert=' + (fromDrawer ? fromDrawer.textContent : 'nothing') + ' button=' + !!(fromDrawer && fromDrawer.querySelector('button')));
+  var fromDrawer = document.querySelector('#alerts .toast-item:last-child');
+  out.push('drawerAlert=' + (fromDrawer ? fromDrawer.textContent : 'nothing') + ' undo=' + !!(fromDrawer && fromDrawer.querySelector('#toast-undo')));
   document.getElementById('alerts').innerHTML = '';
   document.querySelector('[data-history-close]').click();
   sessionStorage.setItem('rapua.history.after', JSON.stringify({ entry: 9, redo: false }));
   document.dispatchEvent(new Event('DOMContentLoaded'));
-  var announced = document.querySelector('#alerts [role=alert]');
+  var announced = document.querySelector('#alerts .toast-item');
   out.push('announced=' + (announced ? announced.textContent : 'nothing'));
   out.push('announcedRedo=' + (announced && announced.querySelector('#toast-undo') ? announced.querySelector('#toast-undo').getAttribute('hx-vals') : 'none'));
   out.push('drawerStayedShut=' + !document.getElementById('history-drawer').hasAttribute('data-open'));
@@ -472,14 +478,14 @@ document.addEventListener('DOMContentLoaded', function () {
   if (pin) picks[Number(pin[1])].click();
   var hover = /hover(\d+)/.exec(h);
   if (hover) picks[Number(hover[1])].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-  if (h.indexOf('toast') > -1) document.getElementById('alerts').innerHTML = '<div class="alert alert-success"><span>Objective moved</span><button class="btn btn-sm">Undo</button></div>';
+  if (h.indexOf('toast') > -1) document.getElementById('alerts').append(document.getElementById('sample-toast').content.querySelector('.toast-item').cloneNode(true));
   if (h.indexOf('edits') > -1) document.querySelector('details').open = true;
   if (h.indexOf('blocked') > -1) picks[picks.length - 1].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
   if (h.indexOf('selftest') > -1) selfTest(picks);
 });
 </script>
 </body>
-</html>`, css, page)
+</html>`, css, toasts, page)
 	require.NoError(t, os.WriteFile(path, []byte(doc), 0o600))
 }
 

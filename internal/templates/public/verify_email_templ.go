@@ -44,7 +44,7 @@ func VerifyEmail(user models.User) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</span></p><p>Just click on the link in that email to verify your email address and complete your registration. If you don't see it, you may need to <strong>check your spam folder</strong>.</p><p>Still didn't get the email? No problem.</p><button class=\"btn btn-primary btn-outline w-auto flex justify-between\" hx-post=\"/verify-email/resend\" hx-target=\"#alerts\"><span class=\"w-6\"></span> <span>Resend verification email</span> <span class=\"htmx-indicator loading loading-dots\"></span></button></div></div></div></main>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</span></p><p>Just click on the link in that email to verify your email address and complete your registration. If you don't see it, you may need to <strong>check your spam folder</strong>.</p><p>Still didn't get the email? No problem.</p><button class=\"btn btn-primary btn-outline w-auto flex justify-between\" hx-post=\"/verify-email/resend\" hx-swap=\"none\"><span class=\"w-6\"></span> <span>Resend verification email</span> <span class=\"htmx-indicator loading loading-dots\"></span></button></div></div></div></main>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
