@@ -8,6 +8,16 @@ tag_until: 2027-01-14
 
 # Changelog
 
+## 8.2.1 (unreleased)
+
+### Changed
+
+- Toasts in the editor and on the site have a new look, and stay longer when they offer Undo or report an error.
+
+### Fixed
+
+- A toast kept counting down while someone read it with the keyboard or a screen reader. Focusing it now pauses it, as hovering did.
+
 ## 8.2.0 (2026-12-20)
 
 AI agents and scripts can now read and change your games, with a plan to check first and one undo to reverse it.
