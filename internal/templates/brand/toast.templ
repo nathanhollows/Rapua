@@ -97,6 +97,45 @@ templ ToastScript() {
 			document.addEventListener('animationend', function (e) {
 				if (e.target.classList && e.target.classList.contains('toast-life')) dismiss(e.target.closest('.toast-item'));
 			});
+
+			// A burst of saves stacked a toast each and buried the screen. At most
+			// two show: a plain repeat replaces its twin, and the oldest, at the
+			// top, makes room. Pulling one from the middle made the stack jump.
+			var limit = 2;
+			function showing() {
+				return Array.prototype.filter.call(document.querySelectorAll('#alerts .toast-item'), function (t) {
+					return !t.dataset.leaving;
+				});
+			}
+			function matters(t) {
+				return t.dataset.style === 'error' || !!t.querySelector('.toast-undo');
+			}
+			function sameAs(a, b) {
+				return a.dataset.style === b.dataset.style && a.textContent.trim() === b.textContent.trim();
+			}
+			function settle(fresh) {
+				if (!matters(fresh)) {
+					showing().forEach(function (t) {
+						if (t !== fresh && !matters(t) && sameAs(t, fresh)) dismiss(t);
+					});
+				}
+				var shown = showing();
+				while (shown.length > limit) {
+					var drop = shown.find(function (t) { return t !== fresh; });
+					if (!drop) break;
+					dismiss(drop);
+					shown = showing();
+				}
+			}
+			new MutationObserver(function (records) {
+				records.forEach(function (record) {
+					record.addedNodes.forEach(function (node) {
+						if (node.nodeType !== 1) return;
+						if (node.classList.contains('toast-item')) settle(node);
+						else if (node.querySelectorAll) node.querySelectorAll('.toast-item').forEach(settle);
+					});
+				});
+			}).observe(document.body, { childList: true, subtree: true });
 			document.addEventListener('click', function (e) {
 				var close = e.target.closest('[data-toast-close]');
 				if (close) dismiss(close.closest('.toast-item'));
