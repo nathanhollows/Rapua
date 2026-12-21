@@ -8,6 +8,12 @@ tag_until: 2027-01-14
 
 # Changelog
 
+## 8.3.1 (unreleased)
+
+### Fixed
+
+- A burst of changes stacked a toast for each. At most two show now, and repeats replace each other.
+
 ## 8.3.0 (2026-12-21)
 
 ### Changed
