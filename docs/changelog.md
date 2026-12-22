@@ -17,6 +17,7 @@ tag_until: 2027-01-14
 ### Fixed
 
 - A burst of changes stacked a toast for each. At most two show now, and repeats replace each other.
+- A button linking back into the game opened it in a new tab. It now opens in place, and the editor accepts paths such as `/objectives`.
 
 ## 8.3.0 (2026-12-21)
 

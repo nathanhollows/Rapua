@@ -35,7 +35,8 @@ func (b *ButtonBlock) GetSpec() game.BlockSpec {
 		Name:        "Button",
 		Description: "A clickable button that opens a URL.",
 		Fields: []game.FieldSpec{
-			{Name: "link", Type: "string", Required: true, Description: "URL the button opens"},
+			{Name: "link", Type: "string", Required: true, Description: "URL the button opens. " +
+				"A link elsewhere opens in a new tab. A path on this site, such as /objectives, opens in place."},
 			{Name: "text", Type: "string", Required: true, Description: "Button label text"},
 			{Name: "style", Type: "enum", Description: "Button visual style",
 				Enum: []string{"primary", "secondary", styleAccent, "info", "success", "warning", "error"}},

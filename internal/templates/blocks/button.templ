@@ -3,11 +3,20 @@ package blocks
 import (
 	"fmt"
 	"github.com/nathanhollows/Rapua/v8/blocks"
+	"github.com/nathanhollows/Rapua/v8/internal/config"
 	"github.com/nathanhollows/Rapua/v8/models"
+	"net/url"
+	"strings"
 )
 
 templ buttonPlayer(_ models.QuestSettings, block blocks.ButtonBlock) {
-	if block.Link != "" && block.Text != "" {
+	if block.Link != "" && block.Text != "" && internalLink(block.Link) {
+		<div class="qb-link text-center">
+			<a href={ templ.SafeURL(block.Link) } class={ fmt.Sprintf("btn btn-%s", block.Style) } hx-boost="true">
+				{ block.Text }
+			</a>
+		</div>
+	} else if block.Link != "" && block.Text != "" {
 		<div class="qb-link text-center">
 			<a
 				href={ templ.SafeURL(block.Link) }
@@ -23,6 +32,21 @@ templ buttonPlayer(_ models.QuestSettings, block blocks.ButtonBlock) {
 			</a>
 		</div>
 	}
+}
+
+// internalLink reports whether a link stays inside the game, as a path on
+// this site or a URL on its host. Those open in place: a new tab would leave
+// players with two copies of the game. mailto: and the like have no host
+// either, so they are not mistaken for paths.
+func internalLink(link string) bool {
+	u, err := url.Parse(link)
+	if err != nil {
+		return false
+	}
+	if u.Scheme == "" && u.Host == "" {
+		return strings.HasPrefix(link, "/")
+	}
+	return (u.Scheme == "http" || u.Scheme == "https") && config.IsLocalURL(link)
 }
 
 var buttonTextInput = TextInputParams{
@@ -68,13 +92,13 @@ templ buttonAdmin(_ models.QuestSettings, block blocks.ButtonBlock) {
 					type="text"
 					name="link"
 					required
-					placeholder="https://, mailto:, tel:, or sms:"
+					placeholder="https://, /objectives, mailto:, tel:, or sms:"
 					value={ block.Link }
-					pattern="^(https?://|mailto:|tel:|sms:).+$"
-					title="Must be a valid URL, email, phone, or SMS link"
+					pattern="^(https?://|/|mailto:|tel:|sms:).+$"
+					title="Must be a URL, a path on this site, or an email, phone, or SMS link"
 				/>
 			</label>
-			<p class="validator-hint">Must be a valid URL, email, phone, or SMS link</p>
+			<p class="validator-hint">Must be a URL, a path on this site, or an email, phone, or SMS link</p>
 		</fieldset>
 	</form>
 }

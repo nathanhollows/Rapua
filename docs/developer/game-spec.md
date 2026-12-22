@@ -461,7 +461,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
         {
           "name": "link",
           "type": "string",
-          "description": "URL the button opens",
+          "description": "URL the button opens. A link elsewhere opens in a new tab. A path on this site, such as /objectives, opens in place.",
           "required": true
         },
         {

@@ -437,7 +437,11 @@ func TestClue_CostsAndRevealsInPlainText(t *testing.T) {
 
 // The scan card says what to do, and a wrong code says so without shouting.
 func TestScan_HintsThenSaysWrongThenIsSolved(t *testing.T) {
-	scan := &blocks.ScanBlock{BaseBlock: blocks.BaseBlock{ID: "scan", Points: 3}, Prompt: "Find the code.", AllowTyping: true}
+	scan := &blocks.ScanBlock{
+		BaseBlock:   blocks.BaseBlock{ID: "scan", Points: 3},
+		Prompt:      "Find the code.",
+		AllowTyping: true,
+	}
 
 	first := player(t, templates.RenderPlayerView(withPoints, scan, open()))
 	assert.Contains(t, first, "Scan it, or type the code.")
@@ -798,4 +802,20 @@ func TestChoice_FinishedRowsUseTheSameMarkAsEveryOtherFinishedRow(t *testing.T) 
 	)
 
 	assert.Contains(t, done, `class="qb-opt locked chosen"`)
+}
+
+// A link back into the game opens in place: a new tab would leave players with
+// two copies of it.
+func TestButton_InternalLinksOpenInPlace(t *testing.T) {
+	t.Setenv("SITE_URL", "https://rapua.nz")
+	for _, link := range []string{"/objectives", "/journal#top", "https://rapua.nz/objectives"} {
+		html := player(t, templates.RenderPlayerView(withPoints, &blocks.ButtonBlock{Text: "Back", Link: link}, open()))
+		assert.Contains(t, html, `href="`+link+`"`, link)
+		assert.NotContains(t, html, `target="_blank"`, link)
+		assert.NotContains(t, html, "(opens in a new tab)", link)
+	}
+	for _, link := range []string{"//example.test/x", "mailto:a@example.test", "https://example.test"} {
+		html := player(t, templates.RenderPlayerView(withPoints, &blocks.ButtonBlock{Text: "Out", Link: link}, open()))
+		assert.Contains(t, html, `target="_blank"`, link)
+	}
 }
