@@ -58,13 +58,13 @@ templ alertAdmin(_ models.QuestSettings, block blocks.AlertBlock) {
 				name="style"
 				class="select w-full max-w-xs"
 			>
-				for variant, label := range block.GetStyles() {
+				for _, option := range menuOptions(&block, "style", block.GetStyles()) {
 					<option
-						value={ variant }
-						if block.Style == variant {
+						value={ option.Value }
+						if block.Style == option.Value {
 							selected
 						}
-					>{ label }</option>
+					>{ option.Label }</option>
 				}
 			</select>
 		</fieldset>

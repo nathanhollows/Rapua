@@ -60,13 +60,13 @@ templ headerAdmin(_ models.QuestSettings, block blocks.HeaderBlock) {
 					name="size"
 					class="select select-bordered w-full"
 				>
-					for size, label := range block.GetTitleSizes() {
+					for _, option := range menuOptions(&block, "size", block.GetTitleSizes()) {
 						<option
-							value={ size }
-							if block.TitleSize == size {
+							value={ option.Value }
+							if block.TitleSize == option.Value {
 								selected
 							}
-						>{ label }</option>
+						>{ option.Label }</option>
 					}
 				</select>
 			</fieldset>

@@ -49,3 +49,12 @@ func TestStartGameButtonBlock_UpdateBlockData_ButtonStyle(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "accent", block.ButtonStyle)
 }
+
+// The editor submits whatever its dropdown shows, so a plain button needs an
+// option of its own or the next save gives it a style.
+func TestStartGameButtonBlock_OffersThePlainStyle(t *testing.T) {
+	block := blocks.StartGameButtonBlock{}
+	label, ok := block.GetButtonStyles()[""]
+	assert.True(t, ok)
+	assert.Equal(t, "Default", label)
+}

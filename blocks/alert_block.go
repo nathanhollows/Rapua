@@ -70,7 +70,7 @@ func (b *AlertBlock) ValidatePlayerInput(state PlayerState, _ map[string][]strin
 
 func (b *AlertBlock) GetStyles() map[string]string {
 	return map[string]string{
-		"":        "Default",
+		"":        styleDefaultLabel,
 		"info":    "Info",
 		"success": "Success",
 		"warning": "Warning",

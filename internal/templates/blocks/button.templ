@@ -73,13 +73,13 @@ templ buttonAdmin(_ models.QuestSettings, block blocks.ButtonBlock) {
 					name="style"
 					class="select w-full"
 				>
-					for variant, label := range block.GetStyles() {
+					for _, option := range menuOptions(&block, "style", block.GetStyles()) {
 						<option
-							value={ variant }
-							if block.Style == variant {
+							value={ option.Value }
+							if block.Style == option.Value {
 								selected
 							}
-						>{ label }</option>
+						>{ option.Label }</option>
 					}
 				</select>
 			</fieldset>

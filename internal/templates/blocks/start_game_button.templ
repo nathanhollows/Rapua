@@ -116,13 +116,13 @@ templ startGameButtonAdmin(_ models.QuestSettings, block blocks.StartGameButtonB
 				name="style"
 				class="select select-bordered w-full"
 			>
-				for style, label := range block.GetButtonStyles() {
+				for _, option := range menuOptions(&block, "style", block.GetButtonStyles()) {
 					<option
-						value={ style }
-						if block.ButtonStyle == style {
+						value={ option.Value }
+						if block.ButtonStyle == option.Value {
 							selected
 						}
-					>{ label }</option>
+					>{ option.Label }</option>
 				}
 			</select>
 		</fieldset>

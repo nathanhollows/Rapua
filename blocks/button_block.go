@@ -75,7 +75,7 @@ func (b *ButtonBlock) ValidatePlayerInput(state PlayerState, _ map[string][]stri
 
 func (b *ButtonBlock) GetStyles() map[string]string {
 	return map[string]string{
-		"":          "Default",
+		"":          styleDefaultLabel,
 		"primary":   "Primary",
 		"secondary": "Secondary",
 		styleAccent: "Accent",

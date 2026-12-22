@@ -12,6 +12,7 @@ const (
 	fieldTypeList     = "list"
 	fieldTypeMarkdown = "markdown"
 	styleAccent       = "accent"
+	styleDefaultLabel = "Default"
 )
 
 // codeCannotBeCompleted marks a block no player can ever complete.
