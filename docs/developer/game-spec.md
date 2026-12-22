@@ -203,7 +203,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "depends",
             "type": "list",
-            "description": "Variables that must all be set before this objective opens; until then it shows as locked. Variables are set by interactive blocks and choice options. Absent or empty means no gate. The root is always open (ROOT_DEPENDS), and a gate whose variables are only set behind it can never open (DEPENDS_UNSATISFIABLE).",
+            "description": "Variables that must all be set before this objective opens; until then it shows as locked. Variables are set by interactive blocks and choice options. Absent or empty means no gate. The root is always open (ROOT_DEPENDS), and a gate whose variables are only set behind it can never open (DEPENDS_UNSATISFIABLE). A variable may be set by several blocks, so a gate waiting on it opens once any one of them sets it: that is how to say either-or, as there is no OR or NOT.",
             "items": {
               "name": "",
               "type": "string"
@@ -217,7 +217,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "children_min",
             "type": "int",
-            "description": "How many children must complete before the player may finish this objective. The pair forms a completion band. When min equals max the objective auto-completes at that count with no player action. When min is lower, reaching min only reveals a finish button and the player's press is what completes the objective, which also auto-completes at max. Omitting both means every child is required ([n, n]). Naming either bound widens the other to its extreme: an omitted min is 0, an omitted max is the child count. So an explicit children_min of 0 is not the same as omitting it. min greater than max is an error (BAND_MIN_EXCEEDS_MAX), as is either bound outside 0..child count (BAND_OUT_OF_RANGE). Both are meaningless on an objective with no children (BAND_ON_LEAF)."
+            "description": "How many children must complete before the player may finish this objective. The pair forms a completion band. When min equals max the objective auto-completes at that count with no player action. When min is lower, reaching min only reveals a finish button and the player's press is what completes the objective, which also auto-completes at max. Omitting both means every child is required ([n, n]). Naming either bound widens the other to its extreme: an omitted min is 0, an omitted max is the child count. So an explicit children_min of 0 is not the same as omitting it. min greater than max is an error (BAND_MIN_EXCEEDS_MAX), as is either bound outside 0..child count (BAND_OUT_OF_RANGE). Both are meaningless on an objective with no children (BAND_ON_LEAF). To let players pick one of several, use free_roam with children_min and children_max both 1: players are told \"Pick one\" (unless it passes through), and the rest disappear once one is done. Use a choice instead only when players must commit before they go."
           },
           {
             "name": "children_max",
@@ -237,7 +237,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "children",
             "type": "list",
-            "description": "Ordered list of child objectives, each with this same schema. An objective with children is a section; one without is a leaf. Nothing else distinguishes them."
+            "description": "Ordered list of child objectives, each with this same schema. An objective with children is a section; one without is a leaf. Nothing else distinguishes them. A section with neither proof nor reveal is never listed itself: its children are offered straight away, grouped under its title unless it passes through. With a proof it is listed as a task, and its children wait until the proof clears. With a reveal it is listed until players have seen it, then its children take its place. With both, the proof comes first."
           }
         ]
       },
@@ -312,7 +312,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "depends",
             "type": "list",
-            "description": "Variables that must all be set before this objective opens; until then it shows as locked. Variables are set by interactive blocks and choice options. Absent or empty means no gate. The root is always open (ROOT_DEPENDS), and a gate whose variables are only set behind it can never open (DEPENDS_UNSATISFIABLE).",
+            "description": "Variables that must all be set before this objective opens; until then it shows as locked. Variables are set by interactive blocks and choice options. Absent or empty means no gate. The root is always open (ROOT_DEPENDS), and a gate whose variables are only set behind it can never open (DEPENDS_UNSATISFIABLE). A variable may be set by several blocks, so a gate waiting on it opens once any one of them sets it: that is how to say either-or, as there is no OR or NOT.",
             "items": {
               "name": "",
               "type": "string"
@@ -326,7 +326,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "children_min",
             "type": "int",
-            "description": "How many children must complete before the player may finish this objective. The pair forms a completion band. When min equals max the objective auto-completes at that count with no player action. When min is lower, reaching min only reveals a finish button and the player's press is what completes the objective, which also auto-completes at max. Omitting both means every child is required ([n, n]). Naming either bound widens the other to its extreme: an omitted min is 0, an omitted max is the child count. So an explicit children_min of 0 is not the same as omitting it. min greater than max is an error (BAND_MIN_EXCEEDS_MAX), as is either bound outside 0..child count (BAND_OUT_OF_RANGE). Both are meaningless on an objective with no children (BAND_ON_LEAF)."
+            "description": "How many children must complete before the player may finish this objective. The pair forms a completion band. When min equals max the objective auto-completes at that count with no player action. When min is lower, reaching min only reveals a finish button and the player's press is what completes the objective, which also auto-completes at max. Omitting both means every child is required ([n, n]). Naming either bound widens the other to its extreme: an omitted min is 0, an omitted max is the child count. So an explicit children_min of 0 is not the same as omitting it. min greater than max is an error (BAND_MIN_EXCEEDS_MAX), as is either bound outside 0..child count (BAND_OUT_OF_RANGE). Both are meaningless on an objective with no children (BAND_ON_LEAF). To let players pick one of several, use free_roam with children_min and children_max both 1: players are told \"Pick one\" (unless it passes through), and the rest disappear once one is done. Use a choice instead only when players must commit before they go."
           },
           {
             "name": "children_max",
@@ -346,7 +346,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "children",
             "type": "list",
-            "description": "Ordered list of child objectives, each with this same schema. An objective with children is a section; one without is a leaf. Nothing else distinguishes them."
+            "description": "Ordered list of child objectives, each with this same schema. An objective with children is a section; one without is a leaf. Nothing else distinguishes them. A section with neither proof nor reveal is never listed itself: its children are offered straight away, grouped under its title unless it passes through. With a proof it is listed as a task, and its children wait until the proof clears. With a reveal it is listed until players have seen it, then its children take its place. With both, the proof comes first."
           }
         ]
       }
@@ -403,7 +403,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
     {
       "name": "depends",
       "type": "list",
-      "description": "Variables that must all be set before this block is shown. Until then it is hidden entirely. Only content blocks can depend on a variable (DEPENDS_ON_INTERACTIVE_BLOCK).",
+      "description": "Variables that must all be set before this block is shown. Until then it is hidden entirely. Only content blocks can depend on a variable (DEPENDS_ON_INTERACTIVE_BLOCK). A variable may be set by several blocks, so a gate waiting on it opens once any one of them sets it: that is how to say either-or, as there is no OR or NOT.",
       "items": {
         "name": "",
         "type": "string"
@@ -473,7 +473,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
         {
           "name": "style",
           "type": "enum",
-          "description": "Button visual style",
+          "description": "Button visual style. Leave it out for a plain button",
           "enum": [
             "primary",
             "secondary",
@@ -489,7 +489,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
     {
       "type": "checklist",
       "name": "Checklist",
-      "description": "An interactive checklist players can tick off.",
+      "description": "An interactive checklist players can tick off. It completes once every item is ticked.",
       "contexts": [
         "start",
         "objective_proof",
@@ -1185,7 +1185,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
         {
           "name": "style",
           "type": "enum",
-          "description": "Button visual style",
+          "description": "Button visual style. Leave it out for a plain button",
           "enum": [
             "primary",
             "secondary",

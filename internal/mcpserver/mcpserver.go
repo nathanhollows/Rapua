@@ -45,6 +45,8 @@ A plan also takes a whole document in place of edits, for a rewrite. Start from 
 
 Make one plan per coherent change (a section, a rename pass) rather than one large rewrite: each apply is one entry in the game's History, which the person can undo as a unit.
 
+Images are linked by URL, and a link can stop working. Checking that one still loads is optional: worth it only when it seems relevant, such as on a game that hasn't been touched in a long time. A missing image shows as broken in the editor's phone view, where the person can spot it.
+
 There is no way to playtest a game from here. Starting a run spends one of the person's credits, so leave that to them.`
 
 // New returns the /mcp handler. It must sit behind middlewares.APITokenAuth.

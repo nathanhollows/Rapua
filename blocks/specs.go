@@ -38,7 +38,7 @@ func (b *ButtonBlock) GetSpec() game.BlockSpec {
 			{Name: "link", Type: "string", Required: true, Description: "URL the button opens. " +
 				"A link elsewhere opens in a new tab. A path on this site, such as /objectives, opens in place."},
 			{Name: "text", Type: "string", Required: true, Description: "Button label text"},
-			{Name: "style", Type: "enum", Description: "Button visual style",
+			{Name: "style", Type: "enum", Description: "Button visual style. Leave it out for a plain button",
 				Enum: []string{"primary", "secondary", styleAccent, "info", "success", "warning", "error"}},
 		},
 	}
@@ -48,7 +48,7 @@ func (b *ChecklistBlock) GetSpec() game.BlockSpec {
 	return game.BlockSpec{
 		Type:        "checklist",
 		Name:        "Checklist",
-		Description: "An interactive checklist players can tick off.",
+		Description: "An interactive checklist players can tick off. It completes once every item is ticked.",
 		Fields: []game.FieldSpec{
 			{Name: "content", Type: fieldTypeMarkdown, Description: "Optional introductory text above the checklist"},
 			{Name: "items", Type: fieldTypeList, Required: true, Description: "Checklist items",
@@ -322,7 +322,7 @@ func (b *StartGameButtonBlock) GetSpec() game.BlockSpec {
 		Fields: []game.FieldSpec{
 			{Name: "scheduled_text", Type: "string", Description: "Button label shown before the game starts"},
 			{Name: "active_text", Type: "string", Description: "Button label shown when the game is active"},
-			{Name: "style", Type: "enum", Description: "Button visual style",
+			{Name: "style", Type: "enum", Description: "Button visual style. Leave it out for a plain button",
 				Enum: []string{"primary", "secondary", styleAccent, "neutral"}},
 		},
 	}

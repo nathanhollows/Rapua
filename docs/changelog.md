@@ -12,15 +12,17 @@ tag_until: 2027-01-14
 
 ### Changed
 
-- A finished proof shows Carry on, or Back to the quest when there is nothing to reveal, in place of the toast. Every reveal ends with Back to the quest. Once players reach the button, it fills and moves them on. A tap goes sooner.
-- A proof or reveal that opens with a titled header shows it in place of the plain title. On a proof, the description follows the header.
-- The editor's phone view shows a page as players see it: its title and its closing button, without lock notes, and nothing for a page players skip.
-- About 600 more icons to choose from for headers. Lucide dropped brand logos such as YouTube, so headers can no longer use them.
+- Proofs and reveals end with a button that moves players on by itself. It replaces the toast after a finished proof.
+- A titled header at the top of a page replaces the page title.
+- The editor's phone view matches what players see.
+- About 600 more header icons. Brand logos such as YouTube are gone.
+- The spec explains how sections gate their children, and how to build pick-one and either-or.
 
 ### Fixed
 
-- A burst of changes stacked a toast for each. At most two show now, and repeats replace each other.
-- A button linking back into the game opened it in a new tab. It now opens in place, and the editor accepts paths such as `/objectives`.
+- Fewer toasts at once: at most two, and repeats merge.
+- In-game button links open in the same tab.
+- A plain start button no longer picks up a style when edited.
 
 ## 8.3.0 (2026-12-21)
 

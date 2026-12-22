@@ -85,7 +85,9 @@ func dependsFieldSpec() game.FieldSpec {
 		Items: &game.FieldSpec{Type: "string"},
 		Description: "Variables that must all be set before this block is shown. Until then it is " +
 			"hidden entirely. Only content blocks can depend on a variable " +
-			"(DEPENDS_ON_INTERACTIVE_BLOCK).",
+			"(DEPENDS_ON_INTERACTIVE_BLOCK)." +
+			" A variable may be set by several blocks, so a gate waiting on it opens once any one of them " +
+			"sets it: that is how to say either-or, as there is no OR or NOT.",
 	}
 }
 
@@ -192,7 +194,9 @@ func documentSpec() ObjectSpec { //nolint:funlen
 			Description: "Variables that must all be set before this objective opens; until then it " +
 				"shows as locked. Variables are set by interactive blocks and choice options. Absent " +
 				"or empty means no gate. The root is always open (ROOT_DEPENDS), and a gate whose " +
-				"variables are only set behind it can never open (DEPENDS_UNSATISFIABLE).",
+				"variables are only set behind it can never open (DEPENDS_UNSATISFIABLE)." +
+				" A variable may be set by several blocks, so a gate waiting on it opens once any one of them " +
+				"sets it: that is how to say either-or, as there is no OR or NOT.",
 		},
 		{
 			Name: "routing",
@@ -217,7 +221,11 @@ func documentSpec() ObjectSpec { //nolint:funlen
 			Name: "children",
 			Type: "list",
 			Description: "Ordered list of child objectives, each with this same schema. An objective with " +
-				"children is a section; one without is a leaf. Nothing else distinguishes them.",
+				"children is a section; one without is a leaf. Nothing else distinguishes them. A section " +
+				"with neither proof nor reveal is never listed itself: its children are offered straight " +
+				"away, grouped under its title unless it passes through. With a proof it is listed as a task, and its children wait " +
+				"until the proof clears. With a reveal it is listed until players have seen it, then its " +
+				"children take its place. With both, the proof comes first.",
 		},
 	}
 
@@ -300,7 +308,9 @@ func childrenMinFieldSpec() game.FieldSpec {
 		Name: "children_min",
 		Type: "int",
 		Description: "How many children must complete before the player may finish this objective. " +
-			bandRuleDescription,
+			bandRuleDescription + " To let players pick one of several, use free_roam with children_min " +
+			"and children_max both 1: players are told \"Pick one\" (unless it passes through), and the rest disappear once one is " +
+			"done. Use a choice instead only when players must commit before they go.",
 	}
 }
 
