@@ -39,8 +39,8 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
 - Block `points` are ignored unless `settings.enable_points` is true, and are left alone rather than reported: the editor hides every points control while points are off, so nothing could be done about it from there. An objective has no `points` field of its own: its total point value is the sum of its blocks' points.
 
 **Headers**
-- Open every reveal, and every proof that has blocks, with a `header` block that has an `icon` and a `title`. The game draws no header of its own there: a proof page shows only the objective's title and description as plain text, and a reveal only the title. This is a recommendation, and is not linted.
-- Don't repeat the objective's title in the header, or players read it twice. On a proof, set the scene or name the place. On a reveal, name what players found, as the title above it is a task they have already done.
+- Open every reveal, and every proof that has blocks, with a `header` block that has an `icon` and a `title`. Without one, the page shows only the objective's title (and, on a proof, its description) as plain text. A page that opens with a titled header shows the header in place of the title, and on a proof the description follows the header. This is a recommendation, and is not linted.
+- Don't repeat the objective's title in the header. On a proof, set the scene or name the place. On a reveal, name what players found, as the title is a task they have already done.
 
 **Start page**
 - A start page with no `start_button` block, empty or not, will not let players join. *(`NO_START_BUTTON` warning)*
@@ -167,7 +167,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "proof",
             "type": "object",
-            "description": "Blocks shown while the objective is unproven. A non-empty proof must contain at least one interactive block, or it gates nothing. Proof gates children too: nothing below this objective is reachable until its proof clears. Clearing the proof is what completes an objective, which is what the frontier, the journal and the leaderboard all count. The root carries no proof or reveal content of its own (ROOT_HAS_CONTENT). Open a proof that has blocks with a header block that has an icon: the page itself shows only the objective's title and description, as plain text. Give the header its own words, not the title again.",
+            "description": "Blocks shown while the objective is unproven. A non-empty proof must contain at least one interactive block, or it gates nothing. Proof gates children too: nothing below this objective is reachable until its proof clears. Clearing the proof is what completes an objective, which is what the frontier, the journal and the leaderboard all count. The root carries no proof or reveal content of its own (ROOT_HAS_CONTENT). Open a proof that has blocks with a header block that has an icon and a title: it takes the place of the objective's plain title, and the description follows it. Give the header its own words, not the title again.",
             "required": true,
             "fields": [
               {
@@ -180,7 +180,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "reveal",
             "type": "object",
-            "description": "Blocks shown once proof completes. They replace the proof, which players cannot go back to, so repeat here anything they still need. Without a proof the objective opens straight to its reveal. On a section this is its own content, and the section is offered to a player until they have seen it, then steps back and its children are offered in its place. Open a reveal with a header block that has an icon, naming what players found: above it the page shows only the title, which is the task they just did.",
+            "description": "Blocks shown once proof completes. They replace the proof, which players cannot go back to, so repeat here anything they still need. Without a proof the objective opens straight to its reveal. On a section this is its own content, and the section is offered to a player until they have seen it, then steps back and its children are offered in its place. Open a reveal with a header block that has an icon, naming what players found. It takes the place of the plain title, which is the task they just did. The game ends every reveal with a Back to the quest button, which moves on by itself once players reach it, so don't add a button of your own for that. With nothing to reveal, players go straight back to the quest once the proof is done.",
             "required": true,
             "fields": [
               {
@@ -276,7 +276,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "proof",
             "type": "object",
-            "description": "Blocks shown while the objective is unproven. A non-empty proof must contain at least one interactive block, or it gates nothing. Proof gates children too: nothing below this objective is reachable until its proof clears. Clearing the proof is what completes an objective, which is what the frontier, the journal and the leaderboard all count. The root carries no proof or reveal content of its own (ROOT_HAS_CONTENT). Open a proof that has blocks with a header block that has an icon: the page itself shows only the objective's title and description, as plain text. Give the header its own words, not the title again.",
+            "description": "Blocks shown while the objective is unproven. A non-empty proof must contain at least one interactive block, or it gates nothing. Proof gates children too: nothing below this objective is reachable until its proof clears. Clearing the proof is what completes an objective, which is what the frontier, the journal and the leaderboard all count. The root carries no proof or reveal content of its own (ROOT_HAS_CONTENT). Open a proof that has blocks with a header block that has an icon and a title: it takes the place of the objective's plain title, and the description follows it. Give the header its own words, not the title again.",
             "required": true,
             "fields": [
               {
@@ -289,7 +289,7 @@ These rules are enforced by the linter (`POST /api/v8/lint`). Errors block impor
           {
             "name": "reveal",
             "type": "object",
-            "description": "Blocks shown once proof completes. They replace the proof, which players cannot go back to, so repeat here anything they still need. Without a proof the objective opens straight to its reveal. On a section this is its own content, and the section is offered to a player until they have seen it, then steps back and its children are offered in its place. Open a reveal with a header block that has an icon, naming what players found: above it the page shows only the title, which is the task they just did.",
+            "description": "Blocks shown once proof completes. They replace the proof, which players cannot go back to, so repeat here anything they still need. Without a proof the objective opens straight to its reveal. On a section this is its own content, and the section is offered to a player until they have seen it, then steps back and its children are offered in its place. Open a reveal with a header block that has an icon, naming what players found. It takes the place of the plain title, which is the task they just did. The game ends every reveal with a Back to the quest button, which moves on by itself once players reach it, so don't add a button of your own for that. With nothing to reveal, players go straight back to the quest once the proof is done.",
             "required": true,
             "fields": [
               {
