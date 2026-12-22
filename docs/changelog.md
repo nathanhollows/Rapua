@@ -10,6 +10,10 @@ tag_until: 2027-01-14
 
 ## 8.3.1 (unreleased)
 
+### Changed
+
+- About 600 more icons to choose from for headers. Lucide dropped brand logos such as YouTube, so headers can no longer use them.
+
 ### Fixed
 
 - A burst of changes stacked a toast for each. At most two show now, and repeats replace each other.

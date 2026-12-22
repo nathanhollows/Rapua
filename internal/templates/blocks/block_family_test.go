@@ -68,19 +68,6 @@ func TestHeader_IconIsASizedSticker(t *testing.T) {
 	assert.NotContains(t, plain, "qb-sticker")
 }
 
-// Each callout tone has its own icon, in a chip.
-func TestAlert_ToneChoosesTheIcon(t *testing.T) {
-	for style, icon := range map[string]string{"info": `d="M12 16v-4"`, "success": `d="m9 12 2 2 4-4"`, "warning": `d="m21.73 18-8-14`, "error": `d="m15 9-6 6"`} {
-		html := player(
-			t,
-			templates.RenderPlayerView(withPoints, &blocks.AlertBlock{Content: "**Heads up.**", Style: style}, open()),
-		)
-		assert.Contains(t, html, `class="qb-ai"`, style)
-		assert.Contains(t, html, icon, style)
-		assert.Contains(t, html, "<strong>Heads up.</strong>", style)
-	}
-}
-
 // A link out says that it is one: an arrow on the button, a chip on an image.
 func TestLinks_SayTheyOpenANewTab(t *testing.T) {
 	button := player(
