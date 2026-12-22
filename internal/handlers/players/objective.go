@@ -45,7 +45,14 @@ func (h *PlayerHandler) ObjectiveView(w http.ResponseWriter, r *http.Request) {
 		// Any other error (DB outage, etc.) must not be downgraded to "not
 		// found" silently, so it still goes through handleError.
 		if errors.Is(err, sql.ErrNoRows) {
-			h.logger.WarnContext(r.Context(), "ObjectiveView: objective not found", "team", team.Code, "objective", slug)
+			h.logger.WarnContext(
+				r.Context(),
+				"ObjectiveView: objective not found",
+				"team",
+				team.Code,
+				"objective",
+				slug,
+			)
 			http.Redirect(w, r, "/objectives", http.StatusFound)
 			return
 		}
@@ -74,7 +81,12 @@ func (h *PlayerHandler) ObjectiveView(w http.ResponseWriter, r *http.Request) {
 		h.logger.ErrorContext(r.Context(), "recording objective view", "error", err)
 	}
 
-	pending, err := h.checkInService.IsObjectiveContextPending(r.Context(), team, objective.ID, blocks.ContextObjectiveProof)
+	pending, err := h.checkInService.IsObjectiveContextPending(
+		r.Context(),
+		team,
+		objective.ID,
+		blocks.ContextObjectiveProof,
+	)
 	if err != nil {
 		h.handleError(
 			w,
@@ -95,10 +107,20 @@ func (h *PlayerHandler) ObjectiveView(w http.ResponseWriter, r *http.Request) {
 	if !pending {
 		// Content-only zones have nothing a player can POST to, so completion
 		// for them is only ever triggered from here.
-		if err := h.checkInService.CompleteObjectiveContext(r.Context(), team, objective.ID, blocks.ContextObjectiveProof); err != nil {
+		if err := h.checkInService.CompleteObjectiveContext(
+			r.Context(),
+			team,
+			objective.ID,
+			blocks.ContextObjectiveProof,
+		); err != nil {
 			h.logger.ErrorContext(r.Context(), "ObjectiveView: completing proof context", "error", err.Error())
 		}
-		if err := h.checkInService.CompleteObjectiveContext(r.Context(), team, objective.ID, blocks.ContextObjectiveReveal); err != nil {
+		if err := h.checkInService.CompleteObjectiveContext(
+			r.Context(),
+			team,
+			objective.ID,
+			blocks.ContextObjectiveReveal,
+		); err != nil {
 			h.logger.ErrorContext(r.Context(), "ObjectiveView: completing reveal context", "error", err.Error())
 		}
 		zone = blocks.ContextObjectiveReveal
@@ -240,12 +262,31 @@ func (h *PlayerHandler) objectivePreview(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
+	// The proof's button reads by whether a reveal follows, as it does in play.
+	hasReveal := false
+	if zone == blocks.ContextObjectiveProof {
+		var revealBlocks blocks.Blocks
+		revealBlocks, err = h.blockService.FindByOwnerIDAndContext(
+			r.Context(),
+			objective.ID,
+			blocks.ContextObjectiveReveal,
+		)
+		if err != nil {
+			h.handleError(w, r, "ObjectivePreview: getting reveal blocks", "Error getting blocks", "error", err)
+			return
+		}
+		hasReveal = len(revealBlocks) > 0
+	}
+
 	data := templates.ObjectiveViewData{
-		Settings: team.Quest.Settings,
-		Zone:     zone,
-		Blocks:   contentBlocks,
-		States:   blockStates,
-		Preview:  true,
+		Settings:    team.Quest.Settings,
+		Title:       objective.Title,
+		Description: objective.Description,
+		Zone:        zone,
+		Blocks:      contentBlocks,
+		States:      blockStates,
+		Preview:     true,
+		HasReveal:   hasReveal,
 	}
 
 	err = templates.ObjectiveView(data).Render(r.Context(), w)

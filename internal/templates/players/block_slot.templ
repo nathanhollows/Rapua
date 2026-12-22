@@ -35,8 +35,10 @@ templ PlayerBlockSlotOOB(settings models.QuestSettings, block blocks.Block, stat
 	</div>
 }
 
+// gateNote tells the author what a gated block waits for. It belongs to the
+// editor's card view: the phone view hides it, as players never see it.
 templ gateNote(block blocks.Block) {
-	<div class="badge badge-ghost badge-sm gap-1 mb-2">
+	<div class="q-gate-note badge badge-ghost badge-sm gap-1 mb-2">
 		@icon("lock", templ.Attributes{"class": "w-3 h-3"})
 		Shown after { strings.Join(block.GetDepends(), ", ") }
 	</div>

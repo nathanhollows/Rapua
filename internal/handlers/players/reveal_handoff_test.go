@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPlayerHandler_ValidateBlock_LastAnswerOffersAToastNotTheReveal(t *testing.T) {
+func TestPlayerHandler_ValidateBlock_LastAnswerOffersCarryOnNotTheReveal(t *testing.T) {
 	checkInService, blockService, dbc, cleanup := setupObjectivePreviewServices(t)
 	defer cleanup()
 	ctx := context.Background()
@@ -60,7 +60,8 @@ func TestPlayerHandler_ValidateBlock_LastAnswerOffersAToastNotTheReveal(t *testi
 
 	require.Equal(t, http.StatusOK, w.Code)
 	body := w.Body.String()
-	assert.Contains(t, body, `id="reveal-toast"`)
+	assert.Contains(t, body, `id="objective-footer"`)
 	assert.Contains(t, body, `hx-get="/objective/garden"`)
-	assert.NotContains(t, body, "4417", "the reveal is fetched after the beat, not pushed in now")
+	assert.Contains(t, body, "Carry on")
+	assert.NotContains(t, body, "4417", "the reveal is fetched when the player carries on, not pushed in now")
 }

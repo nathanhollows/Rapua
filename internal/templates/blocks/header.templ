@@ -1,6 +1,7 @@
 package blocks
 
 import (
+	"strings"
 	"fmt"
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/models"
@@ -8,7 +9,7 @@ import (
 
 templ headerPlayer(_ models.QuestSettings, block blocks.HeaderBlock) {
 	if block.TitleText != "" || block.Icon != "" {
-		<header class={ "qb-head", headerSizeClass(block.TitleSize) }>
+		<header class={ "qb-head", headerSizeClass(block.TitleSize) } data-names-page?={ strings.TrimSpace(block.TitleText) != "" }>
 			if block.Icon != "" {
 				<span
 					class={ "qb-sticker", headerSizeClass(block.TitleSize) }

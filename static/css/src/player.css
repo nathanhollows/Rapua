@@ -160,31 +160,29 @@
 .player .q-back:active { transform: translateY(4px); box-shadow: 0 0 0 var(--sd); }
 .player .q-back:focus-visible { outline: 3px solid var(--color-base-content); outline-offset: 3px; }
 
-/* The notice that the page is about to change: fixed above the dock, a bar
-   draining over the wait, the page behind dimmed. */
-.player .q-toast {
-  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
-  bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
-  width: min(calc(100% - 2rem), 26rem); overflow: hidden;
-  display: flex; align-items: center; gap: 12px; padding: 16px 16px 20px;
-  border: 0; border-radius: 20px; text-align: left;
-  background: var(--color-success); color: var(--color-success-content);
-  font: 800 18px/1.2 ui-rounded, system-ui, sans-serif;
-  box-shadow: 0 5px 0 color-mix(in oklab, var(--color-success) 55%, black), 0 16px 24px -12px rgba(0,0,0,.4);
-  animation: q-toastin .25s cubic-bezier(.3,1.4,.5,1);
+/* A header that unlocks at the top of the page, after the page was drawn with
+   its plain title, takes the title's place then. The server handles the rest. */
+.player .q-page:has(> #objective-zone > .block-view:not(.hidden):not(.block-view:not(.hidden) ~ .block-view) [data-names-page]) > .q-title h1 { display: none; }
+
+/* Carry on, or Back to the quest: the way on from a finished proof or a
+   reveal. It starts as a wash of primary, fills from the left, then moves on. */
+.player .btn.q-carry {
+  --pc: color-mix(in oklab, var(--color-primary) 55%, black);
+  position: relative; overflow: hidden;
+  background: color-mix(in oklab, var(--color-primary) 28%, var(--color-base-100)); color: var(--color-base-content);
 }
-.player .q-toast i {
-  position: absolute; left: 0; bottom: 0; width: 100%; height: 6px;
-  background: color-mix(in oklab, var(--color-success-content) 55%, transparent);
-  transform-origin: left; animation: q-drain 1.7s linear forwards;
+.player .q-carry-fill {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: inherit;
+  border-radius: inherit; background: var(--color-primary); color: var(--color-primary-content);
+  clip-path: inset(0 100% 0 0);
 }
-@keyframes q-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-@keyframes q-toastin { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
-.player .q-dim { transition: opacity 1.7s linear; }
-.player .q-page:has(.q-toast) .q-dim { opacity: .45; }
+.player .q-carry.is-filling .q-carry-fill { animation: q-fill 8s linear forwards; }
+@keyframes q-fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* Solid: the button waits for a tap instead of moving on by itself. */
+.player .q-carry.is-full .q-carry-fill { animation: none; clip-path: inset(0 0 0 0); }
+
 @media (prefers-reduced-motion: reduce) {
-  .player .q-toast { animation: none; }
-  .player .q-dim, .player .q-back { transition: none; }
+  .player .q-back { transition: none; }
 }
 
 /* Journal and You. Raised means it does something (a find reopens its page, the

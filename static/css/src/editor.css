@@ -1224,7 +1224,14 @@ li.nest-target > .objective-row::after {
 /* The player's start page sits low to clear its own header, which a plain card has not got. */
 .obj-page:not([data-frame="on"]) .cf-pane [data-block-list] { margin-top: 0; }
 .cf-pane #objective-page { padding: 0; }
-.cf-pane #objective-page > .q-dim:first-child:has(h1:empty) { display: none; }
+.cf-pane #objective-page > .q-title:has(h1:empty) { display: none; }
+/* The page's title and its way out belong to the phone, not the plain card. */
+.obj-page:not([data-frame="on"]) .cf-pane #objective-page > .q-title,
+.obj-page:not([data-frame="on"]) .cf-pane [data-carry-preview-row] { display: none; }
+/* What a block waits for is a note for the author; the phone shows only what players see. */
+.obj-page[data-frame="on"] .cf-pane .q-gate-note { display: none; }
+/* An empty page is never shown to players, so its phone gets no dock either. */
+.cf-phone:has([data-phone-empty]:not([hidden])) .cf-dock { display: none; }
 .cf-pane #objective-zone { min-height: 9rem; }
 .cf-pane .block-view { position: relative; border-radius: 18px; cursor: pointer; }
 .cf-pane .block-view * { pointer-events: none; }

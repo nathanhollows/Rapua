@@ -1,6 +1,8 @@
 package templates
 
 import (
+	"fmt"
+	"strings"
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/models"
@@ -21,12 +23,16 @@ type ObjectiveViewData struct {
 	Slug string
 	// Hue is zero for the default. Only the proof wears it.
 	Hue int
+	// HasReveal says, on a preview of the proof, whether the objective has a
+	// reveal, which decides the button players get once the proof is done.
+	HasReveal bool
 }
 
 // The reveal drops the section's hue, as the group no longer helps once a player
 // is reading what they found. It has no next-task button because the next task
 // may be in another group: the list is where that choice is made. The page is at
-// least screen height so "Back to the quest" sits where the thumb expects.
+// least screen height so the way back sits where the thumb expects. On a reveal
+// that way back is "Carry on", which moves on by itself once it is reached.
 templ ObjectiveView(data ObjectiveViewData) {
 	{{ reveal := data.Zone == game.ContextObjectiveReveal }}
 	<div
@@ -37,47 +43,249 @@ templ ObjectiveView(data ObjectiveViewData) {
 			templ.KV(hueClass(data.Hue), data.Hue != 0 && !reveal),
 		}
 	>
-		<div class="q-dim flex flex-col gap-2">
-			<h1 class="text-2xl font-extrabold leading-snug text-pretty">{ data.Title }</h1>
-			if data.Description != "" && !reveal {
-				<p class="text-lg q-soft text-pretty">{ data.Description }</p>
-			}
-		</div>
-		<div id="objective-zone" class="q-dim flex flex-col gap-8" data-block-list>
+		if showsTitle(data) {
+			<div class="q-title flex flex-col gap-2">
+				<h1 class="text-2xl font-extrabold leading-snug text-pretty">{ data.Title }</h1>
+				if data.Description != "" && !reveal {
+					<p class="text-lg q-soft text-pretty">{ data.Description }</p>
+				}
+			</div>
+		}
+		<div id="objective-zone" class="flex flex-col gap-8" data-block-list>
 			@objectiveZoneContents(data)
 		</div>
 		if !data.Preview {
-			<!-- So the page never changes unannounced. -->
-			<div id="reveal-toast" aria-live="polite"></div>
-			<div class="q-dim mt-auto pt-2">
-				<a href="/objectives" hx-boost="true" class="q-back">
-					@icon("compass", templ.Attributes{"class": "w-5 h-5"})
-					Back to the quest
-				</a>
+			if reveal {
+				@objectiveFooter(carryOn("", revealWaiting(data)))
+			} else {
+				@objectiveFooter(backToQuest())
+			}
+		} else if len(data.Blocks) > 0 {
+			// A page with no blocks is skipped in play, so it gets no button.
+			<div class="mt-auto pt-2 text-center" data-carry-preview-row>
+				@carryOnPreview(!reveal && data.HasReveal)
 			</div>
 		}
 	</div>
 }
 
-// A swap at once reads as the page jumping under a thumb, so the proof stays for
-// a beat with a bar draining. The reveal is already complete on the server, and
-// a tap skips the wait.
-templ RevealToast(slug string) {
-	<div id="reveal-toast" hx-swap-oob="true" aria-live="polite">
-		<button
-			type="button"
-			class="q-toast"
-			hx-get={ "/objective/" + slug }
-			hx-trigger="load delay:1700ms, click"
-			hx-target="#objective-page"
-			hx-select="#objective-page"
-			hx-swap="outerHTML"
-		>
-			@icon("check", templ.Attributes{"class": "w-6 h-6 shrink-0"})
-			<span class="grow text-left">Got it. Here is what you found.</span>
-			<i aria-hidden="true"></i>
-		</button>
+// objectiveFooter holds the page's way out. It is a live region because a
+// finished proof swaps Carry on into it, and that change should be heard.
+templ objectiveFooter(content templ.Component) {
+	<div id="objective-footer" class="mt-auto pt-2" aria-live="polite">
+		@content
 	</div>
+}
+
+templ backToQuest() {
+	<a href="/objectives" hx-boost="true" class="q-back">
+		@icon("compass", templ.Attributes{"class": "w-5 h-5"})
+		Back to the quest
+	</a>
+}
+
+// ProofDone swaps the filling button into a finished proof's footer, in place
+// of the plain way back. With a reveal it reads "Carry on" and leads there.
+// Without one it goes back to the quest, since the reveal would be an empty
+// page.
+templ ProofDone(slug string, hasReveal bool) {
+	<div id="objective-footer" class="mt-auto pt-2" aria-live="polite" hx-swap-oob="true">
+		if hasReveal {
+			@carryOn(slug, false)
+		} else {
+			@carryOn("", false)
+		}
+	</div>
+}
+
+// carryOn moves the player on: "Carry on" to the reveal named by revealSlug,
+// or "Back to the quest", which shows the finish page when the run is done. Once the button
+// clears the dock, so the player has reached it, it fills from left to right
+// and then goes. A tap goes at once. Scrolling back up, touching or clicking
+// the page, moving focus, playing media or leaving the page means the player
+// isn't done, so the button
+// turns solid and waits for a tap. It is solid from the start while the page
+// still asks something of the player, and with reduced motion.
+templ carryOn(revealSlug string, waiting bool) {
+	<div class="text-center">
+		if revealSlug != "" {
+			<a
+				href={ templ.SafeURL("/objective/" + revealSlug) }
+				hx-get={ "/objective/" + revealSlug }
+				hx-target="#objective-page"
+				hx-select="#objective-page"
+				hx-swap="outerHTML show:window:top"
+				class="btn q-carry"
+				data-carry
+				data-carry-auto={ fmt.Sprint(!waiting) }
+			>
+				@carryOnLabel(true)
+			</a>
+		} else {
+			<a href="/objectives" hx-boost="true" class="btn q-carry" data-carry data-carry-auto={ fmt.Sprint(!waiting) }>
+				@carryOnLabel(false)
+			</a>
+		}
+	</div>
+	<script>
+		(function () {
+			var button = document.currentScript.previousElementSibling.querySelector('[data-carry]');
+			if (button.dataset.carryAuto !== 'true' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				button.classList.add('is-full');
+				return;
+			}
+			// After the page has parsed, so the dock is there to measure.
+			if (document.readyState === 'loading') {
+				document.addEventListener('DOMContentLoaded', setup);
+			} else {
+				setup();
+			}
+			function setup() {
+				// A moment on screen first, so the fill never starts the instant
+				// the page or the button arrives.
+				var settled = false, seen = false, seenOnce = false, stopped = false;
+				var lastY = window.scrollY;
+				setTimeout(function () { settled = true; update(); }, 1500);
+				function update() {
+					button.classList.toggle('is-filling', settled && seen && !stopped);
+				}
+				var dock = document.querySelector('.dock');
+				var inset = dock ? dock.offsetHeight : 0;
+				var watch = new IntersectionObserver(function (entries) {
+					// Wholly in view, not a sliver.
+					seen = entries[0].intersectionRatio >= 0.99;
+					if (seen) seenOnce = true;
+					update();
+				}, { rootMargin: '0px 0px -' + inset + 'px 0px', threshold: [0, 0.99, 1] });
+				watch.observe(button);
+				// Only a real move up counts: an image loading late can push the
+				// button out of view without the player doing anything.
+				function onScroll() {
+					var y = window.scrollY;
+					if (seenOnce && y < lastY - 4) halt();
+					lastY = y;
+				}
+				// Mouse or touch: either means the player is still on the page.
+				function onPointer(e) {
+					if (seenOnce && !button.contains(e.target)) halt();
+				}
+				// A locked phone or another app would otherwise come back to a
+				// page that moves on at once, unread.
+				function onHidden() {
+					if (document.hidden) halt();
+				}
+				function onFocus(e) {
+					if (!button.contains(e.target)) halt();
+				}
+				function onKey(e) {
+					if (e.key === 'Tab') halt();
+				}
+				window.addEventListener('scroll', onScroll, { passive: true });
+				document.addEventListener('pointerdown', onPointer);
+				document.addEventListener('visibilitychange', onHidden);
+				document.addEventListener('focusin', onFocus);
+				document.addEventListener('keydown', onKey);
+				document.addEventListener('play', halt, true);
+				function halt() {
+					if (stopped) return;
+					stopped = true;
+					watch.disconnect();
+					window.removeEventListener('scroll', onScroll);
+					document.removeEventListener('pointerdown', onPointer);
+					document.removeEventListener('visibilitychange', onHidden);
+					document.removeEventListener('focusin', onFocus);
+					document.removeEventListener('keydown', onKey);
+					document.removeEventListener('play', halt, true);
+					button.classList.add('is-full');
+					update();
+				}
+				button.querySelector('.q-carry-fill').addEventListener('animationend', function () {
+					if (button.isConnected && button.classList.contains('is-filling')) {
+						halt();
+						button.click();
+					}
+				});
+			}
+		})();
+	</script>
+}
+
+// carryOnPreview is the button as the editor's phone shows it: solid, since
+// the preview has no fill, and inert, since the preview goes nowhere.
+templ carryOnPreview(toReveal bool) {
+	<span class="btn q-carry is-full" data-carry-preview>
+		@carryOnLabel(toReveal)
+	</span>
+}
+
+// carryOnLabel names where the button goes: on to the reveal, or back to the
+// quest, with the arrow pointing the same way.
+templ carryOnLabel(toReveal bool) {
+	@carryOnWords(toReveal)
+	<!-- The same label again in the fill's colours, so the words read on
+	both sides of its edge. -->
+	<span class="q-carry-fill" aria-hidden="true">
+		@carryOnWords(toReveal)
+	</span>
+}
+
+templ carryOnWords(toReveal bool) {
+	if toReveal {
+		Carry on
+		@icon("arrow-right", templ.Attributes{"class": "w-5 h-5"})
+	} else {
+		@icon("arrow-left", templ.Attributes{"class": "w-5 h-5"})
+		Back to the quest
+	}
+}
+
+// showsTitle reports whether the page draws its plain title. A page that
+// opens with a header doesn't, and neither does an empty page in the editor's
+// preview, which players never land on.
+func showsTitle(data ObjectiveViewData) bool {
+	if data.Preview && len(data.Blocks) == 0 {
+		return false
+	}
+	return openingHeader(data) == ""
+}
+
+// openingHeader returns the id of the header that names the page in place of
+// its plain title: the first block players see, if it is a header with a
+// title. An icon alone names nothing, so the title stays.
+func openingHeader(data ObjectiveViewData) string {
+	for _, block := range data.Blocks {
+		if data.Hidden[block.GetID()] && !data.Preview {
+			continue
+		}
+		header, ok := block.(*blocks.HeaderBlock)
+		if ok && strings.TrimSpace(header.TitleText) != "" {
+			return block.GetID()
+		}
+		return ""
+	}
+	return ""
+}
+
+// revealWaiting reports whether the reveal still asks something of the player
+// that they haven't done, so carrying on by itself would skip it. A video
+// counts: a tap inside it never reaches the page, so playing it can't stop
+// the fill.
+func revealWaiting(data ObjectiveViewData) bool {
+	for _, block := range data.Blocks {
+		if data.Hidden[block.GetID()] {
+			continue
+		}
+		if block.GetType() == "youtube" {
+			return true
+		}
+		if !block.RequiresValidation() {
+			continue
+		}
+		if state, ok := data.States[block.GetID()]; !ok || state == nil || !state.IsComplete() {
+			return true
+		}
+	}
+	return false
 }
 
 func ObjectiveChrome(team models.Run) AppChrome {
@@ -85,13 +293,29 @@ func ObjectiveChrome(team models.Run) AppChrome {
 }
 
 templ ObjectiveZoneUpdate(data ObjectiveViewData) {
-	<div id="objective-zone" class="q-dim flex flex-col gap-8" data-block-list hx-swap-oob="true">
+	<div id="objective-zone" class="flex flex-col gap-8" data-block-list hx-swap-oob="true">
 		@objectiveZoneContents(data)
 	</div>
 }
 
+// objectiveZoneContents draws the page's blocks. When a proof opens with a
+// header, the description follows that header, since it often holds the
+// directions players need.
 templ objectiveZoneContents(data ObjectiveViewData) {
+	{{ descAfter := descriptionAfter(data) }}
 	for _, block := range data.Blocks {
 		@PlayerBlockSlot(data.Settings, block, data.States[block.GetID()], data.Hidden[block.GetID()], data.Preview)
+		if block.GetID() == descAfter {
+			<p class="q-desc text-lg q-soft text-pretty">{ data.Description }</p>
+		}
 	}
+}
+
+// descriptionAfter names the block the description follows, or "" when it
+// stays under the plain title.
+func descriptionAfter(data ObjectiveViewData) string {
+	if data.Zone == game.ContextObjectiveReveal || data.Description == "" {
+		return ""
+	}
+	return openingHeader(data)
 }

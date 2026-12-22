@@ -247,7 +247,12 @@ func (h *PlayerHandler) renderObjectiveZoneSwapIfProofJustCompleted(
 		return false
 	}
 
-	pending, err := h.checkInService.IsObjectiveContextPending(r.Context(), team, block.GetOwnerID(), blocks.ContextObjectiveProof)
+	pending, err := h.checkInService.IsObjectiveContextPending(
+		r.Context(),
+		team,
+		block.GetOwnerID(),
+		blocks.ContextObjectiveProof,
+	)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "validateBlock: checking proof completion", "error", err.Error())
 		return false
@@ -269,35 +274,60 @@ func (h *PlayerHandler) renderObjectiveZoneSwapIfProofJustCompleted(
 		return false
 	}
 
-	if err := h.checkInService.CompleteObjectiveContext(r.Context(), team, block.GetOwnerID(), blocks.ContextObjectiveReveal); err != nil {
+	err = h.checkInService.CompleteObjectiveContext(
+		r.Context(),
+		team,
+		block.GetOwnerID(),
+		blocks.ContextObjectiveReveal,
+	)
+	if err != nil {
 		h.logger.ErrorContext(r.Context(), "validateBlock: completing reveal context", "error", err.Error())
 		return false
 	}
 
-	// A preview has nobody to surprise, so it takes the reveal at once.
-	if isPreview(r.Context()) {
-		revealBlocks, revealStates, err := h.blockService.FindByOwnerIDAndRunCodeWithStateAndContext(
-			r.Context(), block.GetOwnerID(), team.Code, team.QuestID, blocks.ContextObjectiveReveal,
-		)
-		if err != nil {
-			h.logger.ErrorContext(r.Context(), "validateBlock: loading reveal blocks", "error", err.Error())
+	revealBlocks, revealStates, err := h.blockService.FindByOwnerIDAndRunCodeWithStateAndContext(
+		r.Context(), block.GetOwnerID(), team.Code, team.QuestID, blocks.ContextObjectiveReveal,
+	)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "validateBlock: loading reveal blocks", "error", err.Error())
+		if isPreview(r.Context()) {
 			return false
 		}
+		// The reveal is already complete, so players still get the way to it.
+		// The reveal page shows whatever it holds, even if that is nothing.
+		if err := playerTemplates.ProofDone(objective.Slug, true).Render(r.Context(), w); err != nil {
+			h.logger.ErrorContext(r.Context(), "validateBlock: rendering carry on", "error", err.Error())
+		}
+		return true
+	}
+	hidden := h.hiddenBlocks(r.Context(), team, revealBlocks)
+
+	// A preview has nobody to surprise, so it takes the reveal at once.
+	if isPreview(r.Context()) {
 		data := playerTemplates.ObjectiveViewData{
 			Settings: team.Quest.Settings,
 			Zone:     blocks.ContextObjectiveReveal,
 			Blocks:   revealBlocks,
 			States:   revealStates,
-			Hidden:   h.hiddenBlocks(r.Context(), team, revealBlocks),
+			Hidden:   hidden,
 		}
 		if err := playerTemplates.ObjectiveZoneUpdate(data).Render(r.Context(), w); err != nil {
 			h.logger.ErrorContext(r.Context(), "validateBlock: rendering reveal zone", "error", err.Error())
 		}
 		return true
 	}
-	// Already complete, so leaving before the toast fires loses nothing.
-	if err := playerTemplates.RevealToast(objective.Slug).Render(r.Context(), w); err != nil {
-		h.logger.ErrorContext(r.Context(), "validateBlock: rendering reveal toast", "error", err.Error())
+	// Already complete, so leaving before Carry on fills loses nothing.
+	// A reveal with nothing showing would be an empty page, so Carry on goes
+	// straight back to the quest instead.
+	showsSomething := false
+	for _, rb := range revealBlocks {
+		if !hidden[rb.GetID()] {
+			showsSomething = true
+			break
+		}
+	}
+	if err := playerTemplates.ProofDone(objective.Slug, showsSomething).Render(r.Context(), w); err != nil {
+		h.logger.ErrorContext(r.Context(), "validateBlock: rendering carry on", "error", err.Error())
 	}
 	return true
 }
