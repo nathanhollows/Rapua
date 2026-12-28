@@ -99,6 +99,10 @@ func (s *QuestService) CreateQuest(
 		return nil, fmt.Errorf("creating default finish blocks: %w", err)
 	}
 
+	if err := repositories.CopyToPublishedTx(ctx, tx, instance.ID); err != nil {
+		return nil, err
+	}
+
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("committing transaction: %w", err)
 	}

@@ -91,6 +91,9 @@ type Service struct {
 	locks sync.Map
 
 	stackGap time.Duration
+
+	// afterStore runs under the quest's lock once an entry is saved.
+	afterStore func(ctx context.Context, questID, userID string)
 }
 
 type DocumentExporter interface {
@@ -113,6 +116,11 @@ func NewService(
 		editRepo: editRepo, export: export, importer: importer, transactor: transactor,
 		logger: logger, stackGap: defaultStackGap,
 	}
+}
+
+// OnRecorded sets what runs after each entry is saved, while the quest is still locked.
+func (s *Service) OnRecorded(after func(ctx context.Context, questID, userID string)) {
+	s.afterStore = after
 }
 
 // Lock is separate from EnsureBaseline and Record so one request can hold it
@@ -251,6 +259,9 @@ func (s *Service) store(
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("history: committing: %w", err)
+	}
+	if s.afterStore != nil {
+		s.afterStore(ctx, questID, userID)
 	}
 	return edit, nil
 }

@@ -281,6 +281,10 @@ func (s *DuplicationService) duplicateInstance(
 		return nil, err
 	}
 
+	if err := repositories.CopyToPublishedTx(ctx, tx, newInstance.ID); err != nil {
+		return nil, err
+	}
+
 	return newInstance, nil
 }
 

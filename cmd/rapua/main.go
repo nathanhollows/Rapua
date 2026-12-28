@@ -175,6 +175,12 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo, trashedStateRepo,
 	)
 	historyService := history.NewService(questEditRepo, exportService, importService, transactor, logger)
+	publishService := services.NewPublishService(
+		repositories.NewPublishedQuestRepository(dbc), instanceRepo, exportService,
+		transactor, historyService.Lock, logger,
+	)
+	historyService.OnRecorded(publishService.AfterEdit)
+	gameScheduleService.BeforeChange(publishService.PublishIfNotOpen)
 
 	historyConsolidationService := history.NewConsolidationService(
 		questEditRepo, runEventRepo, transactor, historyService, logger,

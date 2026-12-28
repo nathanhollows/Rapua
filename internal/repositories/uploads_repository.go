@@ -103,6 +103,7 @@ func (r *UploadsRepository) GetOrphanedUploads(ctx context.Context) ([]*models.U
 		Model(&uploads).
 		Where("block_id IS NOT NULL").
 		Where("block_id NOT IN (SELECT id FROM blocks)").
+		Where("block_id NOT IN (SELECT id FROM published_blocks)").
 		Where("run_code IS NULL OR run_code = ''").
 		Where("id NOT IN (SELECT json_extract(data, '$.id') FROM trashed_state WHERE kind = ?)",
 			models.TrashedUploadLink).

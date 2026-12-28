@@ -335,6 +335,10 @@ func (s *ImportService) importCreate(
 	}
 	stats.Blocks += startCount + finishCount
 
+	if err := repositories.CopyToPublishedTx(ctx, tx, newInstance.ID); err != nil {
+		return nil, err
+	}
+
 	return &createResult{QuestID: newInstance.ID, Created: stats}, nil
 }
 

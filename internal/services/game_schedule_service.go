@@ -21,6 +21,20 @@ var (
 
 type GameScheduleService struct {
 	instanceRepo repositories.QuestRepository
+	beforeChange func(ctx context.Context, questID, userID string)
+}
+
+// BeforeChange sets what runs before a schedule changes, while the quest still
+// has its old times.
+func (s *GameScheduleService) BeforeChange(before func(ctx context.Context, questID, userID string)) {
+	s.beforeChange = before
+}
+
+// publishWaiting brings players up to date before a quest opens to them.
+func (s *GameScheduleService) publishWaiting(ctx context.Context, instance *models.Quest) {
+	if s.beforeChange != nil {
+		s.beforeChange(ctx, instance.ID, instance.UserID)
+	}
 }
 
 func NewGameScheduleService(instanceRepo repositories.QuestRepository) *GameScheduleService {
@@ -38,6 +52,7 @@ func (s *GameScheduleService) Stop(ctx context.Context, instance *models.Quest) 
 }
 
 func (s *GameScheduleService) SetStartTime(ctx context.Context, instance *models.Quest, start time.Time) error {
+	s.publishWaiting(ctx, instance)
 	if instance.GetStatus() == models.Active {
 		return ErrGameAlreadyActive
 	}
@@ -55,6 +70,7 @@ func (s *GameScheduleService) SetStartTime(ctx context.Context, instance *models
 }
 
 func (s *GameScheduleService) SetEndTime(ctx context.Context, instance *models.Quest, end time.Time) error {
+	s.publishWaiting(ctx, instance)
 	if instance.GetStatus() == models.Closed {
 		return ErrGameAlreadyClosed
 	}
@@ -77,6 +93,7 @@ func (s *GameScheduleService) ScheduleGame(
 	start time.Time,
 	endTime time.Time,
 ) error {
+	s.publishWaiting(ctx, instance)
 	if !endTime.IsZero() && start.After(endTime) {
 		return ErrStartAfterEnd
 	}
