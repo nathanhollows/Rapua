@@ -478,7 +478,7 @@ func TestHistoryRoutes_ADeletionComesBackWithAPreview(t *testing.T) {
 	assert.NotContains(t, body, "not available")
 }
 
-// birdRun gives a delete some run progress to cascade away.
+// birdRun gives a delete some run progress to leave behind.
 type birdRun struct {
 	objectiveID string
 	blockIDs    []string
@@ -526,8 +526,6 @@ func (h *historyRig) seedBirdRun() birdRun {
 
 type held struct{ states, completions, finishes int }
 
-func (h held) total() int { return h.states + h.completions + h.finishes }
-
 func (h *historyRig) progress(bird birdRun) held {
 	h.t.Helper()
 	ctx := context.Background()
@@ -557,7 +555,7 @@ func TestHistoryRoutes_UndoingADeletionRestoresIdsAndTheTeamsProgress(t *testing
 	h := newHistoryRig(t)
 	bird := h.seedBirdRun()
 	h.request(http.MethodDelete, "/admin/objective/"+h.birdSlug(), nil)
-	require.Zero(t, h.progress(bird).total(), "the delete cascades it away")
+	assert.Equal(t, held{states: 2, completions: 1, finishes: 1}, h.progress(bird), "the team keeps what it did")
 
 	rec := h.undo(h.newestRow())
 
@@ -571,7 +569,7 @@ func TestHistoryRoutes_UndoingADeletionRestoresIdsAndTheTeamsProgress(t *testing
 	assert.JSONEq(t, `{"answer":"parrot"}`, string(kept.PlayerData))
 	left, err := h.dbc.NewSelect().Model((*models.TrashedState)(nil)).Count(context.Background())
 	require.NoError(t, err)
-	assert.Zero(t, left, "what was set aside is given back and forgotten")
+	assert.Zero(t, left, "nothing is left set aside")
 }
 
 func TestHistoryRoutes_ADeletionCanBeUndoneAndRedoneRepeatedly(t *testing.T) {
@@ -583,7 +581,7 @@ func TestHistoryRoutes_ADeletionCanBeUndoneAndRedoneRepeatedly(t *testing.T) {
 		require.Equal(t, http.StatusNoContent, h.undo(h.newestAct()).Code)
 		require.Equal(t, 2, h.progress(bird).states, "undone")
 		require.Equal(t, http.StatusNoContent, h.undo(h.newestAct()).Code)
-		require.Zero(t, h.progress(bird).states, "redone")
+		require.Equal(t, 2, h.progress(bird).states, "redone")
 	}
 }
 
@@ -599,7 +597,7 @@ func TestHistoryRoutes_AnUndoDoesNotRaiseATeamThatWasRemoved(t *testing.T) {
 
 	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 	assert.Equal(t, bird.blockIDs, h.blockIDsOf(bird.objectiveID))
-	assert.Zero(t, h.progress(bird).total())
+	assert.Equal(t, held{}, h.progress(bird))
 }
 
 func TestHistoryRoutes_UndoingABlockDeletionRestoresItsIdAndAnswers(t *testing.T) {

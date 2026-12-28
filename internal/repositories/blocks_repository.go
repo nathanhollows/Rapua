@@ -55,18 +55,10 @@ type BlockRepository interface {
 	// Update updates an existing block
 	Update(ctx context.Context, block blocks.Block) (blocks.Block, error)
 
-	// Delete deletes a block by its ID. Cascade handles block states.
-	// Callers must delete any upload records for this block before calling.
+	// Delete deletes a block by its ID. Block states and uploads are left in place.
 	Delete(ctx context.Context, tx *bun.Tx, blockID string) error
-	// DeleteByOwnerIDPreservingStates deletes all blocks for an owner and returns
-	// the player states for blocks whose IDs appear in preserveIDs. The caller
-	// must re-insert the returned states after recreating those blocks.
-	DeleteByOwnerIDPreservingStates(
-		ctx context.Context,
-		tx *bun.Tx,
-		ownerID string,
-		preserveIDs []string,
-	) ([]*models.RunBlockState, error)
+	// DeleteByOwnerID deletes all of an owner's blocks, leaving block states and uploads.
+	DeleteByOwnerID(ctx context.Context, tx *bun.Tx, ownerID string) error
 
 	// Reorder reorders the blocks for a specific location
 	Reorder(ctx context.Context, blockIDs []string) error
@@ -469,35 +461,12 @@ func (r *blockRepository) Delete(ctx context.Context, tx *bun.Tx, blockID string
 	return err
 }
 
-// DeleteByOwnerIDPreservingStates deletes all blocks for an owner.
-// Player states for blocks in preserveIDs are saved and returned so the caller
-// can re-insert them after recreating those blocks with the same IDs.
-// Cascade handles states for all other blocks.
-func (r *blockRepository) DeleteByOwnerIDPreservingStates(
-	ctx context.Context,
-	tx *bun.Tx,
-	ownerID string,
-	preserveIDs []string,
-) ([]*models.RunBlockState, error) {
-	// Save states for blocks that will be recreated with the same IDs.
-	// Cascade will wipe them when the blocks are deleted; the caller re-inserts them.
-	var savedStates []*models.RunBlockState
-	if len(preserveIDs) > 0 {
-		err := tx.NewSelect().
-			Model(&savedStates).
-			Where("block_id IN (?)", bun.In(preserveIDs)).
-			Scan(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("saving preserved states: %w", err)
-		}
+// DeleteByOwnerID deletes all of an owner's blocks.
+func (r *blockRepository) DeleteByOwnerID(ctx context.Context, tx *bun.Tx, ownerID string) error {
+	if _, err := tx.NewDelete().Model(&models.Block{}).Where("owner_id = ?", ownerID).Exec(ctx); err != nil {
+		return fmt.Errorf("deleting blocks for owner %s: %w", ownerID, err)
 	}
-
-	// Delete all blocks — cascade handles states for all of them
-	_, err := tx.NewDelete().Model(&models.Block{}).Where("owner_id = ?", ownerID).Exec(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("deleting blocks for owner %s: %w", ownerID, err)
-	}
-	return savedStates, nil
+	return nil
 }
 
 func (r *blockRepository) CreateMany(

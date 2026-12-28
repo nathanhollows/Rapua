@@ -8,6 +8,12 @@ tag_until: 2027-01-14
 
 # Changelog
 
+## 8.6.0 (2026-12-29)
+
+### Changed
+- Teams now keep their points and answers when a block or objective is deleted. Undo the delete and their progress shows up again.
+- Misc code refactors to how blocks are deleted, for readability and consistency.
+
 ## 8.5.0 (2026-12-29)
 
 ### Added

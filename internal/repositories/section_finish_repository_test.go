@@ -80,9 +80,8 @@ func TestSectionFinishRepository_FindFinishedObjectiveIDs_NoneRecorded(t *testin
 	assert.Empty(t, ids)
 }
 
-// Rows hang off both a run and an objective, so removing either must not leave
-// the log pointing at something gone.
-func TestSectionFinishRepository_CascadesWithTheObjective(t *testing.T) {
+// A team's record is its own: editing the quest must not rewrite it.
+func TestSectionFinishRepository_OutlivesTheObjective(t *testing.T) {
 	dbc, cleanup := setupDB(t)
 	defer cleanup()
 	ctx := context.Background()
@@ -100,5 +99,5 @@ func TestSectionFinishRepository_CascadesWithTheObjective(t *testing.T) {
 
 	ids, err := repo.FindFinishedObjectiveIDs(ctx, runCode)
 	require.NoError(t, err)
-	assert.Empty(t, ids)
+	assert.Equal(t, []string{section.ID}, ids)
 }

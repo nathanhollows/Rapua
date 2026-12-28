@@ -226,7 +226,7 @@ func TestUndoing_AnAdditionTakesItAway(t *testing.T) {
 	}
 }
 
-// The import deletes by a separate path from the delete button, so it must stash
+// The import deletes by a separate path from the delete button, so it must keep
 // progress too.
 func TestUndoing_ADeletionMadeByASaveGivesBackTheTeamsProgress(t *testing.T) {
 	h, cleanup := newHistoryHarness(t)
@@ -247,9 +247,9 @@ func TestUndoing_ADeletionMadeByASaveGivesBackTheTeamsProgress(t *testing.T) {
 	}).Exec(ctx)
 	require.NoError(t, err)
 	h.request(h.userID, func(doc *game.GameDoc) { doc.Structure.Children = nil })
-	gone, err := h.dbc.NewSelect().Model((*models.RunBlockState)(nil)).Count(ctx)
+	kept, err := h.dbc.NewSelect().Model((*models.RunBlockState)(nil)).Count(ctx)
 	require.NoError(t, err)
-	require.Zero(t, gone)
+	require.Equal(t, 1, kept, "removing content leaves what a team did")
 
 	_, err = h.history.Undo(ctx, h.questID, h.userID, newestRow(t, h).ID)
 

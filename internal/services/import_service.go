@@ -568,14 +568,14 @@ func (s *ImportService) deleteOrphans(ctx context.Context, tx *bun.Tx, state *re
 			}
 		}
 	}
-	if err := s.trashedRepo.StashRunStateTx(ctx, tx, objectiveIDs, blockIDs); err != nil {
+	if err := s.trashedRepo.StashUploadLinksTx(ctx, tx, blockIDs); err != nil {
 		return err
 	}
 
 	for _, objID := range objectiveIDs {
 		obj := state.objByID[objID]
 		// blocks.owner_id has no FK, so the row delete below would not cascade.
-		if _, err := s.blockRepo.DeleteByOwnerIDPreservingStates(ctx, tx, objID, nil); err != nil {
+		if err := s.blockRepo.DeleteByOwnerID(ctx, tx, objID); err != nil {
 			return fmt.Errorf("delete blocks for orphan objective %q: %w", obj.Slug, err)
 		}
 		if err := s.objectiveRepo.Delete(ctx, tx, objID); err != nil {
@@ -847,7 +847,7 @@ func (s *ImportService) deleteDroppedBlocks(ctx context.Context, tx *bun.Tx, sta
 			}
 		}
 	}
-	if err := s.trashedRepo.StashRunStateTx(ctx, tx, nil, dropped); err != nil {
+	if err := s.trashedRepo.StashUploadLinksTx(ctx, tx, dropped); err != nil {
 		return err
 	}
 	for _, id := range dropped {

@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	version    = "v8.5.0"
+	version    = "v8.6.0"
 	uploadsDir = "static/uploads/"
 )
 
