@@ -92,8 +92,7 @@ func (b *PincodeBlock) ValidatePlayerInput(state PlayerState, input map[string][
 		return state, errors.New("pincode is a required field")
 	}
 
-	// One box per digit posts one value each, in order; a single field posts one.
-	pincodeGuess := strings.Join(input["pincode"], "")
+	pincodeGuess := pincodeFrom(input)
 	if pincodeGuess == "" {
 		return state, errors.New("pincode cannot be empty")
 	}
@@ -135,12 +134,18 @@ func (b *PincodeBlock) ValidatePlayerInput(state PlayerState, input map[string][
 	return state, nil
 }
 
+// pincodeFrom reads the whole guess: one box per digit posts one value each, in
+// order, and a single field posts one.
+func pincodeFrom(input map[string][]string) string {
+	return strings.Join(input["pincode"], "")
+}
+
 // Submission returns the guess when it was wrong.
 func (b *PincodeBlock) Submission(input map[string][]string, state PlayerState) json.RawMessage {
 	if state.IsComplete() {
 		return nil
 	}
-	return marshalSubmission(map[string]string{"pincode": reportText(input["pincode"][0])})
+	return marshalSubmission(map[string]string{"pincode": reportText(pincodeFrom(input))})
 }
 
 // ValidateBlockDoc implements game.BlockDocValidator.

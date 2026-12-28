@@ -38,6 +38,15 @@ func TestSubmission_Pincode(t *testing.T) {
 	assert.Nil(t, block.Submission(right, state))
 }
 
+func TestSubmission_PincodeKeepsEveryBox(t *testing.T) {
+	block := &blocks.PincodeBlock{Pincode: "1234"}
+
+	wrong := map[string][]string{"pincode": {"4", "3", "2", "1"}}
+	state, err := block.ValidatePlayerInput(&blocks.MockPlayerState{}, wrong)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"pincode":"4321"}`, string(block.Submission(wrong, state)))
+}
+
 func TestSubmission_ScanReadsTheRequest(t *testing.T) {
 	block := &blocks.ScanBlock{
 		Codes:       []blocks.ScanCode{{Value: "right"}},
