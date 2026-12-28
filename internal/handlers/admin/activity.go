@@ -27,7 +27,7 @@ func (h *Handler) Activity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c := templates.ActivityTracker(user.CurrentQuest, summaries)
+	c := templates.ActivityTracker(user.CurrentQuest, summaries, user.FreeCredits+user.PaidCredits)
 	err = templates.Layout(c, *user, "Activity", "Activity").Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "Activity: rendering template", "error", err)

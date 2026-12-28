@@ -6,30 +6,32 @@ import (
 	"github.com/nathanhollows/Rapua/v8/internal/config"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/models"
-	"math"
 	"time"
 )
 
 templ SettingsCreditUsage(freeCredits, paidCredits, recurring int, topups []models.CreditAdjustments, usage []services.RunStartSummary, period string) {
-	<div class="panel stat-strip stat-strip-3">
-		<div class="stat-cell">
-			<span class="kicker">Free credits</span>
-			<b class="stat-num">{ fmt.Sprint(freeCredits) }</b>
-			<small>Refreshed monthly</small>
-		</div>
-		<div class="stat-cell">
-			<span class="kicker">Paid credits</span>
-			<b class="stat-num">{ fmt.Sprint(paidCredits) }</b>
-			<div class="pt-1">
-				@CreditTopupModal()
+	<!-- Two panels, so the monthly allowance is not read as part of the balance. -->
+	<div class="grid gap-5 md:grid-cols-3">
+		<div class="panel stat-strip stat-strip-2 md:col-span-2">
+			<div class="stat-cell">
+				<span class="kicker">Free credits</span>
+				<b class="stat-num">{ fmt.Sprint(freeCredits) }</b>
+				<small>Refreshed monthly</small>
+			</div>
+			<div class="stat-cell">
+				<span class="kicker">Paid credits</span>
+				<b class="stat-num">{ fmt.Sprint(paidCredits) }</b>
+				<div class="pt-1">
+					@CreditTopupModal()
+				</div>
 			</div>
 		</div>
-		<div class="stat-cell">
-			<span class="kicker">Free monthly credits</span>
-			<b class="stat-num">{ fmt.Sprint(recurring) }</b>
-			<small>
-				Tops up in { fmt.Sprint(math.Round(time.Date(time.Now().Year(), time.Now().Month()+1, 1, 0, 0, 0, 0, time.Local).Sub(time.Now()).Hours() / 24)) } days
-			</small>
+		<div class="panel stat-strip stat-strip-1">
+			<div class="stat-cell">
+				<span class="kicker">Next monthly refill</span>
+				<b class="stat-num">{ counted(daysToRefill(time.Now()), "day") }</b>
+				<small>Your free credits then reset to { fmt.Sprint(recurring) }.</small>
+			</div>
 		</div>
 	</div>
 	<div class="panel p-8">

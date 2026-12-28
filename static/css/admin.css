@@ -4246,6 +4246,9 @@
   .-mr-2 {
     margin-right: calc(var(--spacing) * -2);
   }
+  .mr-1 {
+    margin-right: var(--spacing);
+  }
   .mr-2 {
     margin-right: calc(var(--spacing) * 2);
   }
@@ -4832,6 +4835,9 @@
   }
   .grow {
     flex-grow: 1;
+  }
+  .basis-0 {
+    flex-basis: 0px;
   }
   .basis-full {
     flex-basis: 100%;
@@ -5584,6 +5590,9 @@
   .text-start {
     text-align: start;
   }
+  .align-text-bottom {
+    vertical-align: text-bottom;
+  }
   .font-mono {
     font-family: var(--font-mono);
   }
@@ -6220,6 +6229,9 @@
     display: flex;
   }
   @media (width >= 40rem) {
+    .sm\:order-none {
+      order: 0;
+    }
     .sm\:mx-auto {
       margin-inline: auto;
     }
@@ -6258,6 +6270,9 @@
     .sm\:w-1\/2 {
       width: calc(1 / 2 * 100%);
     }
+    .sm\:w-24 {
+      width: calc(var(--spacing) * 24);
+    }
     .sm\:w-96 {
       width: calc(var(--spacing) * 96);
     }
@@ -6269,6 +6284,9 @@
     }
     .sm\:max-w-sm {
       max-width: var(--container-sm);
+    }
+    .sm\:shrink-0 {
+      flex-shrink: 0;
     }
     .sm\:columns-2 {
       columns: 2;
@@ -6291,6 +6309,9 @@
     .sm\:flex-row {
       flex-direction: row;
     }
+    .sm\:flex-nowrap {
+      flex-wrap: nowrap;
+    }
     .sm\:items-end {
       align-items: flex-end;
     }
@@ -6308,6 +6329,9 @@
     }
     .md\:order-none {
       order: 0;
+    }
+    .md\:col-span-2 {
+      grid-column: span 2 / span 2;
     }
     .md\:mt-0 {
       margin-top: 0px;
@@ -6329,6 +6353,9 @@
     }
     .md\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .md\:grid-cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .md\:grid-cols-\[1fr_auto_1fr\] {
       grid-template-columns: 1fr auto 1fr;
@@ -10434,6 +10461,9 @@ li.nest-target > .objective-row::after {
 .stat-strip-3 {
   grid-template-columns: repeat(3, 1fr);
 }
+.stat-strip.stat-strip-1 {
+  grid-template-columns: 1fr;
+}
 @media (max-width: 760px) {
   .stat-strip-3 {
     grid-template-columns: 1fr;
@@ -10572,6 +10602,21 @@ li.nest-target > .objective-row::after {
 .game-cdw {
   display: grid;
   gap: .3rem;
+}
+@media (min-width: 761px) {
+  .game-cdw {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+  }
+  .game-cdw .kicker {
+    max-width: 3.5rem;
+    line-height: 1.35;
+    text-align: right;
+  }
+  .game-cdw .game-cd span {
+    min-width: 3rem;
+  }
 }
 .game-cd {
   display: flex;
@@ -10720,6 +10765,7 @@ li.nest-target > .objective-row::after {
 }
 .run-row {
   isolation: isolate;
+  min-width: 0;
 }
 .list-row:focus-within {
   z-index: 2;
@@ -10773,6 +10819,9 @@ li.nest-target > .objective-row::after {
 .when-empty:not(:only-child) {
   display: none;
 }
+.runs-grid > * {
+  min-width: 0;
+}
 .runs-grid:has(.run-unused) .wh-none, .runs-grid:not(:has(.run-unused)) .wh-codes {
   display: none;
 }
@@ -10787,6 +10836,7 @@ li.nest-target > .objective-row::after {
   background: var(--color-base-100);
   font: 700 .875rem ui-monospace, monospace;
   letter-spacing: .06em;
+  white-space: nowrap;
 }
 :root .join .btn.btn-active, :root .join .btn:checked, :root .filter .btn:checked {
   --btn-bg: var(--color-base-content);

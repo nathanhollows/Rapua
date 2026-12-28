@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 )
@@ -103,36 +102,11 @@ func (s *OrphanedUploadsCleanupService) CleanupOrphanedUploads(ctx context.Conte
 // deleteUploadFile deletes a single file from the filesystem using its URL/path.
 // Returns true if file was successfully deleted, false otherwise.
 func (s *OrphanedUploadsCleanupService) deleteUploadFile(ctx context.Context, urlOrPath string) bool {
-	// Parse the URL to get the filesystem path
-	// Expected formats:
-	//   - /static/uploads/YYYY/MM/DD/filename.ext (relative)
-	//   - http://domain/static/uploads/YYYY/MM/DD/filename.ext (absolute)
-
-	// Strip domain if present (convert absolute URL to path)
-	path := urlOrPath
-	if strings.HasPrefix(urlOrPath, "http://") || strings.HasPrefix(urlOrPath, "https://") {
-		// Extract path from URL (everything after domain)
-
-		parts := strings.SplitN(urlOrPath, "/", 4)
-		//nolint:mnd // Need 4 parts to extract path after domain
-		if len(parts) >= 4 {
-			path = "/" + parts[3]
-		}
-	}
-
-	parts := strings.Split(strings.Trim(path, "/"), "/")
-
-	if len(parts) < 6 || parts[0] != "static" || parts[1] != "uploads" {
-		s.logger.WarnContext(ctx, "Unexpected upload URL format",
-			"url", urlOrPath,
-			"parsed_path", path)
+	filePath, ok := uploadFilePath(s.uploadsDir, urlOrPath)
+	if !ok {
+		s.logger.WarnContext(ctx, "Unexpected upload URL format", "url", urlOrPath)
 		return false
 	}
-
-	// Extract date path: YYYY/MM/DD
-	datePath := filepath.Join(parts[2], parts[3], parts[4])
-	filename := filepath.Base(path)
-	filePath := filepath.Join(s.uploadsDir, datePath, filename)
 
 	// Delete the file
 	if err := os.Remove(filePath); err != nil {

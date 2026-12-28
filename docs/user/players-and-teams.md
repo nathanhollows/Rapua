@@ -62,6 +62,23 @@ Delete a team from the run's own page, or several at once from the [Teams](/admi
 
 A run cannot be cleared and reused. Codes are cheap: after a [trial run](/docs/user/phases-of-game-setup#3-testing), delete the test teams and add a fresh set for the live game.
 
+## Downloading data
+
+Choose **Download data** on the [Runs](/admin/runs) page to take your quest's data elsewhere. Tick what you want and it arrives as one zip file.
+
+| File | What it holds |
+|---|---|
+| `runs.csv` | One line per run: code, name, when it started and finished, points, status and progress. |
+| `events.csv` | One line per thing that happened, such as an objective opened or an answer given. The `data` column holds the details as JSON. Removed objectives keep their names if History recorded the removal. |
+| `quest.json` | The quest as it is now. |
+| `images/` | The photos and videos teams uploaded, named by run code and block. Any that can no longer be found are listed in `missing.txt`. |
+
+Times are in UTC. Nothing is anonymised, so remove names and photos yourself before sharing the files.
+
+A name or title that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, so that a spreadsheet shows it rather than running it as a formula.
+
+Deleting a run also deletes its data, so download first.
+
 ## Team roles
 
 Sometimes it's useful for teams to have specific roles or responsibilities. Here are some common roles you might consider:

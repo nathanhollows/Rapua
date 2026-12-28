@@ -12,8 +12,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/nathanhollows/Rapua/v8/internal/db"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
@@ -569,28 +567,11 @@ func (s *DeleteService) cleanupUploadFiles(ctx context.Context, uploads []*model
 
 // deleteUploadFile deletes a single file from the filesystem using its URL/path.
 func (s *DeleteService) deleteUploadFile(ctx context.Context, urlOrPath string) {
-	path := urlOrPath
-	if strings.HasPrefix(urlOrPath, "http://") || strings.HasPrefix(urlOrPath, "https://") {
-		parts := strings.SplitN(urlOrPath, "/", 4)
-		//nolint:mnd // Need 4 parts to extract path after domain
-		if len(parts) >= 4 {
-			path = "/" + parts[3]
-		}
-	}
-
-	parts := strings.Split(strings.Trim(path, "/"), "/")
-
-	if len(parts) < 6 || parts[0] != "static" || parts[1] != "uploads" {
-		s.logger.WarnContext(ctx, "unexpected upload URL format",
-			"url", urlOrPath,
-			"parsed_path", path,
-			"parts", len(parts))
+	filePath, ok := uploadFilePath(s.uploadsDir, urlOrPath)
+	if !ok {
+		s.logger.WarnContext(ctx, "unexpected upload URL format", "url", urlOrPath)
 		return
 	}
-
-	datePath := filepath.Join(parts[2], parts[3], parts[4])
-	filename := filepath.Base(path)
-	filePath := filepath.Join(s.uploadsDir, datePath, filename)
 
 	if err := os.Remove(filePath); err != nil {
 		if !os.IsNotExist(err) {

@@ -17,7 +17,7 @@ func gameQuest(start, end time.Time) models.Quest {
 }
 
 func TestGameControl_ClosedOffersStartAndSchedule(t *testing.T) {
-	html := render(t, templates.GameControl(gameQuest(time.Time{}, time.Time{})))
+	html := render(t, templates.GameControl(gameQuest(time.Time{}, time.Time{}), 100))
 
 	assert.Contains(t, html, `id="schedule-status"`)
 	assert.Contains(t, html, "The game is closed")
@@ -28,18 +28,17 @@ func TestGameControl_ClosedOffersStartAndSchedule(t *testing.T) {
 
 func TestGameControl_ScheduledCountsDownToTheStart(t *testing.T) {
 	start := time.Now().Add(48 * time.Hour)
-	html := render(t, templates.GameControl(gameQuest(start, start.Add(8*time.Hour))))
+	html := render(t, templates.GameControl(gameQuest(start, start.Add(8*time.Hour)), 100))
 
 	assert.Contains(t, html, "Opens in")
 	assert.Contains(t, html, `data-countdown="`)
 	assert.Contains(t, html, "data-starts-at")
 	assert.Contains(t, html, "Start now")
 	assert.Contains(t, html, "Edit schedule")
-	assert.Contains(t, html, "It closes at")
 }
 
 func TestGameControl_ActiveWithoutAnEndOffersStopAndSchedule(t *testing.T) {
-	html := render(t, templates.GameControl(gameQuest(time.Now().Add(-time.Hour), time.Time{})))
+	html := render(t, templates.GameControl(gameQuest(time.Now().Add(-time.Hour), time.Time{}), 100))
 
 	assert.Contains(t, html, "The game is open")
 	assert.Contains(t, html, `hx-get="/admin/schedule/stop"`)
@@ -48,7 +47,7 @@ func TestGameControl_ActiveWithoutAnEndOffersStopAndSchedule(t *testing.T) {
 }
 
 func TestGameControl_ActiveWithAnEndCountsDownToIt(t *testing.T) {
-	html := render(t, templates.GameControl(gameQuest(time.Now().Add(-time.Hour), time.Now().Add(3*time.Hour))))
+	html := render(t, templates.GameControl(gameQuest(time.Now().Add(-time.Hour), time.Now().Add(3*time.Hour)), 100))
 
 	assert.Contains(t, html, "Closes in")
 	assert.Contains(t, html, `data-countdown="`)
@@ -57,7 +56,7 @@ func TestGameControl_ActiveWithAnEndCountsDownToIt(t *testing.T) {
 
 // Saving posts the UTC fields the script fills in, into the card it replaces.
 func TestGameControl_ScheduleFormPostsIntoTheCard(t *testing.T) {
-	html := render(t, templates.GameControl(gameQuest(time.Time{}, time.Time{})))
+	html := render(t, templates.GameControl(gameQuest(time.Time{}, time.Time{}), 100))
 
 	assert.Contains(t, html, `hx-post="/admin/schedule/"`)
 	assert.Contains(t, html, `hx-target="#schedule-status"`)
@@ -115,7 +114,28 @@ func TestRecentActivity_SaysWhenThereIsNothingYet(t *testing.T) {
 }
 
 func TestGameControl_CarriesTheFlashMessage(t *testing.T) {
-	html := render(t, templates.GameControl(gameQuest(time.Time{}, time.Time{}), *flash.NewSuccess("Game started!")))
+	html := render(t, templates.GameControl(gameQuest(time.Time{}, time.Time{}), 100, *flash.NewSuccess("Game started!")))
 
 	assert.Contains(t, html, "Game started!")
+}
+
+func TestGameControl_OpenSaysWhetherCreditsWillCoverTheCodes(t *testing.T) {
+	quest := gameQuest(time.Now().Add(-time.Hour), time.Time{})
+	quest.Runs = []models.Run{{HasStarted: true}, {}, {}}
+
+	html := render(t, templates.GameControl(quest, 10))
+	assert.Contains(t, html, "1 team has started")
+	assert.Contains(t, html, "10 credits")
+	assert.NotContains(t, html, ">Get more</a>")
+
+	html = render(t, templates.GameControl(quest, 1))
+	assert.Contains(t, html, "only have 1 credit for 2 unused codes.")
+	assert.Contains(t, html, ">Get more</a>")
+
+	html = render(t, templates.GameControl(quest, 0))
+	assert.Contains(t, html, "You have no credits")
+
+	quest.Runs = nil
+	assert.Contains(t, render(t, templates.GameControl(quest, 10)), "Add runs")
+	assert.NotContains(t, render(t, templates.GameControl(gameQuest(time.Time{}, time.Time{}), 0)), "credit")
 }

@@ -55,7 +55,7 @@ templ TeamStatusBadge(status services.TeamStatus, withTooltip bool, size string)
 	}
 }
 
-templ ActivityTracker(quest models.Quest, summaries map[string]services.RunSummary) {
+templ ActivityTracker(quest models.Quest, summaries map[string]services.RunSummary, credits int) {
 	<div class="flex flex-col sm:flex-row gap-3 justify-between items-center w-full p-5">
 		<h1 class="text-4xl font-black">Activity</h1>
 		<div class="flex gap-3">
@@ -83,7 +83,7 @@ templ ActivityTracker(quest models.Quest, summaries map[string]services.RunSumma
 		</div>
 	</div>
 	<div class="px-5 mb-5">
-		@GameControl(quest)
+		@GameControl(quest, credits)
 	</div>
 	<div class="px-5 mb-5">
 		@ActivityStats(quest, summaries)
@@ -492,7 +492,7 @@ func countdownParts(target time.Time) (days, hours, minutes, seconds int) {
 }
 
 // The whole card is swapped on a state change, so every control over the state lives in it.
-templ GameControl(quest models.Quest, messages ...flash.Message) {
+templ GameControl(quest models.Quest, credits int, messages ...flash.Message) {
 	for _, msg := range messages {
 		@Toast(msg)
 	}
@@ -500,6 +500,7 @@ templ GameControl(quest models.Quest, messages ...flash.Message) {
 	{{ iconName, _, _ := questStatusLook(quest) }}
 	{{ endSet := gameEndScheduled(quest) }}
 	{{ target, countdownLabel := gameCountdown(quest) }}
+	{{ outlook := gameCredits(quest, credits) }}
 	<div
 		id="schedule-status"
 		class={ "panel game", templ.KV("game-open", status == models.Active), templ.KV("game-scheduled", status == models.Scheduled) }
@@ -514,20 +515,20 @@ templ GameControl(quest models.Quest, messages ...flash.Message) {
 				switch status {
 					case models.Active:
 						<h2>The game is open</h2>
-						if endSet {
-							<p>It closes by itself at <time datetime={ quest.EndTime.Time.UTC().Format(time.RFC3339) } data-local>{ quest.EndTime.Time.Local().Format("Mon 2 Jan, 3:04pm") }</time>.</p>
-						} else {
-							<p>Teams can start playing. It stays open until you stop it.</p>
-						}
+						<p>
+							if !endSet && !outlook.warns() {
+								The game will stay open until you close it.
+								{ " " }
+							}
+							@gameOutlook(outlook)
+						</p>
 					case models.Scheduled:
 						<h2>
 							<time datetime={ quest.StartTime.Time.UTC().Format(time.RFC3339) } data-starts-at>{ startsAt(quest) }</time>
 						</h2>
-						if endSet {
-							<p>It closes at <time datetime={ quest.EndTime.Time.UTC().Format(time.RFC3339) } data-local>{ quest.EndTime.Time.Local().Format("Mon 2 Jan, 3:04pm") }</time>. Start now to open it early.</p>
-						} else {
-							<p>Start now to open it early.</p>
-						}
+						<p>
+							@gameOutlook(outlook)
+						</p>
 					case models.Closed:
 						<h2>The game is closed</h2>
 						<p>Nobody can start a run. Start it now, or set a time.</p>
@@ -583,7 +584,7 @@ templ GameControl(quest models.Quest, messages ...flash.Message) {
 			data-end={ quest.EndTime.Format("2006-01-02 15:04") }
 		>
 			@scheduleRow("start", "Start", "Opens the game by itself.", !quest.StartTime.IsZero())
-			@scheduleRow("end", "End", "Closes it by itself.", endSet)
+			@scheduleRow("end", "End", "Closes it by itself, at 11:59pm if you leave the time empty.", endSet)
 			<input type="hidden" name="utc_start_date"/>
 			<input type="hidden" name="utc_start_time"/>
 			<input type="hidden" name="utc_end_date"/>
@@ -597,6 +598,33 @@ templ GameControl(quest models.Quest, messages ...flash.Message) {
 		</form>
 		@gameControlScript()
 	</div>
+}
+
+// Only a shortage is marked, so that it is noticed when it happens.
+templ gameOutlook(outlook creditOutlook) {
+	if outlook.credits == 0 {
+		<b>
+			@icon("triangle-alert", templ.Attributes{"class": "inline w-4 h-4 mr-1 align-text-bottom text-error"})
+			You have no credits, so new teams can't start.
+		</b>
+		{ " " }
+		<a href="/admin/settings/credits#topup" class="link">Get more</a>
+	} else if outlook.short() {
+		<b>
+			@icon("triangle-alert", templ.Attributes{"class": "inline w-4 h-4 mr-1 align-text-bottom text-warning"})
+			{ outlook.shortage() }
+		</b>
+		{ " " }
+		<a href="/admin/settings/credits#topup" class="link">Get more</a>
+	} else if outlook.unused + outlook.started == 0 {
+		Teams need a code to join.
+		{ " " }
+		<a href="/admin/runs?add" class="link">Add runs</a>
+	} else {
+		{ outlook.teams() } and you have
+		{ " " }
+		<a href="/admin/settings/credits" class="link whitespace-nowrap">{ counted(outlook.credits, "credit") }</a>.
+	}
 }
 
 templ scheduleRow(key, label, hint string, on bool) {
@@ -656,7 +684,9 @@ templ gameControlScript() {
 					var on = form.elements['set_' + k].checked;
 					var d = form.elements[k + '_date'], t = form.elements[k + '_time'];
 					d.disabled = t.disabled = !on;
-					var u = on && d.value && t.value ? toUTC(d.value, t.value) : { date: '', time: '' };
+					// A closing date with no time means the end of that day.
+					var time = t.value || (k === 'end' ? '23:59' : '');
+					var u = on && d.value && time ? toUTC(d.value, time) : { date: '', time: '' };
 					form.elements['utc_' + k + '_date'].value = u.date;
 					form.elements['utc_' + k + '_time'].value = u.time;
 				});

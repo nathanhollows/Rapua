@@ -47,7 +47,7 @@ func (h *Handler) toggleGameStatus(
 	}
 
 	msg := *flash.NewSuccess(successMsg)
-	err = templates.GameControl(user.CurrentQuest, msg).Render(r.Context(), w)
+	err = templates.GameControl(user.CurrentQuest, user.FreeCredits+user.PaidCredits, msg).Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), action+" game: rendering GameControl template", "error", err)
 		return
@@ -111,7 +111,7 @@ func (h *Handler) ScheduleGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = templates.GameControl(user.CurrentQuest, *flash.NewSuccess("Schedule updated!")).
+	err = templates.GameControl(user.CurrentQuest, user.FreeCredits+user.PaidCredits, *flash.NewSuccess("Schedule updated!")).
 		Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ScheduleGame: rendering GameControl template", "error", err)

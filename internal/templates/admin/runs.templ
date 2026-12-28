@@ -80,7 +80,7 @@ templ TeamsTable(teams []models.Run, summaries map[string]services.RunSummary) {
 						}
 					</div>
 				}
-				<label class="input flex items-center gap-2 w-60">
+				<label class="input input-sm flex items-center gap-2 w-60">
 					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search w-4 h-4"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
 					<input
 						id="search-teams"
@@ -120,6 +120,10 @@ templ TeamsTable(teams []models.Run, summaries map[string]services.RunSummary) {
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x-icon lucide-x w-4 h-4 opacity-80 hover:opacity-100"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
 					</button>
 				</label>
+				<button type="button" class="btn btn-sm" onclick="download_data_modal.showModal()">
+					@icon("download", templ.Attributes{"class": "w-4 h-4"})
+					Download data
+				</button>
 			</div>
 			<ul id="teams-ul" class="runs" hx-boost="true">
 				for _, team := range started {
@@ -201,11 +205,11 @@ templ startedRun(team models.Run, classes string, summaries map[string]services.
 	{{ summary := summaries[team.Code] }}
 	{{ status := listStatus(team, summaries) }}
 	<li data-status={ string(status) } class={ "team-item run-row", classes, templ.KV("run-row-live", status == services.StatusPlaying || status == services.StatusStarted || status == services.StatusFinished), templ.KV("run-row-stalled", status == services.StatusStalled) }>
-		<div class="flex flex-row items-center gap-3 px-4 py-2.5">
+		<div class="flex flex-row flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
 			@teamCode(team.Code)
 			<a
 				href={ templ.URL(fmt.Sprintf("/admin/runs/%s", team.Code)) }
-				class="run-link truncate grow"
+				class="run-link truncate grow basis-0 min-w-0"
 				if team.Name == "" {
 					aria-label={ fmt.Sprintf("Open run %s", team.Code) }
 				}
@@ -225,7 +229,7 @@ templ startedRun(team models.Run, classes string, summaries map[string]services.
 					@runProgressBar(summary.Done, summary.Total)
 				}
 			</span>
-			<span class="w-24 shrink-0">
+			<span class="order-last w-full sm:order-none sm:w-24 sm:shrink-0">
 				@TeamStatusBadge(status, true, "sm")
 			</span>
 			<span class="hidden sm:block w-28 shrink-0 text-right">
@@ -315,7 +319,7 @@ templ CreditsControl(credits int) {
 
 templ Teams(teams []models.Run, credits int, summaries map[string]services.RunSummary) {
 	<span class="hidden bg-danger text-danger-content border-error border-warning"></span>
-	<div class="flex gap-3 flex-row justify-between items-center w-full p-5">
+	<div class="flex gap-3 flex-row flex-wrap justify-between items-center w-full p-5">
 		<div class="flex items-center gap-1">
 			<h1 class="text-4xl font-black">Runs</h1>
 			<div class="dropdown dropdown-hover">
@@ -336,7 +340,7 @@ templ Teams(teams []models.Run, credits int, summaries map[string]services.RunSu
 				</div>
 			</div>
 		</div>
-		<div class="flex items-center gap-3">
+		<div class="flex flex-wrap items-center justify-end gap-3">
 			@CreditsControl(credits)
 			<button
 				class="btn btn-primary"
@@ -394,6 +398,54 @@ templ Teams(teams []models.Run, credits int, summaries map[string]services.RunSu
 		}
 	</script>
 	@teamModal()
+	@downloadDataModal()
+}
+
+var downloadParts = []struct{ name, label, about string }{
+	{"runs", "Runs", "One line per run: code, name, times, points and how far they got."},
+	{"events", "Events", "One line per thing that happened, with the answers teams gave."},
+	{"quest", "Quest", "The quest as it is now, as a JSON file."},
+	{"images", "Images", "The photos and videos teams uploaded, named by run code."},
+}
+
+templ downloadDataModal() {
+	<dialog id="download_data_modal" class="modal modal-bottom sm:modal-middle">
+		<div class="modal-box">
+			<h3 class="font-bold text-lg">Download data</h3>
+			<p class="pt-3 pb-4">Tick what you want. It arrives as one zip file, with nothing anonymised.</p>
+			<form
+				action="/admin/runs/download"
+				method="get"
+				hx-boost="false"
+				_="on change
+					if <input:checked/> in me is empty then add @disabled to <button[type=submit]/> in me
+					else remove @disabled from <button[type=submit]/> in me
+					end"
+			>
+				<div class="flex flex-col gap-3">
+					for _, part := range downloadParts {
+						<label class="flex items-start gap-3 cursor-pointer">
+							<input type="checkbox" class="checkbox checkbox-sm mt-0.5" name={ part.name } checked/>
+							<span>
+								<b class="block">{ part.label }</b>
+								<span class="text-sm text-base-content/70">{ part.about }</span>
+							</span>
+						</label>
+					}
+				</div>
+				<div class="modal-action">
+					<button type="button" class="btn" onclick="download_data_modal.close()">Nevermind</button>
+					<button type="submit" class="btn btn-primary" onclick="setTimeout(() => download_data_modal.close())">
+						@icon("download", templ.Attributes{"class": "w-4 h-4"})
+						Download
+					</button>
+				</div>
+			</form>
+			<form method="dialog">
+				<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+			</form>
+		</div>
+	</dialog>
 }
 
 // TeamOverviewData contains all data needed to render the run overview page.

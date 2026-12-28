@@ -37,6 +37,7 @@ func (s signedIn) GetAuthenticatedUser(*http.Request) (*models.User, error) {
 }
 
 type historyRig struct {
+	uploadsDir         string
 	t                  *testing.T
 	dbc                *bun.DB
 	router             http.Handler
@@ -115,6 +116,21 @@ func newHistoryRig(t *testing.T) *historyRig {
 		duplicationService, instanceRepo, settingsRepo, repositories.NewShareLinkRepository(dbc),
 	)
 
+	runService := services.NewRunService(
+		transactor, teamRepo,
+		services.NewCreditService(transactor, repositories.NewCreditRepository(dbc),
+			repositories.NewRunStartLogRepository(dbc), nil),
+		blockStateRepo, objectiveRepo,
+		repositories.NewObjectiveContextCompletionRepository(dbc),
+		repositories.NewSectionFinishRepository(dbc), blockRepo,
+		runEventRepo, repositories.NewRunVariableRepository(dbc),
+	)
+	uploadsDir := t.TempDir()
+	dataExportService := services.NewDataExportService(
+		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService,
+		repositories.NewQuestEditRepository(dbc), uploadsDir,
+	)
+
 	handler := admin.NewAdminHandler(
 		logger,
 		services.NewAccessService(blockRepo, instanceRepo, objectiveRepo),
@@ -135,13 +151,13 @@ func newHistoryRig(t *testing.T) *historyRig {
 		services.NewQuestService(transactor, instanceRepo, settingsRepo, blockRepo, objectiveRepo),
 		services.NewQuestSettingsService(settingsRepo),
 		services.NewObjectiveService(transactor, objectiveRepo),
-		nil, nil, templateService, nil, nil, nil, nil, nil,
+		nil, nil, templateService, nil, nil, nil, nil, nil, dataExportService,
 	)
 	router := chi.NewRouter()
 	setupAdminRoutes(router, logger, handler)
 
 	return &historyRig{
-		t: t, dbc: dbc, router: router, history: historyService,
+		t: t, dbc: dbc, router: router, uploadsDir: uploadsDir, history: historyService,
 		userID: user.ID, questID: first.QuestID, otherID: second.QuestID,
 		strangerQuestID: strangerQuest.QuestID, strangerTemplateID: strangerTemplate.QuestID,
 	}

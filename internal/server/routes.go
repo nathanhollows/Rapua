@@ -29,6 +29,20 @@ const (
 	csrfKeyLength = 32
 )
 
+// downloadTimeout covers a quest's photos over a slow connection, which the
+// server's ordinary write timeout would cut off.
+const downloadTimeout = 30 * time.Minute
+
+func allowSlowDownloads(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/admin/runs/download" {
+			// Failing leaves the ordinary timeout, which small downloads fit within.
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(downloadTimeout))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func setupRouter(
 	logger *slog.Logger,
 	publicHandler *public.Handler,
@@ -65,6 +79,8 @@ func setupRouter(
 
 	router := chi.NewRouter()
 
+	// Before compression, whose writer hides the connection's deadline.
+	router.Use(allowSlowDownloads)
 	router.Use(middleware.Compress(compressLevel))
 	router.Use(middleware.CleanPath)
 	router.Use(middleware.StripSlashes)
@@ -515,6 +531,7 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 		r.Route("/runs", func(r chi.Router) {
 			r.Get("/", adminHandler.Runs)
 			r.Post("/add", adminHandler.RunsAdd)
+			r.Get("/download", adminHandler.DataDownload)
 			r.Get("/{runCode}", adminHandler.RunOverview)
 			r.Delete("/{runCode}", adminHandler.RunDelete)
 		})

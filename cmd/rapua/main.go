@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	version    = "v8.4.1"
+	version    = "v8.5.0"
 	uploadsDir = "static/uploads/"
 )
 
@@ -217,6 +217,9 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	apiTokenService := services.NewAPITokenService(
 		logger, transactor, repositories.NewAPITokenRepository(dbc), userRepo, instanceRepo,
 	)
+	dataExportService := services.NewDataExportService(
+		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService, questEditRepo, uploadsDir,
+	)
 	adminHandler := admin.NewAdminHandler(
 		logger, accessService, assetGenerator, identityService, blockService, lintService,
 		variableService, creditService, creditPurchaseRepo, deleteService, duplicationService,
@@ -224,7 +227,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		instanceRepo, questService, instanceSettingsService,
 		objectiveService, notificationService,
 		runService, templateService, uploadService, userService,
-		leaderBoardService, stripeService, apiTokenService,
+		leaderBoardService, stripeService, apiTokenService, dataExportService,
 	)
 
 	gameAPIService := services.NewGameAPIService(services.GameAPIDeps{

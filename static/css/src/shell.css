@@ -105,6 +105,7 @@
 .stat-cell small { color: var(--soft); font-size: .875rem; }
 .stat-strip-2 { grid-template-columns: repeat(2, 1fr); }
 .stat-strip-3 { grid-template-columns: repeat(3, 1fr); }
+.stat-strip.stat-strip-1 { grid-template-columns: 1fr; }
 @media (max-width: 760px) {
   .stat-strip-3 { grid-template-columns: 1fr; }
   .stat-strip-3 .stat-cell + .stat-cell { border-left: 0; border-top: 1px solid var(--line); }
@@ -136,6 +137,8 @@
 .game-text h2 { font-family: var(--display-font); font-size: 1.65rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
 .game-text p { margin-top: .15rem; color: var(--soft); }
 .game-cdw { display: grid; gap: .3rem; }
+/* Beside the boxes, so that they centre with the buttons without the card growing to fit a label above. */
+@media (min-width: 761px) { .game-cdw { display: flex; align-items: center; gap: .6rem; } .game-cdw .kicker { max-width: 3.5rem; line-height: 1.35; text-align: right; } .game-cdw .game-cd span { min-width: 3rem; } }
 .game-cd { display: flex; gap: .5rem; }
 .game-cd span { display: grid; justify-items: center; min-width: 3.4rem; padding: .35rem .5rem; border-radius: 12px; background: color-mix(in oklab, var(--color-base-100) 75%, transparent); color: var(--soft); font-size: .75rem; font-weight: 700; }
 .game-cd b { color: var(--color-base-content); font: 800 1.5rem/1.1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
@@ -162,7 +165,7 @@
 .runs, .row-list { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; }
 .event:hover, .run-row:hover, .list-row:hover, .run-entry:hover { box-shadow: inset 0 0 0 100vmax var(--hover-dim); }
 .run-row, .list-row { position: relative; flex: 1 1 100%; border-radius: 16px; background: var(--color-base-200); transition: box-shadow .15s; }
-.run-row { isolation: isolate; }
+.run-row { isolation: isolate; min-width: 0; }
 .list-row:focus-within { z-index: 2; }
 .run-link::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
 .run-link:focus-visible { outline: none; }
@@ -174,11 +177,13 @@
 .run-unused .code-chip { padding: 0; background: none; }
 .when-empty { flex-basis: 100%; padding: 1rem; border-radius: 16px; background: var(--color-base-200); color: var(--soft); text-align: center; }
 .when-empty:not(:only-child) { display: none; }
+/* A grid column is otherwise as wide as its longest team name, which ran off phones. */
+.runs-grid > * { min-width: 0; }
 /* Which advice is true depends on whether any unused code exists, which changes as runs are added without a reload. */
 .runs-grid:has(.run-unused) .wh-none, .runs-grid:not(:has(.run-unused)) .wh-codes { display: none; }
 .unused-card:not(:has(.run-unused)) .copy-all { display: none; }
 .code-chip { padding: 0; background: none; }
-.code-chip { padding: .15rem .6rem; border-radius: 10px; background: var(--color-base-100); font: 700 .875rem ui-monospace, monospace; letter-spacing: .06em; }
+.code-chip { padding: .15rem .6rem; border-radius: 10px; background: var(--color-base-100); font: 700 .875rem ui-monospace, monospace; letter-spacing: .06em; white-space: nowrap; }
 :root .join .btn.btn-active, :root .join .btn:checked, :root .filter .btn:checked { --btn-bg: var(--color-base-content); --btn-fg: var(--color-base-100); --btn-border: var(--color-base-content); --btn-shadow: 0 0 0 transparent; }
 
 :root .btn.credits-low { --btn-bg: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100)); }

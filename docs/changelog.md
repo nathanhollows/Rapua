@@ -8,6 +8,22 @@ tag_until: 2027-01-14
 
 # Changelog
 
+## 8.5.0 (2026-12-29)
+
+### Added
+
+- **Download data** on the Runs page gives you a quest's runs, events, content and team photos as one zip file.
+- The game card on Activity shows how many teams have started and how many credits you have, and warns you when you're running short.
+
+### Changed
+
+- A closing date with no time now closes the game at 11:59pm that day.
+- Your credit balance is now shown apart from the next monthly refill, so the two aren't mistaken for each other.
+
+### Fixed
+
+- The list of runs no longer runs off the side of a phone screen.
+
 ## 8.4.1 (2026-12-28)
 
 ### Changed
