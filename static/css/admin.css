@@ -10371,19 +10371,23 @@ li.nest-target > .objective-row::after {
 }
 .topnav-tab:hover {
   color: var(--color-base-content);
-  background: var(--line);
+  background: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+  }
 }
 .topnav .menu-title {
   color: var(--nav-ink);
   opacity: 1;
 }
 .topnav-tab[aria-current="page"] {
-  background: var(--act);
-  border-color: var(--act);
-  color: var(--act-on);
-  box-shadow: 0 2px 0 var(--color-primary);
+  background: var(--line);
+  color: var(--color-base-content);
+}
+.topnav-tab[aria-current="page"] svg {
+  color: var(--color-primary);
   @supports (color: color-mix(in lab, red, red)) {
-    box-shadow: 0 2px 0 color-mix(in oklab, var(--color-primary) 55%, black);
+    color: color-mix(in oklab, var(--color-primary) 75%, var(--color-base-content));
   }
 }
 .topnav-tab:focus-visible {

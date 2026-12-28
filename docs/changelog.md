@@ -10,6 +10,10 @@ tag_until: 2027-01-14
 
 ## 8.4.1 (2026-12-28)
 
+### Changed
+
+- The current page in the admin navbar is less distracting.
+
 ### Fixed
 
 - The run log kept only the first digit of a wrong PIN.
