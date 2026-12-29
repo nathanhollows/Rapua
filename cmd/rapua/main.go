@@ -232,7 +232,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	)
 	dataExportService := services.NewDataExportService(
 		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService, questEditRepo,
-		repositories.NewPublishedQuestRepository(dbc), uploadsDir,
+		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc), uploadsDir,
 	)
 	adminHandler := admin.NewAdminHandler(
 		logger, accessService, assetGenerator, identityService, blockService, lintService,

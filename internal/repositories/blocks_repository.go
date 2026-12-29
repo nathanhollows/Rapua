@@ -77,8 +77,10 @@ type BlockRepository interface {
 	// DuplicateBlocksByOwner duplicates all blocks from oldOwnerID to newOwnerID
 	// Preserves all block properties including context, ordering, points, etc.
 	DuplicateBlocksByOwner(ctx context.Context, oldOwnerID, newOwnerID string) error
-	// DuplicateBlocksByOwnerTx duplicates all blocks within a transaction
-	DuplicateBlocksByOwnerTx(ctx context.Context, tx *bun.Tx, oldOwnerID, newOwnerID string) error
+	// DuplicateBlocksByOwnerTx returns the source id of each new block id.
+	DuplicateBlocksByOwnerTx(
+		ctx context.Context, tx *bun.Tx, oldOwnerID, newOwnerID string,
+	) (map[string]string, error)
 
 	// CreateTx creates a new block within a transaction
 	CreateTx(
@@ -752,7 +754,7 @@ func (r *blockRepository) DuplicateBlocksByOwnerTx(
 	ctx context.Context,
 	tx *bun.Tx,
 	oldOwnerID, newOwnerID string,
-) error {
+) (map[string]string, error) {
 	// Fetch all blocks for the old owner
 	var originalBlocks []models.Block
 	err := tx.NewSelect().
@@ -760,12 +762,13 @@ func (r *blockRepository) DuplicateBlocksByOwnerTx(
 		Where("owner_id = ?", oldOwnerID).
 		Scan(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// Nothing to duplicate
+	copies := make(map[string]string, len(originalBlocks))
 	if len(originalBlocks) == 0 {
-		return nil
+		return copies, nil
 	}
 
 	// Create new blocks with new IDs and owner
@@ -787,8 +790,14 @@ func (r *blockRepository) DuplicateBlocksByOwnerTx(
 	_, err = tx.NewInsert().
 		Model(&newBlocks).
 		Exec(ctx)
+	if err != nil {
+		return nil, err
+	}
 
-	return err
+	for i := range newBlocks {
+		copies[newBlocks[i].ID] = originalBlocks[i].ID
+	}
+	return copies, nil
 }
 
 // BulkCreate inserts multiple blocks for an owner with specific context.

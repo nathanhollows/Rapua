@@ -129,7 +129,7 @@ func newHistoryRig(t *testing.T) *historyRig {
 	dataExportService := services.NewDataExportService(
 		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService,
 		repositories.NewQuestEditRepository(dbc),
-		repositories.NewPublishedQuestRepository(dbc), uploadsDir,
+		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc), uploadsDir,
 	)
 
 	publishService := services.NewPublishService(

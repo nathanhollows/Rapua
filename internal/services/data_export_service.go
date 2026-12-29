@@ -49,6 +49,10 @@ type publicationLister interface {
 	All(ctx context.Context, questID string) ([]models.QuestPublication, error)
 }
 
+type originLister interface {
+	ByQuest(ctx context.Context, questID string) ([]models.CopyOrigin, error)
+}
+
 type editLister interface {
 	List(ctx context.Context, questID string, limit int) ([]models.QuestEdit, error)
 }
@@ -65,6 +69,7 @@ type DataExportService struct {
 	quests     GameAPIExporter
 	edits      editLister
 	published  publicationLister
+	origins    originLister
 	uploadsDir string
 }
 
@@ -79,11 +84,13 @@ func NewDataExportService(
 	quests GameAPIExporter,
 	edits editLister,
 	published publicationLister,
+	origins originLister,
 	uploadsDir string,
 ) *DataExportService {
 	return &DataExportService{
 		logger: logger, runs: runs, summaries: summaries, events: events,
-		objectives: objectives, uploads: uploads, quests: quests, edits: edits, published: published, uploadsDir: uploadsDir,
+		objectives: objectives, uploads: uploads, quests: quests, edits: edits, published: published,
+		origins: origins, uploadsDir: uploadsDir,
 	}
 }
 
@@ -95,6 +102,7 @@ type DataExport struct {
 	events     [][]string
 	quest      []byte
 	versions   []publishedVersion
+	origins    [][]string
 	images     []*models.Upload
 }
 
@@ -131,19 +139,38 @@ func (s *DataExportService) Prepare(ctx context.Context, questID string, parts D
 		}
 	}
 	if parts.Quest {
-		if export.quest, err = s.questJSON(ctx, questID); err != nil {
-			return nil, err
-		}
-		if export.versions, err = publishedVersions(publications); err != nil {
+		if err = s.addQuest(ctx, export, questID, publications); err != nil {
 			return nil, err
 		}
 	}
-	if parts.Images {
-		if export.images, err = s.runUploads(ctx, questID); err != nil {
-			return nil, err
-		}
+	if err = s.addImages(ctx, export, questID, parts.Images); err != nil {
+		return nil, err
 	}
 	return export, nil
+}
+
+func (s *DataExportService) addImages(ctx context.Context, export *DataExport, questID string, wanted bool) error {
+	if !wanted {
+		return nil
+	}
+	var err error
+	export.images, err = s.runUploads(ctx, questID)
+	return err
+}
+
+// addQuest reads the quest as it is, as it was published, and what it copies.
+func (s *DataExportService) addQuest(
+	ctx context.Context, export *DataExport, questID string, publications []models.QuestPublication,
+) error {
+	var err error
+	if export.quest, err = s.questJSON(ctx, questID); err != nil {
+		return err
+	}
+	if export.versions, err = publishedVersions(publications); err != nil {
+		return err
+	}
+	export.origins, err = s.originRows(ctx, questID)
+	return err
 }
 
 func (s *DataExportService) runRows(
@@ -176,6 +203,19 @@ func (s *DataExportService) runRows(
 			strconv.Itoa(summary.Done), strconv.Itoa(summary.Total),
 			versionsPlayed(run.Code, events, publications),
 		})
+	}
+	return rows, nil
+}
+
+// originRows is nil for a quest that is not a copy, so no file is written.
+func (s *DataExportService) originRows(ctx context.Context, questID string) ([][]string, error) {
+	origins, err := s.origins.ByQuest(ctx, questID)
+	if err != nil || len(origins) == 0 {
+		return nil, err
+	}
+	rows := [][]string{{"kind", "id", "copied_from"}}
+	for _, origin := range origins {
+		rows = append(rows, []string{origin.Kind, origin.ID, origin.OriginID})
 	}
 	return rows, nil
 }
@@ -362,7 +402,7 @@ func (e *DataExport) Write(ctx context.Context, w io.Writer) error {
 	for _, table := range []struct {
 		name string
 		rows [][]string
-	}{{"runs.csv", e.runs}, {"events.csv", e.events}} {
+	}{{"runs.csv", e.runs}, {"events.csv", e.events}, {"origins.csv", e.origins}} {
 		if table.rows == nil {
 			continue
 		}

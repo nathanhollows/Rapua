@@ -51,7 +51,7 @@ func setupDataExport(t *testing.T) (*services.DataExportService, *bun.DB, string
 	svc := services.NewDataExportService(
 		newTLogger(t), runRepo, runService, eventRepo, objectiveRepo, &uploadRepo, exporter,
 		repositories.NewQuestEditRepository(dbc),
-		repositories.NewPublishedQuestRepository(dbc), uploadsDir,
+		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc), uploadsDir,
 	)
 	return svc, dbc, questID, uploadsDir
 }
@@ -232,4 +232,20 @@ func TestDataExport_VersionsRunsPlayed(t *testing.T) {
 	assert.Equal(t, "1 2", runs[1][len(runs[1])-1])
 	assert.Contains(t, files["versions/3.json"], `"name": "Trail"`)
 	assert.Contains(t, files["versions.csv"], "Typo")
+}
+
+func TestDataExport_SaysWhereACopyCameFrom(t *testing.T) {
+	svc, dbc, questID, _ := setupDataExport(t)
+	ctx := context.Background()
+	_, err := dbc.NewInsert().Model(&models.CopyOrigin{
+		ID: questID, QuestID: questID, Kind: models.CopyOfQuest, OriginID: "source",
+	}).Exec(ctx)
+	require.NoError(t, err)
+
+	export, err := svc.Prepare(ctx, questID, services.DataExportParts{Quest: true})
+	require.NoError(t, err)
+	var out bytes.Buffer
+	require.NoError(t, export.Write(ctx, &out))
+
+	assert.Contains(t, unzip(t, out.Bytes())["origins.csv"], "quest,"+questID+",source")
 }

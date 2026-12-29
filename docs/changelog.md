@@ -13,6 +13,7 @@ tag_until: 2027-01-14
 ### Added
 - **Findings:**
     - Added "Worth a look", which points out objectives teams did not finish, or where several gave the same wrong answer.
+- Copies of a quest now remember what they were copied from, and Download data includes it, so copies can be compared.
 
 ## 8.6.0 (2026-12-29)
 

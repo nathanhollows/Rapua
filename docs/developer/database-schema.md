@@ -146,6 +146,9 @@ Teams read `published_objectives`, `published_blocks` and `published_settings`, 
 
 `quest_publications` logs each publish: who, when, why, whether the quest was open, which objectives changed, and the gzipped document.
 
+### Copy origins
+`copy_origins` records what was copied from what. A quest points at the quest it was copied from; an objective or block points at its first original. It is separate from those tables so that deleting and restoring a row keeps it. Anything without a row has no recorded origin: it is an original, or was copied before this table existed.
+
 ### Run
 A team of players participating in a quest. (Was `Team`.)
 
