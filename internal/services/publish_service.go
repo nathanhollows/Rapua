@@ -225,11 +225,7 @@ func (s *PublishService) logEntry(
 		}
 	}
 
-	for i := range changes {
-		if unit := changes[i].Unit; unit != "" && !slices.Contains(changed, unit) {
-			changed = append(changed, unit)
-		}
-	}
+	changed = addChangedUnits(changed, changes)
 	slices.Sort(changed)
 	if changed == nil {
 		changed = []string{}
@@ -252,4 +248,24 @@ func (s *PublishService) logEntry(
 	entry.Reason = reason
 	entry.CreatedAt = time.Now().UTC()
 	return entry, nil
+}
+
+// addChangedUnits adds the objectives and pages the changes touch.
+func addChangedUnits(changed []string, changes []game.Change) []string {
+	for i := range changes {
+		if onlyReordered(changes[i].Kind) {
+			continue
+		}
+		if unit := changes[i].Unit; unit != "" && !slices.Contains(changed, unit) {
+			changed = append(changed, unit)
+		}
+	}
+	return changed
+}
+
+// Reordering leaves what teams are asked unchanged, so their results still hold.
+func onlyReordered(kind game.ChangeKind) bool {
+	return kind == game.ChangeObjectiveMoved ||
+		kind == game.ChangeSiblingsReordered ||
+		kind == game.ChangeBlocksReordered
 }

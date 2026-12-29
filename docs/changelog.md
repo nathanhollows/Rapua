@@ -8,6 +8,12 @@ tag_until: 2027-01-14
 
 # Changelog
 
+## 8.7.0 (2026-12-29)
+
+### Added
+- **Findings:**
+    - Added "Worth a look", which points out objectives teams did not finish, or where several gave the same wrong answer.
+
 ## 8.6.0 (2026-12-29)
 
 ### Added
