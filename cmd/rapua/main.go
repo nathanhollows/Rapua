@@ -180,7 +180,9 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		transactor, historyService.Lock, logger,
 	)
 	historyService.OnRecorded(publishService.AfterEdit)
-	gameScheduleService.BeforeChange(publishService.PublishIfNotOpen)
+	gameScheduleService.PublishWith(func(ctx context.Context, questID, userID string) error {
+		return publishService.Publish(ctx, questID, userID, "")
+	})
 
 	historyConsolidationService := history.NewConsolidationService(
 		questEditRepo, runEventRepo, transactor, historyService, logger,

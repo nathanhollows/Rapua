@@ -7,9 +7,9 @@ import (
 	"github.com/uptrace/bun"
 )
 
-// Each table mirrors the editor's, with the same ids, so teams' progress applies
-// to either. published_blocks also names its quest, so that deleting one takes
-// its blocks, whoever owns them.
+// The tables keep the editor's ids so that teams' progress applies to either
+// copy. published_blocks names its quest so that the cascade reaches every block,
+// whatever owns it.
 var m20261230000000_statements = []string{
 	`CREATE TABLE published_objectives (
 		id VARCHAR(36) NOT NULL PRIMARY KEY,
@@ -67,7 +67,7 @@ var m20261230000000_statements = []string{
 	)`,
 	`CREATE INDEX idx_quest_publications_quest_id ON quest_publications (quest_id, id)`,
 
-	// Every quest starts with its players seeing what they saw before.
+	// Backfilled so that no existing quest changes for its players.
 	`INSERT INTO published_objectives (id, created_at, updated_at, quest_id, slug, title, description,
 		parent_id, position, routing, children_min, children_max, max_next, finish_label, draft,
 		pass_through, secret, depends)

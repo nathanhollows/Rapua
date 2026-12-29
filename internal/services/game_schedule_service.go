@@ -21,20 +21,22 @@ var (
 
 type GameScheduleService struct {
 	instanceRepo repositories.QuestRepository
-	beforeChange func(ctx context.Context, questID, userID string)
+	publish      func(ctx context.Context, questID, userID string) error
 }
 
-// BeforeChange sets what runs before a schedule changes, while the quest still
-// has its old times.
-func (s *GameScheduleService) BeforeChange(before func(ctx context.Context, questID, userID string)) {
-	s.beforeChange = before
+// PublishWith sets how waiting edits reach players before a quest opens to them.
+func (s *GameScheduleService) PublishWith(publish func(ctx context.Context, questID, userID string) error) {
+	s.publish = publish
 }
 
-// publishWaiting brings players up to date before a quest opens to them.
-func (s *GameScheduleService) publishWaiting(ctx context.Context, instance *models.Quest) {
-	if s.beforeChange != nil {
-		s.beforeChange(ctx, instance.ID, instance.UserID)
+func (s *GameScheduleService) publishWaiting(ctx context.Context, instance *models.Quest) error {
+	if s.publish == nil {
+		return nil
 	}
+	if err := s.publish(ctx, instance.ID, instance.UserID); err != nil {
+		return fmt.Errorf("publishing waiting edits: %w", err)
+	}
+	return nil
 }
 
 func NewGameScheduleService(instanceRepo repositories.QuestRepository) *GameScheduleService {
@@ -52,9 +54,11 @@ func (s *GameScheduleService) Stop(ctx context.Context, instance *models.Quest) 
 }
 
 func (s *GameScheduleService) SetStartTime(ctx context.Context, instance *models.Quest, start time.Time) error {
-	s.publishWaiting(ctx, instance)
 	if instance.GetStatus() == models.Active {
 		return ErrGameAlreadyActive
+	}
+	if err := s.publishWaiting(ctx, instance); err != nil {
+		return err
 	}
 
 	instance.StartTime = bun.NullTime{Time: start}
@@ -70,13 +74,18 @@ func (s *GameScheduleService) SetStartTime(ctx context.Context, instance *models
 }
 
 func (s *GameScheduleService) SetEndTime(ctx context.Context, instance *models.Quest, end time.Time) error {
-	s.publishWaiting(ctx, instance)
 	if instance.GetStatus() == models.Closed {
 		return ErrGameAlreadyClosed
 	}
 
 	if !instance.StartTime.IsZero() && end.Before(instance.StartTime.Time) {
 		return ErrInvalidTimeRange
+	}
+
+	if instance.GetStatus() != models.Active {
+		if err := s.publishWaiting(ctx, instance); err != nil {
+			return err
+		}
 	}
 
 	instance.EndTime = bun.NullTime{Time: end}
@@ -93,9 +102,19 @@ func (s *GameScheduleService) ScheduleGame(
 	start time.Time,
 	endTime time.Time,
 ) error {
-	s.publishWaiting(ctx, instance)
 	if !endTime.IsZero() && start.After(endTime) {
 		return ErrStartAfterEnd
+	}
+
+	// An open quest moved to later stops being open, so the old times alone do
+	// not say whether it is about to open with edits still waiting.
+	next := *instance
+	next.StartTime = bun.NullTime{Time: start}
+	next.EndTime = bun.NullTime{Time: endTime}
+	if instance.GetStatus() != models.Active || next.GetStatus() != models.Active {
+		if err := s.publishWaiting(ctx, instance); err != nil {
+			return err
+		}
 	}
 
 	instance.StartTime = bun.NullTime{Time: start}

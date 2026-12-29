@@ -22,8 +22,7 @@ type PublishService struct {
 	quests     repositories.QuestRepository
 	export     *ExportService
 	transactor db.Transactor
-	// lock holds a quest against edits and undos, so that a publish cannot
-	// copy one half way through.
+	// lock stops a publish copying a half-made edit or undo.
 	lock   func(questID string) func()
 	logger *slog.Logger
 }
@@ -53,14 +52,8 @@ func (s *PublishService) Publish(ctx context.Context, questID, userID, reason st
 	return s.publish(ctx, quest, userID, reason)
 }
 
-// PublishIfNotOpen publishes whatever is waiting on a quest teams cannot play.
-func (s *PublishService) PublishIfNotOpen(ctx context.Context, questID, userID string) {
-	defer s.lock(questID)()
-	s.AfterEdit(ctx, questID, userID)
-}
-
-// AfterEdit is PublishIfNotOpen for a caller already holding the quest's lock.
-// A failure is only logged: the edit itself is saved, and stays waiting.
+// AfterEdit publishes an edit to a quest teams cannot play. The caller holds the
+// quest's lock. A failure is only logged: the edit is saved, and stays waiting.
 func (s *PublishService) AfterEdit(ctx context.Context, questID, userID string) {
 	quest, err := s.quests.GetByID(ctx, questID)
 	if err == nil && quest.GetStatus() != models.Active {
@@ -82,7 +75,6 @@ func (s *PublishService) Pending(ctx context.Context, questID string) ([]game.Ch
 	return changes, err
 }
 
-// compare returns the quest's document and how it differs from the published copy.
 func (s *PublishService) compare(
 	ctx context.Context, quest *models.Quest,
 ) (*game.GameDoc, []game.Change, error) {
@@ -131,9 +123,8 @@ func (s *PublishService) publish(ctx context.Context, quest *models.Quest, userI
 	return tx.Commit()
 }
 
-// logEntry returns what to write to the log, or nil if the log already says it.
-// It reads before the transaction opens, as reads through the pool would
-// otherwise deadlock against it.
+// logEntry returns nil if there is nothing new to log. Call it before opening
+// the transaction: its reads go through the pool and would deadlock.
 func (s *PublishService) logEntry(
 	ctx context.Context,
 	quest *models.Quest,
@@ -154,8 +145,8 @@ func (s *PublishService) logEntry(
 		Open:    quest.GetStatus() == models.Active,
 	}
 	var changed []string
-	// Edits to a quest nobody is playing fold into one entry. An entry that a
-	// team has played under is kept, as it says what they saw.
+	// Closed edits fold into one entry, unless a team has played under it: that
+	// one records what they saw.
 	if latest != nil && !latest.Open && !entry.Open && latest.Reason == "" && reason == "" {
 		played, playErr := s.published.PlayedSince(ctx, latest)
 		if playErr != nil {
@@ -163,8 +154,8 @@ func (s *PublishService) logEntry(
 		}
 		if !played {
 			entry.ID = latest.ID
-			if err := json.Unmarshal(latest.Changed, &changed); err != nil {
-				return nil, fmt.Errorf("reading what an earlier publication changed: %w", err)
+			if decodeErr := json.Unmarshal(latest.Changed, &changed); decodeErr != nil {
+				return nil, fmt.Errorf("reading what an earlier publication changed: %w", decodeErr)
 			}
 		}
 	}

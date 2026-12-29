@@ -92,7 +92,6 @@ type Service struct {
 
 	stackGap time.Duration
 
-	// afterStore runs under the quest's lock once an entry is saved.
 	afterStore func(ctx context.Context, questID, userID string)
 }
 
@@ -118,7 +117,7 @@ func NewService(
 	}
 }
 
-// OnRecorded sets what runs after each entry is saved, while the quest is still locked.
+// OnRecorded sets a hook that runs under the quest's lock, so it must not take it.
 func (s *Service) OnRecorded(after func(ctx context.Context, questID, userID string)) {
 	s.afterStore = after
 }

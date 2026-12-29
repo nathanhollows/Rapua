@@ -20,8 +20,7 @@ type PublishedQuest struct {
 	Blocks     []models.Block
 }
 
-// PublishedQuestRepository keeps each quest's published copy and the log of
-// changes to it.
+// PublishedQuestRepository keeps each quest's published copy and its log.
 type PublishedQuestRepository struct {
 	db *bun.DB
 }
@@ -31,8 +30,8 @@ func NewPublishedQuestRepository(db *bun.DB) *PublishedQuestRepository {
 	return &PublishedQuestRepository{db: db}
 }
 
-// columns lists a model's stored columns, so that a new one is published
-// without anyone remembering to add it here.
+// columns reads the model so that a new column cannot be silently left out of
+// the copy.
 func columns(db bun.IDB, model any) string {
 	table := db.Dialect().Tables().Get(reflect.TypeOf(model))
 	names := make([]string, len(table.Fields))

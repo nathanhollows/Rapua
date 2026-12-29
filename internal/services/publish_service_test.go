@@ -3,6 +3,7 @@ package services_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"testing"
 	"time"
@@ -52,7 +53,9 @@ func newPublishRig(t *testing.T) *publishRig {
 		services.NewExportService(quests, settings, objectives, blockRepo),
 		db.NewTransactor(dbc), func(string) func() { return func() {} }, slog.Default(),
 	)
-	rig.schedule.BeforeChange(rig.svc.PublishIfNotOpen)
+	rig.schedule.PublishWith(func(ctx context.Context, questID, userID string) error {
+		return rig.svc.Publish(ctx, questID, userID, "")
+	})
 	return rig
 }
 
@@ -116,7 +119,7 @@ func TestPublish_AnOpenQuestWaitsToBePublished(t *testing.T) {
 	require.NoError(t, rig.schedule.Start(ctx, rig.quest(t)))
 	rig.rename(t, "Harbour at night")
 
-	rig.svc.PublishIfNotOpen(ctx, rig.questID, "owner")
+	rig.svc.AfterEdit(ctx, rig.questID, "owner")
 
 	assert.Equal(t, "Harbour", rig.publishedName(t))
 	pending, err := rig.svc.Pending(ctx, rig.questID)
@@ -142,19 +145,44 @@ func TestPublish_OpeningAQuestPublishesWhatWasWaiting(t *testing.T) {
 	assert.Equal(t, "Changed while closed", rig.publishedName(t))
 }
 
+// The new times close the quest to teams, and nothing runs when it reopens.
+func TestPublish_MovingAnOpenQuestToLaterPublishesWhatWasWaiting(t *testing.T) {
+	rig := newPublishRig(t)
+	ctx := context.Background()
+	require.NoError(t, rig.schedule.Start(ctx, rig.quest(t)))
+	rig.rename(t, "Harbour at night")
+
+	require.NoError(t, rig.schedule.ScheduleGame(ctx, rig.quest(t), time.Now().Add(time.Hour), time.Time{}))
+
+	assert.Equal(t, "Harbour at night", rig.publishedName(t))
+}
+
+func TestPublish_AFailedPublishLeavesTheQuestShut(t *testing.T) {
+	rig := newPublishRig(t)
+	ctx := context.Background()
+	rig.schedule.PublishWith(func(context.Context, string, string) error {
+		return errors.New("disk full")
+	})
+
+	require.Error(t, rig.schedule.Start(ctx, rig.quest(t)))
+	require.Error(t, rig.schedule.ScheduleGame(ctx, rig.quest(t), time.Now().Add(time.Hour), time.Time{}))
+
+	assert.True(t, rig.quest(t).StartTime.IsZero())
+}
+
 // An entry says what teams saw, so later edits must not rewrite it.
 func TestPublish_EditsFoldTogetherUntilATeamPlays(t *testing.T) {
 	rig := newPublishRig(t)
 	ctx := context.Background()
 	for _, name := range []string{"One", "Two"} {
 		rig.rename(t, name)
-		rig.svc.PublishIfNotOpen(ctx, rig.questID, "owner")
+		rig.svc.AfterEdit(ctx, rig.questID, "owner")
 	}
 	require.Len(t, rig.entries(t), 1)
 
 	rig.teamPlays(t)
 	rig.rename(t, "Three")
-	rig.svc.PublishIfNotOpen(ctx, rig.questID, "owner")
+	rig.svc.AfterEdit(ctx, rig.questID, "owner")
 
 	assert.Len(t, rig.entries(t), 2)
 	assert.Equal(t, "Three", rig.publishedName(t))
@@ -166,13 +194,13 @@ func TestPublish_RecordsWhichObjectivesChanged(t *testing.T) {
 	var objective models.Objective
 	require.NoError(t, rig.dbc.NewSelect().Model(&objective).
 		Where("quest_id = ? AND slug = ?", rig.questID, "pier").Scan(ctx))
-	rig.svc.PublishIfNotOpen(ctx, rig.questID, "owner")
+	rig.svc.AfterEdit(ctx, rig.questID, "owner")
 	rig.teamPlays(t)
 	_, err := rig.dbc.NewUpdate().Model((*models.Objective)(nil)).
 		Set("title = ?", "Reworded").Where("id = ?", objective.ID).Exec(ctx)
 	require.NoError(t, err)
 
-	rig.svc.PublishIfNotOpen(ctx, rig.questID, "owner")
+	rig.svc.AfterEdit(ctx, rig.questID, "owner")
 
 	entries := rig.entries(t)
 	var changed []string
@@ -198,7 +226,7 @@ func TestPublish_PublishedTablesHaveTheEditorsColumns(t *testing.T) {
 func TestPublish_DeletingAQuestTakesItsCopy(t *testing.T) {
 	rig := newPublishRig(t)
 	ctx := context.Background()
-	rig.svc.PublishIfNotOpen(ctx, rig.questID, "owner")
+	rig.svc.AfterEdit(ctx, rig.questID, "owner")
 
 	_, err := rig.dbc.NewDelete().Model((*models.Quest)(nil)).Where("id = ?", rig.questID).Exec(ctx)
 

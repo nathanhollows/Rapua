@@ -96,7 +96,7 @@ func (r *UploadsRepository) DeleteByBlockID(ctx context.Context, blockID string)
 }
 
 // GetOrphanedUploads retrieves uploads on deleted blocks, sparing team answers
-// (they go with their run) and uploads an undo could still need.
+// (they go with their run) and uploads that players or an undo could still need.
 func (r *UploadsRepository) GetOrphanedUploads(ctx context.Context) ([]*models.Upload, error) {
 	var uploads []*models.Upload
 	err := r.db.NewSelect().

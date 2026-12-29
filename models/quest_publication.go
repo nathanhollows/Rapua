@@ -18,7 +18,8 @@ type QuestPublication struct {
 	Reason    string    `bun:"reason"`
 	// Open is whether the quest was open to teams at the time.
 	Open bool `bun:"open"`
-	// Changed lists the ids of the objectives that differ from the copy before.
+	// Changed lists the ids of the objectives and pages that differ from the
+	// copy before.
 	Changed json.RawMessage `bun:"changed"`
 	// Doc is the gzipped document that was published.
 	Doc []byte `bun:"doc"`
