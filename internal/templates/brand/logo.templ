@@ -27,13 +27,18 @@ templ HopScript() {
 	</script>
 }
 
-// Mark is the Rapua logo: the chip and the name. Where the hop matters it belongs in a
-// button, not a link: navigating cuts the hop short.
+// Mark is the Rapua logo: the chip and the name.
 templ Mark() {
+	@Chip()
+	Rapua
+}
+
+// Chip is the logo without the name. Where the hop matters it belongs in a
+// button, not a link: navigating cuts the hop short.
+templ Chip() {
 	<span class="logo-wrap">
 		<span class="logo-mark">
 			<svg viewBox="0 0 31.622 38.219" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M-20.305 167.985a15.811 15.811 0 0 0-22.36-.096 15.811 15.811 0 0 0-4.639 11.194h-.108v15.845h13.196l.023-5.49a10.678 10.678 0 0 1-4.923-2.803 10.678 10.678 0 0 1 .065-15.1 10.678 10.678 0 0 1 15.1.065 10.678 10.678 0 0 1-.065 15.1 10.678 10.678 0 0 1-5.043 2.789l-.023 5.213a15.811 15.811 0 0 0 8.68-4.357 15.811 15.811 0 0 0 .097-22.36zm-7.437 7.373a5.339 5.339 0 0 0-7.55-.032 5.339 5.339 0 0 0-.033 7.55 5.339 5.339 0 0 0 7.55.033 5.339 5.339 0 0 0 .033-7.55z" transform="rotate(-45.247 -203.79 40.662)"></path></svg>
 		</span>
 	</span>
-	Rapua
 }

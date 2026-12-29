@@ -6363,6 +6363,9 @@
     .lg\:col-span-2 {
       grid-column: span 2 / span 2;
     }
+    .lg\:ml-2 {
+      margin-left: calc(var(--spacing) * 2);
+    }
     .lg\:flex {
       display: flex;
     }
@@ -6377,6 +6380,9 @@
     }
     .lg\:columns-3 {
       columns: 3;
+    }
+    .lg\:grid-cols-\[auto_auto_minmax\(0\,1fr\)\] {
+      grid-template-columns: auto auto minmax(0,1fr);
     }
     .lg\:grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,1fr\)\] {
       grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
