@@ -6384,9 +6384,6 @@
     .lg\:grid-cols-\[auto_auto_minmax\(0\,1fr\)\] {
       grid-template-columns: auto auto minmax(0,1fr);
     }
-    .lg\:grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,1fr\)\] {
-      grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
-    }
     .lg\:flex-row {
       flex-direction: row;
     }
@@ -8131,16 +8128,25 @@ p.label {
   min-width: 0;
 }
 .objective-vars {
+  position: relative;
   transition: opacity .15s ease;
 }
-.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) {
+.objective-vars::before {
+  content: "";
+  position: absolute;
+  inset: -.625rem -.5rem;
+}
+.var-detail {
+  position: relative;
+}
+.objective-vars:is(:hover, :focus-visible, .var-open, .var-source, .var-related) {
   flex-shrink: 1;
   outline: none;
 }
-.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) > .var-icons {
+.objective-vars:is(:hover, :focus-visible, .var-open, .var-source, .var-related) > .var-icons {
   display: none;
 }
-.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) > .var-detail {
+.objective-vars:is(:hover, :focus-visible, .var-open, .var-source, .var-related) > .var-detail {
   display: inline-flex;
 }
 .objective-vars:focus-visible {

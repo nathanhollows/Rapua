@@ -561,10 +561,13 @@
 .var-icons { display: inline-flex; align-items: center; gap: .375rem; }
 .var-icons > span { display: inline-flex; color: var(--var-tone); }
 .var-detail { display: none; align-items: center; gap: .625rem; min-width: 0; }
-.objective-vars { transition: opacity .15s ease; }
-.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) { flex-shrink: 1; outline: none; }
-.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) > .var-icons { display: none; }
-.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) > .var-detail { display: inline-flex; }
+.objective-vars { position: relative; transition: opacity .15s ease; }
+/* The pill is only a line of text tall, so it listens a little beyond its edges. */
+.objective-vars::before { content: ""; position: absolute; inset: -.625rem -.5rem; }
+.var-detail { position: relative; }
+.objective-vars:is(:hover, :focus-visible, .var-open, .var-source, .var-related) { flex-shrink: 1; outline: none; }
+.objective-vars:is(:hover, :focus-visible, .var-open, .var-source, .var-related) > .var-icons { display: none; }
+.objective-vars:is(:hover, :focus-visible, .var-open, .var-source, .var-related) > .var-detail { display: inline-flex; }
 .objective-vars:focus-visible { box-shadow: 0 0 0 2px var(--color-base-content); }
 .objective-vars.var-pinned { background: color-mix(in oklch, var(--color-base-content) 18%, transparent); }
 .var-group.var-pinned { border-radius: .375rem; background: color-mix(in oklch, var(--var-tone) 22%, transparent); box-shadow: 0 0 0 .1875rem color-mix(in oklch, var(--var-tone) 22%, transparent); }
