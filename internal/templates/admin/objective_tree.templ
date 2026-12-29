@@ -142,11 +142,11 @@ func MarkChildren(parent models.Objective, children []*ObjectiveTreeNode) {
 func visibilityTip(node *ObjectiveTreeNode) string {
 	switch {
 	case node.Draft:
-		return "Draft: click to publish"
+		return "Hidden: click to show to players"
 	case node.OutOfPlay:
-		return "Hidden: a parent is a draft"
+		return "Hidden: its section is hidden"
 	default:
-		return "Published: click to park"
+		return "Shown to players: click to hide"
 	}
 }
 
@@ -1139,7 +1139,7 @@ templ objectiveRailMark(node *ObjectiveTreeNode) {
 // imply. A row under a drafted parent gets none: the parent carries it.
 templ objectiveDraftTag(node *ObjectiveTreeNode) {
 	if node.Draft {
-		<span class="badge badge-xs shrink-0 objective-draft-tag">Draft</span>
+		<span class="badge badge-xs shrink-0 objective-draft-tag">Hidden</span>
 	}
 }
 

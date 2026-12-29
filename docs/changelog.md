@@ -12,9 +12,11 @@ tag_until: 2027-01-14
 
 ### Added
 - A Publish button that shows what changed, who will see it, and lets you note why.
+- History marks each publish, and can take a quest back to what players have.
 
 ### Changed
 - Edits to an open quest now wait until you publish them.
+- Objectives are now "Shown to players" or "Hidden", instead of published or draft.
 - Teams now keep their points and answers when a block or objective is deleted. Undo the delete and their progress shows up again.
 - Misc code refactors to how blocks are deleted, for readability and consistency.
 

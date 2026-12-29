@@ -761,6 +761,34 @@ func TestPublishRoutes_AnOpenQuestHoldsEditsUntilPublished(t *testing.T) {
 
 	assert.Equal(t, "quest-published", rec.Header().Get("Hx-Trigger"))
 	assert.Empty(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String())
+	assert.Contains(t, h.request(http.MethodGet, "/admin/history", nil).Body.String(), "Wrong bird")
+}
+
+// Going back takes the quest to what players have, and is itself undoable.
+func TestPublishRoutes_GoingBackIsOneUndoableEntry(t *testing.T) {
+	h := newHistoryRig(t)
+	_, err := h.dbc.NewUpdate().Model((*models.Quest)(nil)).
+		Set("start_time = ?", time.Now().UTC().Add(-time.Hour)).
+		Where("id = ?", h.questID).Exec(context.Background())
+	require.NoError(t, err)
+	for _, title := range []string{"Pick a parrot", "Pick a penguin"} {
+		h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
+			"title": {title}, "published": {"true"},
+		})
+	}
+	h.request(http.MethodPost, "/admin/quest/settings", url.Values{"enablePoints": {"on"}})
+	assert.Contains(t, h.request(http.MethodGet, "/admin/history", nil).Body.String(), "Go back to what players have")
+
+	rec := h.request(http.MethodPost, "/admin/history/restore", nil)
+
+	assert.Equal(t, "true", rec.Header().Get("Hx-Refresh"))
+	assert.Equal(t, "Pick a bird", h.birdTitle())
+	assert.Empty(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String())
+	assert.Contains(t, h.log(h.questID)[0].Sentence, "Went back to what players have")
+
+	h.undo(h.newestRow())
+
+	assert.Equal(t, "Pick a penguin", h.birdTitle())
 }
 
 func TestHistoryRoutes_AnUndoIsRecordedOnce(t *testing.T) {

@@ -75,21 +75,20 @@ Hover the band to have it said in a sentence. Click a dot to ask for that many,
 or drag across the dots to let players keep going up to where you stop. A section
 holding more than ten things shows the band in words instead.
 
-The band counts what is in play. Drafting one of the contents lowers what the
-section can reach, and the editor refuses a draft that would put an explicit
-minimum out of reach.
+The band counts what is in play. Hiding one of the contents lowers what the
+section can reach, and the editor refuses to hide one if that would put an
+explicit minimum out of reach.
 
-## Drafts
+## Hidden objectives
 
-Any objective can be a draft. A drafted objective is hidden from players along
-with everything inside it, keeps its place, and comes back exactly where it was
-when you publish it again.
+Any objective can be hidden from players, along with everything inside it. It
+keeps its place, and comes back exactly where it was when you show it again.
 
-New objectives start as drafts, so you can build a section before anyone can see
-it. Nothing inside a draft is marked, so publishing the section restores whatever
-was under it, drafts included.
+New objectives start hidden, so you can build a section before anyone can see
+it. Nothing inside a hidden section is marked, so showing the section restores
+whatever was under it, hidden objectives included.
 
-The quest itself cannot be a draft: that would take the whole game out of play.
+The quest itself cannot be hidden: that would take the whole game out of play.
 
 ## Pass-through
 

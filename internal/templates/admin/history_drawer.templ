@@ -26,7 +26,9 @@ type HistoryRow struct {
 	Via  string
 	// Origin is where the history begins, drawn as a rule rather than a row.
 	Origin bool
-	At     time.Time
+	// Release marks where players were given what is below it, for Note.
+	Release bool
+	At      time.Time
 	// Label completes "Undo: ..." in the action bar.
 	Label string
 	Edits []HistoryEdit
@@ -114,13 +116,53 @@ templ HistoryList(rows []HistoryRow, objective bool) {
 	} else {
 		<ul class="history-list">
 			for _, row := range rows {
-				if row.Origin {
+				if row.Release {
+					@historyRelease(row)
+				} else if row.Origin {
 					@historyStart(row)
 				} else {
 					@historyRow(row)
 				}
 			}
 		</ul>
+	}
+}
+
+templ historyRelease(entry HistoryRow) {
+	<li class="history-start" data-history-release>
+		@icon("arrow-up", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
+		<span>
+			Published
+			<time datetime={ entry.At.UTC().Format(time.RFC3339) } data-start-time>{ entry.At.UTC().Format("2 Jan, 15:04") }</time>
+			if entry.Note != "" {
+				<span class="block">{ entry.Note }</span>
+			}
+		</span>
+	</li>
+}
+
+// HistoryWaiting offers the way back, above the changes it would take back.
+templ HistoryWaiting(count int) {
+	if count > 0 {
+		<div class="history-waiting">
+			<p>
+				if count == 1 {
+					Players don't have 1 change yet.
+				} else {
+					Players don't have { fmt.Sprint(count) } changes yet.
+				}
+			</p>
+			<button
+				type="button"
+				class="btn btn-sm"
+				hx-post="/admin/history/restore"
+				hx-swap="none"
+				hx-confirm="Go back to what players have? You can undo this from History."
+			>
+				@icon("undo-2", templ.Attributes{"class": "w-4 h-4"})
+				Go back to what players have
+			</button>
+		</div>
 	}
 }
 

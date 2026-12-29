@@ -107,6 +107,15 @@
 	content: "+";
 }
 
+.history-waiting {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.5rem;
+	padding-block: 0.75rem;
+	font-size: 0.875rem;
+}
+
 @media (max-width: 480px), (max-height: 700px) {
 	.publish-box > .publish-changes {
 		margin-block: 1rem;

@@ -140,15 +140,9 @@ func (s *PublishService) compare(
 	if err != nil {
 		return nil, nil, err
 	}
-	published, err := s.published.Get(ctx, quest.ID)
-	if err != nil || published == nil {
+	before, err := s.publishedDocument(ctx, quest)
+	if err != nil || before == nil {
 		return current, nil, err
-	}
-	named := *quest
-	named.Name = published.Name
-	before, _, err := s.export.document(&named, &published.Settings, published.Objectives, published.Blocks)
-	if err != nil {
-		return nil, nil, fmt.Errorf("reading the published copy: %w", err)
 	}
 	return current, game.Diff(before, current), nil
 }

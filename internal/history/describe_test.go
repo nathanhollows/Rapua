@@ -45,7 +45,7 @@ func TestDescribe_ThreeChangesAreAllListed(t *testing.T) {
 		field("bird", "Pick a bird", game.FieldMaxNext, 0, 3),
 	}, blockNames)
 
-	assert.Equal(t, "Changed the routing, parked it and changed how many are offered at once", got.Summary)
+	assert.Equal(t, "Changed the routing, hid it and changed how many are offered at once", got.Summary)
 }
 
 func TestDescribe_TheDescriptionIsSetRewrittenOrCleared(t *testing.T) {
@@ -87,7 +87,7 @@ func TestDescribe_SeveralObjectivesNameWhichEachPhraseIsAbout(t *testing.T) {
 	}, blockNames)
 
 	assert.Equal(t, "Pick a bird and 1 more", got.Name)
-	assert.Equal(t, "Changed the routing of “Pick a bird” and parked “Pick a fish”", got.Summary)
+	assert.Equal(t, "Changed the routing of “Pick a bird” and hid “Pick a fish”", got.Summary)
 	assert.Equal(t, []string{"bird", "fish"}, got.Units)
 }
 

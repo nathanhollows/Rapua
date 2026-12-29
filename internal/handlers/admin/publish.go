@@ -4,17 +4,23 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
+	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/flash"
+	"github.com/nathanhollows/Rapua/v8/internal/history"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 	templates "github.com/nathanhollows/Rapua/v8/internal/templates/admin"
+	"github.com/nathanhollows/Rapua/v8/models"
 )
 
 // PublishService holds back a quest's edits until the owner releases them.
 type PublishService interface {
 	Waiting(ctx context.Context, questID string) (services.Waiting, error)
 	PublishSeen(ctx context.Context, questID, userID, reason, seen string) error
+	Releases(ctx context.Context, questID string) ([]models.QuestPublication, error)
+	PublishedDocument(ctx context.Context, questID string) (*game.GameDoc, error)
 }
 
 // maxReason keeps a note a note.
@@ -91,4 +97,56 @@ func (h *Handler) Publish(w http.ResponseWriter, r *http.Request) {
 		Render(r.Context(), w); err != nil {
 		h.logger.ErrorContext(r.Context(), "Publish: rendering toast", "error", err)
 	}
+}
+
+// withReleases slots a marker into the history wherever players were published to.
+func (h *Handler) withReleases(
+	ctx context.Context, questID string, rows []templates.HistoryRow,
+) []templates.HistoryRow {
+	releases, err := h.publishService.Releases(ctx, questID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "History: listing releases", "quest_id", questID, "error", err)
+		return rows
+	}
+	for _, release := range releases {
+		at := slices.IndexFunc(rows, func(row templates.HistoryRow) bool {
+			return !row.At.After(release.CreatedAt)
+		})
+		if at < 0 {
+			at = len(rows)
+		}
+		rows = slices.Insert(rows, at, templates.HistoryRow{
+			Release: true, At: release.CreatedAt, Note: release.Reason,
+		})
+	}
+	return rows
+}
+
+// HistoryRestore takes the quest back to what players have.
+func (h *Handler) HistoryRestore(w http.ResponseWriter, r *http.Request) {
+	user := h.UserFromContext(r.Context())
+	questID := user.CurrentQuestID
+	changed, err := h.historyService.Restore(r.Context(), questID, user.ID,
+		func(ctx context.Context) (*game.GameDoc, error) {
+			return h.publishService.PublishedDocument(ctx, questID)
+		})
+	var refused *history.UndoRefusedError
+	if errors.As(err, &refused) {
+		if renderErr := templates.Toast(*flash.NewError(refused.Reason)).Render(r.Context(), w); renderErr != nil {
+			h.logger.ErrorContext(r.Context(), "HistoryRestore: rendering the refusal", "error", renderErr)
+		}
+		return
+	}
+	if err != nil {
+		h.handleError(w, r, "HistoryRestore: restoring", "Could not go back. Nothing was changed.",
+			"error", err, "quest_id", questID)
+		return
+	}
+	if !changed {
+		h.handleSuccess(w, r, "You already have what players have")
+		return
+	}
+	// The page shows the old content, so all of it is loaded again.
+	w.Header().Set("Hx-Refresh", "true")
+	w.WriteHeader(http.StatusNoContent)
 }

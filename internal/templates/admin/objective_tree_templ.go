@@ -150,11 +150,11 @@ func MarkChildren(parent models.Objective, children []*ObjectiveTreeNode) {
 func visibilityTip(node *ObjectiveTreeNode) string {
 	switch {
 	case node.Draft:
-		return "Draft: click to publish"
+		return "Hidden: click to show to players"
 	case node.OutOfPlay:
-		return "Hidden: a parent is a draft"
+		return "Hidden: its section is hidden"
 	default:
-		return "Published: click to park"
+		return "Shown to players: click to hide"
 	}
 }
 
@@ -2533,7 +2533,7 @@ func objectiveDraftTag(node *ObjectiveTreeNode) templ.Component {
 		}
 		ctx = templ.ClearChildren(ctx)
 		if node.Draft {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 164, "<span class=\"badge badge-xs shrink-0 objective-draft-tag\">Draft</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 164, "<span class=\"badge badge-xs shrink-0 objective-draft-tag\">Hidden</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

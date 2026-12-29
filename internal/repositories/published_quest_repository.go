@@ -126,6 +126,22 @@ func (r *PublishedQuestRepository) Latest(ctx context.Context, questID string) (
 	return entry, nil
 }
 
+// Releases lists the publishes made while teams could play, or with a reason
+// given, newest first. The documents are left out.
+func (r *PublishedQuestRepository) Releases(
+	ctx context.Context, questID string,
+) ([]models.QuestPublication, error) {
+	var entries []models.QuestPublication
+	err := r.db.NewSelect().Model(&entries).ExcludeColumn("doc").
+		Where("quest_id = ?", questID).
+		Where("(open = ? OR reason != '')", true).
+		Order("id DESC").Scan(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing releases: %w", err)
+	}
+	return entries, nil
+}
+
 // PlayedSince reports whether any team did anything after a log entry was made.
 func (r *PublishedQuestRepository) PlayedSince(
 	ctx context.Context, entry *models.QuestPublication,

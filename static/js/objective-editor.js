@@ -279,7 +279,7 @@
 
 	// Along the top the rail scrolls sideways, and a drag would fight the swipe.
 	const stacked = window.matchMedia('(max-width: 600px)');
-	const railDisabled = () => locked() || stacked.matches;
+	const railDisabled = () => stacked.matches;
 
 	function bindRails() {
 		if (!window.Sortable) return;

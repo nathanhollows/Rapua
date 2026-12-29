@@ -459,12 +459,12 @@ templ nav(user models.User, section string) {
 				}
 			</div>
 			<div class="min-w-0 flex items-center justify-end gap-2">
-				if user.CurrentQuestID != "" {
-					@publishSlot()
-				}
 				<div id="quest-switcher" class="contents">
 					@questSwitcher(user, section)
 				</div>
+				if user.CurrentQuestID != "" {
+					@publishSlot()
+				}
 				<div class="dropdown dropdown-end hidden lg:inline-block">
 					<div tabindex="0" role="button" class="btn btn-ghost btn-circle tooltip tooltip-bottom" data-tip="Account" aria-label="Account">
 						@icon("user", templ.Attributes{"class": "w-5 h-5"})

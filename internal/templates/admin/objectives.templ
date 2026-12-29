@@ -117,9 +117,9 @@ func (z zoneWords) Blocks(data EditObjectiveData) blocks.Blocks {
 // visibilityBtnTip names what a click on the visibility button does.
 func visibilityBtnTip(draft bool) string {
 	if draft {
-		return "Draft: click to publish"
+		return "Hidden: click to show to players"
 	}
-	return "Published: click to park"
+	return "Shown to players: click to hide"
 }
 
 // bandValueStr renders nil as blank, so the input's own placeholder shows
@@ -401,12 +401,12 @@ templ objectiveVisibilityControl(draft bool) {
 			if cb.checked
 				add .hidden to #visibility-eye-off
 				remove .hidden from #visibility-eye
-				set #visibility-label's textContent to 'Published'
+				set #visibility-label's textContent to 'Shown to players'
 				set my @aria-checked to 'true'
 			else
 				add .hidden to #visibility-eye
 				remove .hidden from #visibility-eye-off
-				set #visibility-label's textContent to 'Draft'
+				set #visibility-label's textContent to 'Hidden'
 				set my @aria-checked to 'false'
 			end"
 	>
@@ -418,9 +418,9 @@ templ objectiveVisibilityControl(draft bool) {
 		</span>
 		<span id="visibility-label">
 			if draft {
-				Draft
+				Hidden
 			} else {
-				Published
+				Shown to players
 			}
 		</span>
 		<i aria-hidden="true"></i>

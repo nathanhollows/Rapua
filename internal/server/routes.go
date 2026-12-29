@@ -462,6 +462,7 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 		r.Get("/publish/button", adminHandler.PublishButton)
 		// Not wrapped in editRecording: undo records itself and takes the same lock.
 		r.Post("/history/undo", adminHandler.HistoryUndo)
+		r.Post("/history/restore", adminHandler.HistoryRestore)
 		r.Route("/activity", func(r chi.Router) {
 			r.Get("/", adminHandler.Activity)
 			r.Get("/runs", adminHandler.ActivityRunsOverview)

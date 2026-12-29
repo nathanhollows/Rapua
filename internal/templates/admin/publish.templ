@@ -39,14 +39,17 @@ templ PublishButton(count int) {
 	if count > 0 {
 		<button
 			type="button"
-			class="btn btn-sm btn-accent"
+			class="btn btn-sm btn-accent shrink-0 sm:mx-2"
 			aria-label={ publishLabel(count) }
 			hx-get="/admin/publish"
 			hx-target="#publish-review"
 			hx-swap="innerHTML"
 			_="on click set #publish-review's innerHTML to '' then call publish_modal.showModal()"
 		>
-			<span class="hidden sm:inline">{ publishLabel(count) }</span>
+			<span class="hidden sm:flex items-center gap-2" aria-hidden="true">
+				Publish
+				<span class="badge badge-sm border-0 bg-accent-content text-accent">{ fmt.Sprint(count) }</span>
+			</span>
 			<span class="sm:hidden flex items-center gap-1" aria-hidden="true">
 				@icon("arrow-up", templ.Attributes{"class": "w-4 h-4"})
 				{ fmt.Sprint(count) }

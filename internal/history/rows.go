@@ -75,7 +75,10 @@ func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
 			if entry.Undoes == nil && entry.Via == "" {
 				entry.key = stackKey(changes)
 			}
-			if summary := bulkSummary(changes); entry.Via != "" && summary != "" {
+			if summary := bulkSummary(changes); entry.Via == ViaPublished && summary != "" {
+				entry.Name, entry.Summary = restoredName, summary
+				entry.Sentence = restoredName + ": " + lowerFirst(summary)
+			} else if entry.Via != "" && summary != "" {
 				entry.Note = edits[i].Note
 				entry.Name, entry.Summary = bulkPrefix+entry.Via, summary
 				entry.Sentence = bulkPrefix + quoted(entry.Via) + ": " + lowerFirst(summary)

@@ -83,7 +83,7 @@ func sampleHistory() []HistoryRow {
 	})
 	rows[1].Preview = mustJSON(history.Preview{
 		Rows:  []string{"bird", "fish"},
-		Lines: []string{"The routing of “Pick a bird” goes back to “free roam”", "“Pick a fish” is published again"},
+		Lines: []string{"The routing of “Pick a bird” goes back to “free roam”", "“Pick a fish” is shown to players again"},
 	})
 	rows[2].Preview = mustJSON(history.Preview{
 		Rows:   []string{"fish"},
