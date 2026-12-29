@@ -138,8 +138,8 @@ func NewBlockRepository(db *bun.DB, stateRepo BlockStateRepository) BlockReposit
 	}
 }
 
-// NewPublishedBlockRepository reads the blocks teams play. Its writes still go
-// to the editor's table, so give it only to code that serves teams.
+// NewPublishedBlockRepository is for code that serves teams only: it reads the
+// published blocks but still writes to the editor's.
 func NewPublishedBlockRepository(db *bun.DB, stateRepo BlockStateRepository) BlockRepository {
 	return &blockRepository{db: db, stateRepo: stateRepo, readsPublished: true}
 }

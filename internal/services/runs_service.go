@@ -348,14 +348,25 @@ func (s *RunService) GetCompletedObjectives(ctx context.Context, questID, runCod
 	return result, nil
 }
 
-// PlayedObjectives returns the objectives teams have, which differ from the
-// editor's while edits are waiting to be published.
+// PlayedObjectives returns the objectives teams have, so that live views do not
+// report on edits still waiting to be published.
 func (s *RunService) PlayedObjectives(ctx context.Context, questID string) ([]models.Objective, error) {
 	objectives, err := s.objectiveRepo.FindTreeByQuestID(ctx, questID)
 	if err != nil {
 		return nil, fmt.Errorf("loading the objectives teams have: %w", err)
 	}
 	return objectives, nil
+}
+
+// PlayedSettings returns the settings teams have, which differ from the
+// editor's while edits are waiting to be published.
+func (s *RunService) PlayedSettings(ctx context.Context, questID string) (models.QuestSettings, error) {
+	// The repository only loads a quest for a run, so ask on behalf of a blank one.
+	run := models.Run{QuestID: questID, Quest: models.Quest{ID: questID}}
+	if err := s.teamRepo.LoadQuest(ctx, &run); err != nil {
+		return models.QuestSettings{}, fmt.Errorf("loading the settings teams have: %w", err)
+	}
+	return run.Quest.Settings, nil
 }
 
 // LastSeenByRun reports each run's most recent block interaction, keyed by run code.

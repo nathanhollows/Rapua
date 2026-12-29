@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -27,11 +28,24 @@ func (h *Handler) Activity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c := templates.ActivityTracker(user.CurrentQuest, summaries, user.FreeCredits+user.PaidCredits)
+	quest := h.playedQuest(r.Context(), user.CurrentQuest)
+	c := templates.ActivityTracker(quest, summaries, user.FreeCredits+user.PaidCredits)
 	err = templates.Layout(c, *user, "Activity", "Activity").Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "Activity: rendering template", "error", err)
 	}
+}
+
+// playedQuest is the quest with the settings its teams have, for views that
+// report on them. The settings are the editor's if the others cannot be read.
+func (h *Handler) playedQuest(ctx context.Context, quest models.Quest) models.Quest {
+	settings, err := h.runService.PlayedSettings(ctx, quest.ID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "loading published settings", "quest_id", quest.ID, "error", err)
+		return quest
+	}
+	quest.Settings = settings
+	return quest
 }
 
 // ActivityRunsOverview displays the activity tracker page.
@@ -99,7 +113,7 @@ func (h *Handler) ActivityRunsOverview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	unusedCodes := len(user.CurrentQuest.Runs) - len(teams)
-	err = templates.ActivityTeamsTable(user.CurrentQuest.Settings, len(objectives), leaderboardData, unusedCodes, sortField, sortOrder).
+	err = templates.ActivityTeamsTable(h.playedQuest(r.Context(), user.CurrentQuest).Settings, len(objectives), leaderboardData, unusedCodes, sortField, sortOrder).
 		Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ActivityRunsOverview: rendering template", "error", err)
@@ -140,7 +154,7 @@ func (h *Handler) ActivityStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = templates.ActivityStats(user.CurrentQuest, summaries).Render(r.Context(), w)
+	err = templates.ActivityStats(h.playedQuest(r.Context(), user.CurrentQuest), summaries).Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ActivityStats: rendering template", "error", err)
 	}
@@ -164,7 +178,8 @@ func (h *Handler) ActivityRecent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = templates.RecentActivity(entries, user.CurrentQuest.Settings.EnablePoints).Render(r.Context(), w)
+	points := h.playedQuest(r.Context(), user.CurrentQuest).Settings.EnablePoints
+	err = templates.RecentActivity(entries, points).Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ActivityRecent: rendering template", "error", err)
 	}
@@ -225,7 +240,7 @@ func (h *Handler) RunActivity(w http.ResponseWriter, r *http.Request) {
 	completedObjectives := subtractObjectivesByID(objectives, incompleteObjectives)
 
 	err = templates.RunActivity(
-		user.CurrentQuest.Settings, *team, notifications, incompleteObjectives, completedObjectives,
+		team.Quest.Settings, *team, notifications, incompleteObjectives, completedObjectives,
 	).Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "RunActivity: rendering template", "error", err)

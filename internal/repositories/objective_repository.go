@@ -104,8 +104,8 @@ func NewObjectiveRepository(db *bun.DB) ObjectiveRepository {
 	return &objectiveRepository{db: db}
 }
 
-// NewPublishedObjectiveRepository reads the objectives teams play. Its writes
-// still go to the editor's table, so give it only to code that serves teams.
+// NewPublishedObjectiveRepository is for code that serves teams only: it reads
+// the published objectives but still writes to the editor's.
 func NewPublishedObjectiveRepository(db *bun.DB) ObjectiveRepository {
 	return &objectiveRepository{db: db, readsPublished: true}
 }

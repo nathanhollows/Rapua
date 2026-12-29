@@ -97,7 +97,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	instanceSettingsRepo := repositories.NewQuestSettingsRepository(dbc)
 	notificationRepo := repositories.NewNotificationRepository(dbc)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
-	// Everything about teams reads what has been published.
+	// Separate from the editor's repos so that waiting edits stay hidden from teams.
 	playedObjectiveRepo := repositories.NewPublishedObjectiveRepository(dbc)
 	playedBlockRepo := repositories.NewPublishedBlockRepository(dbc, blockStateRepo)
 	objectiveContextCompletionRepo := repositories.NewObjectiveContextCompletionRepository(dbc)

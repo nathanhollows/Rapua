@@ -7,13 +7,12 @@ import (
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/contextkeys"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
+	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// An open quest with one edit of each kind waiting: teams must see none of them,
-// and a preview all of them.
 func TestPublishedReads_TeamsSeeNothingUntilPublished(t *testing.T) {
 	rig := newPublishRig(t)
 	ctx := context.Background()
@@ -61,6 +60,11 @@ func TestPublishedReads_TeamsSeeNothingUntilPublished(t *testing.T) {
 	blocksLeft, _, err := blockRepo.FindBlocksAndStatesByOwnerIDAndRunCode(ctx, rig.questID, "ABCDEF")
 	require.NoError(t, err)
 	assert.Len(t, blocksLeft, 1)
+
+	admin := services.NewRunService(nil, runs, nil, nil, nil, nil, nil, nil, nil, nil)
+	settings, err := admin.PlayedSettings(ctx, rig.questID)
+	require.NoError(t, err)
+	assert.Equal(t, points, settings.EnablePoints)
 
 	trial := team(preview)
 	assert.Equal(t, "Harbour at night", trial.Quest.Name)

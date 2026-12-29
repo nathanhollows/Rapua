@@ -241,8 +241,8 @@ func (r *teamRepository) LoadQuest(ctx context.Context, team *models.Run) error 
 	return r.showPublished(ctx, &team.Quest)
 }
 
-// showPublished replaces what a team sees of the quest itself with what was last
-// published. A quest without a published copy is left as it is.
+// showPublished hides a waiting rename or settings change from teams. Previews,
+// and quests with no published copy, keep the editor's.
 func (r *teamRepository) showPublished(ctx context.Context, quest *models.Quest) error {
 	if ctx.Value(contextkeys.PreviewKey) != nil {
 		return nil
