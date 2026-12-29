@@ -26,19 +26,31 @@ type PublishService interface {
 // maxReason keeps a note a note.
 const maxReason = 300
 
-// PublishButton renders the nav's button, or nothing if players are up to date.
-func (h *Handler) PublishButton(w http.ResponseWriter, r *http.Request) {
-	user := h.UserFromContext(r.Context())
-	if user.CurrentQuestID == "" {
-		return
+// OfferPublishing lets the nav draw the publish button with the page.
+func (h *Handler) OfferPublishing(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := templates.WithWaitingCount(r.Context(), h.waitingCount)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// waitingCount is zero when it cannot be worked out: the nav should still draw.
+func (h *Handler) waitingCount(ctx context.Context) int {
+	user := h.UserFromContext(ctx)
+	if user == nil || user.CurrentQuestID == "" {
+		return 0
 	}
-	waiting, err := h.publishService.Waiting(r.Context(), user.CurrentQuestID)
+	waiting, err := h.publishService.Waiting(ctx, user.CurrentQuestID)
 	if err != nil {
-		h.logger.ErrorContext(r.Context(), "PublishButton: finding what is waiting",
-			"quest_id", user.CurrentQuestID, "error", err)
-		return
+		h.logger.ErrorContext(ctx, "finding what is waiting", "quest_id", user.CurrentQuestID, "error", err)
+		return 0
 	}
-	if err := templates.PublishButton(waiting.Count).Render(r.Context(), w); err != nil {
+	return waiting.Count
+}
+
+// PublishButton redraws the nav's button after an edit.
+func (h *Handler) PublishButton(w http.ResponseWriter, r *http.Request) {
+	if err := templates.PublishButton(h.waitingCount(r.Context())).Render(r.Context(), w); err != nil {
 		h.logger.ErrorContext(r.Context(), "PublishButton: rendering", "error", err)
 	}
 }
@@ -99,25 +111,33 @@ func (h *Handler) Publish(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// withReleases slots a marker into the history wherever players were published to.
+// withReleases marks where players were given a version.
 func (h *Handler) withReleases(
-	ctx context.Context, questID string, rows []templates.HistoryRow,
+	ctx context.Context, quest *models.Quest, rows []templates.HistoryRow,
 ) []templates.HistoryRow {
-	releases, err := h.publishService.Releases(ctx, questID)
+	releases, err := h.publishService.Releases(ctx, quest.ID)
 	if err != nil {
-		h.logger.ErrorContext(ctx, "History: listing releases", "quest_id", questID, "error", err)
+		h.logger.ErrorContext(ctx, "History: listing releases", "quest_id", quest.ID, "error", err)
 		return rows
 	}
+	markers := make([]templates.HistoryRow, 0, len(releases)+1)
 	for _, release := range releases {
+		markers = append(markers, templates.HistoryRow{Release: true, At: release.CreatedAt, Note: release.Reason})
+	}
+	if opened, ok := services.OpenedAt(quest); ok {
+		markers = append(markers, templates.HistoryRow{Release: true, Opened: true, At: opened})
+	}
+	slices.SortStableFunc(markers, func(a, b templates.HistoryRow) int { return b.At.Compare(a.At) })
+
+	for _, marker := range markers {
 		at := slices.IndexFunc(rows, func(row templates.HistoryRow) bool {
-			return !row.At.After(release.CreatedAt)
+			return !row.At.After(marker.At)
 		})
+		// Older than everything listed, as are the rest.
 		if at < 0 {
-			at = len(rows)
+			break
 		}
-		rows = slices.Insert(rows, at, templates.HistoryRow{
-			Release: true, At: release.CreatedAt, Note: release.Reason,
-		})
+		rows = slices.Insert(rows, at, marker)
 	}
 	return rows
 }
@@ -143,7 +163,7 @@ func (h *Handler) HistoryRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !changed {
-		h.handleSuccess(w, r, "You already have what players have")
+		h.handleSuccess(w, r, "There are no unpublished changes")
 		return
 	}
 	// The page shows the old content, so all of it is loaded again.

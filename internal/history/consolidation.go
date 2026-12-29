@@ -88,6 +88,10 @@ func (s *ConsolidationService) ConsolidateQuest(
 	}
 
 	book, rows := readLog(edits)
+	releases := s.history.releaseTimes(ctx, questID)
+	for i := range rows {
+		rows[i].era = s.history.era(releases, rows[i].At)
+	}
 	stacks := settledStacks(rows, s.now().Add(-recentWindow))
 	if len(stacks) == 0 {
 		return ConsolidationStats{}, nil

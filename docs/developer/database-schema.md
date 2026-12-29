@@ -141,6 +141,11 @@ an objective's two contexts.
 
 No timestamps — `Block` doesn't embed the base `created_at`/`updated_at` fields that most other models do.
 
+### Published copy
+Teams read `published_objectives`, `published_blocks` and `published_settings`, which mirror `objectives`, `blocks` and the quest's settings, with the same ids. The editor writes the originals, and publishing copies them across. A migration that changes a mirrored column must change both.
+
+`quest_publications` logs each publish: who, when, why, whether the quest was open, which objectives changed, and the gzipped document.
+
 ### Run
 A team of players participating in a quest. (Was `Team`.)
 

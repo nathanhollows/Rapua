@@ -68,9 +68,10 @@ Choose **Download data** on the [Runs](/admin/runs) page to take your quest's da
 
 | File | What it holds |
 |---|---|
-| `runs.csv` | One line per run: code, name, when it started and finished, points, status and progress. |
+| `runs.csv` | One line per run: code, name, when it started and finished, points, status, progress and the versions it played. |
 | `events.csv` | One line per thing that happened, such as an objective opened or an answer given. The `data` column holds the details as JSON. Removed objectives keep their names if History recorded the removal. |
-| `quest.json` | The quest as it is now. |
+| `quest.json` | The quest as it is now, including edits not yet published. |
+| `versions.csv` and `versions/` | Each version teams could play: its number, when it was published, why, and the quest itself. A run's `versions` column uses these numbers. It is empty for play from before versions were kept. |
 | `images/` | The photos and videos teams uploaded, named by run code and block. Any that can no longer be found are listed in `missing.txt`. |
 
 Times are in UTC. Nothing is anonymised, so remove names and photos yourself before sharing the files.

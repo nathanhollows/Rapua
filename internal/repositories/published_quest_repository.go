@@ -142,6 +142,18 @@ func (r *PublishedQuestRepository) Releases(
 	return entries, nil
 }
 
+// All lists oldest first, as a publication's position is its version number.
+func (r *PublishedQuestRepository) All(
+	ctx context.Context, questID string,
+) ([]models.QuestPublication, error) {
+	var entries []models.QuestPublication
+	err := r.db.NewSelect().Model(&entries).Where("quest_id = ?", questID).Order("id ASC").Scan(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing publications: %w", err)
+	}
+	return entries, nil
+}
+
 // PlayedSince reports whether any team did anything after a log entry was made.
 func (r *PublishedQuestRepository) PlayedSince(
 	ctx context.Context, entry *models.QuestPublication,

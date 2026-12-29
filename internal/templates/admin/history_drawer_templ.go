@@ -36,7 +36,9 @@ type HistoryRow struct {
 	Origin bool
 	// Release marks where players were given what is below it, for Note.
 	Release bool
-	At      time.Time
+	// Opened marks the release made by the quest opening.
+	Opened bool
+	At     time.Time
 	// Label completes "Undo: ..." in the action bar.
 	Label string
 	Edits []HistoryEdit
@@ -150,7 +152,7 @@ func HistoryDrawer(objectiveID string) templ.Component {
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.ResolveAttributeValue(objectiveID)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 96, Col: 39}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 98, Col: 39}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 		if templ_7745c5c3_Err != nil {
@@ -163,7 +165,7 @@ func HistoryDrawer(objectiveID string) templ.Component {
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.ResolveAttributeValue(historyURL(objectiveID))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 97, Col: 35}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 99, Col: 35}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 		if templ_7745c5c3_Err != nil {
@@ -260,59 +262,57 @@ func historyRelease(entry HistoryRow) templ.Component {
 			templ_7745c5c3_Var6 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<li class=\"history-start\" data-history-release>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = icon("arrow-up", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"}).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span>Published <time datetime=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<li class=\"history-start\" data-history-release><span>Published <time datetime=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var7 string
 		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.ResolveAttributeValue(entry.At.UTC().Format(time.RFC3339))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 136, Col: 55}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 137, Col: 55}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" data-start-time>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" data-start-time>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var8 string
 		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(entry.At.UTC().Format("2 Jan, 15:04"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 136, Col: 113}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 137, Col: 113}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</time> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</time> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if entry.Note != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<span class=\"block\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<q class=\"history-reason\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var9 string
 			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(entry.Note)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 138, Col: 36}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 139, Col: 42}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</q> ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		if entry.Opened {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"block\">Quest opened</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -353,38 +353,30 @@ func HistoryWaiting(count int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if count == 1 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "Players don't have 1 change yet.")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "There is 1 unpublished change.")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "Players don't have ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "There are ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var11 string
 				templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprint(count))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 152, Col: 43}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 156, Col: 34}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, " changes yet.")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, " unpublished changes.")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</p><button type=\"button\" class=\"btn btn-sm\" hx-post=\"/admin/history/restore\" hx-swap=\"none\" hx-confirm=\"Go back to what players have? You can undo this from History.\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = icon("undo-2", templ.Attributes{"class": "w-4 h-4"}).Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "Go back to what players have</button></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</p><div class=\"grid grid-cols-2 gap-2\"><button type=\"button\" class=\"btn btn-sm btn-secondary\" onclick=\"revert_changes_modal.showModal()\">Revert</button> <button type=\"button\" class=\"btn btn-sm btn-accent\" hx-get=\"/admin/publish\" hx-target=\"#publish-review\" hx-swap=\"innerHTML\" _=\"on click set #publish-review's innerHTML to '' then call publish_modal.showModal()\">Publish</button></div></div><dialog id=\"revert_changes_modal\" class=\"modal modal-bottom sm:modal-middle\"><div class=\"modal-box\"><h3 class=\"font-bold text-lg\">Revert unpublished changes?</h3><p class=\"py-3\">The quest goes back to what players have. You can undo this from History.</p><div class=\"modal-action\"><button type=\"button\" class=\"btn\" onclick=\"revert_changes_modal.close()\">Nevermind</button> <button type=\"button\" class=\"btn btn-primary\" hx-post=\"/admin/history/restore\" hx-swap=\"none\" onclick=\"revert_changes_modal.close()\">Revert changes</button></div></div><form method=\"dialog\" class=\"modal-backdrop\"><button>Close</button></form></dialog>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -414,7 +406,7 @@ func historyStart(entry HistoryRow) templ.Component {
 			templ_7745c5c3_Var12 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<li class=\"history-start\" data-history-start>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<li class=\"history-start\" data-history-start>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -422,33 +414,33 @@ func historyStart(entry HistoryRow) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<span>History starts <time datetime=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<span>History starts <time datetime=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var13 string
 		templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.ResolveAttributeValue(entry.At.UTC().Format(time.RFC3339))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 174, Col: 55}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 202, Col: 55}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\" data-start-time>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\" data-start-time>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var14 string
 		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(entry.At.UTC().Format("2 Jan, 15:04"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 174, Col: 113}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 202, Col: 113}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</time></span></li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</time></span></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -484,7 +476,7 @@ func historyRow(entry HistoryRow) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<li class=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<li class=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -497,107 +489,107 @@ func historyRow(entry HistoryRow) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" data-history-row><div class=\"history-box\"><div class=\"history-line\"><button type=\"button\" class=\"history-pick\" aria-pressed=\"false\" data-history-pick data-label=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" data-history-row><div class=\"history-box\"><div class=\"history-line\"><button type=\"button\" class=\"history-pick\" aria-pressed=\"false\" data-history-pick data-label=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var18 string
 		templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.ResolveAttributeValue(entry.Label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 193, Col: 28}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 221, Col: 28}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var18)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" data-entry=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" data-entry=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var19 string
 		templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(entry.Entry))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 194, Col: 40}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 222, Col: 40}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var19)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\" data-verb=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" data-verb=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var20 string
 		templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.ResolveAttributeValue(entry.Verb)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 195, Col: 26}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 223, Col: 26}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if entry.Preview != "" && entry.Blocked == "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, " data-preview=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, " data-preview=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var21 string
 			templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.ResolveAttributeValue(entry.Preview)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 197, Col: 33}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 225, Col: 33}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var21)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
 		if entry.Blocked != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, " aria-disabled=\"true\" data-blocked=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, " aria-disabled=\"true\" data-blocked=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var22 string
 			templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.ResolveAttributeValue(entry.Blocked)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 201, Col: 33}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 229, Col: 33}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var22)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
 		if !entry.BlockedAt.IsZero() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, " data-blocked-at=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, " data-blocked-at=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var23 string
 			templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.ResolveAttributeValue(entry.BlockedAt.UTC().Format(time.RFC3339))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 204, Col: 65}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 232, Col: 65}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var23)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "><span class=\"history-tile\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "><span class=\"history-tile\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -605,75 +597,75 @@ func historyRow(entry HistoryRow) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</span> <span class=\"history-words\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</span> <span class=\"history-words\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if entry.Note != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<span class=\"history-say\"><b>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "<span class=\"history-say\"><b>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var24 string
 			templ_7745c5c3_Var24, templ_7745c5c3_Err = templ.JoinStringErrs(entry.Via)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 212, Col: 46}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 240, Col: 46}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var24))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</b>: ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</b>: ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var25 string
 			templ_7745c5c3_Var25, templ_7745c5c3_Err = templ.JoinStringErrs(entry.Note)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 212, Col: 66}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 240, Col: 66}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var25))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</span> <span class=\"history-counts\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</span> <span class=\"history-counts\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var26 string
 			templ_7745c5c3_Var26, templ_7745c5c3_Err = templ.JoinStringErrs(entry.Summary)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 213, Col: 50}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 241, Col: 50}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var26))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<span class=\"history-say\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<span class=\"history-say\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, part := range historyParts(historyText(entry)) {
 				if part.Name {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<b>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<b>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var27 string
 					templ_7745c5c3_Var27, templ_7745c5c3_Err = templ.JoinStringErrs(part.Text)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 218, Col: 23}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 246, Col: 23}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var27))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "</b>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "</b>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -681,7 +673,7 @@ func historyRow(entry HistoryRow) templ.Component {
 					var templ_7745c5c3_Var28 string
 					templ_7745c5c3_Var28, templ_7745c5c3_Err = templ.JoinStringErrs(part.Text)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 220, Col: 20}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 248, Col: 20}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var28))
 					if templ_7745c5c3_Err != nil {
@@ -689,43 +681,43 @@ func historyRow(entry HistoryRow) templ.Component {
 					}
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</span></button> <span class=\"history-slot\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</span></button> <span class=\"history-slot\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if entry.Blocked != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<span class=\"history-when\" data-blocked-note data-note=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<span class=\"history-when\" data-blocked-note data-note=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var29 string
 			templ_7745c5c3_Var29, templ_7745c5c3_Err = templ.ResolveAttributeValue(blockedNoteOf(entry))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 229, Col: 82}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 257, Col: 82}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var29)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "\" title=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "\" title=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var30 string
 			templ_7745c5c3_Var30, templ_7745c5c3_Err = templ.ResolveAttributeValue(blockedNoteOf(entry))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 229, Col: 113}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 257, Col: 113}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var30)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -737,7 +729,7 @@ func historyRow(entry HistoryRow) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "</span> <button type=\"button\" class=\"history-pill history-jump\" title=\"Go to the later change that is in the way\" data-show-blocker hidden>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "</span> <button type=\"button\" class=\"history-pill history-jump\" title=\"Go to the later change that is in the way\" data-show-blocker hidden>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -745,12 +737,12 @@ func historyRow(entry HistoryRow) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "Jump</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "Jump</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<span class=\"history-when\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<span class=\"history-when\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -758,20 +750,20 @@ func historyRow(entry HistoryRow) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "</span> <button type=\"submit\" form=\"history-undo\" class=\"history-pill\" data-history-do data-entry=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "</span> <button type=\"submit\" form=\"history-undo\" class=\"history-pill\" data-history-do data-entry=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var31 string
 			templ_7745c5c3_Var31, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(entry.Entry))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 241, Col: 120}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 269, Col: 120}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var31)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -782,18 +774,18 @@ func historyRow(entry HistoryRow) templ.Component {
 			var templ_7745c5c3_Var32 string
 			templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.JoinStringErrs(historyVerb(entry))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 243, Col: 26}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 271, Col: 26}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var32))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</span></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "</span></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -801,70 +793,70 @@ func historyRow(entry HistoryRow) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<!-- Opens under the clicked row, so what the change does sits beside the button that does it. --><div class=\"history-more\" data-history-more hidden>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<!-- Opens under the clicked row, so what the change does sits beside the button that does it. --><div class=\"history-more\" data-history-more hidden>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if entry.Status != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<p class=\"history-lead\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<p class=\"history-lead\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var33 string
 			templ_7745c5c3_Var33, templ_7745c5c3_Err = templ.JoinStringErrs(entry.Status)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 253, Col: 19}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 281, Col: 19}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var33))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, " <time datetime=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, " <time datetime=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var34 string
 			templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.ResolveAttributeValue(entry.StatusAt.UTC().Format(time.RFC3339))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 254, Col: 63}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 282, Col: 63}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var34)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "\" data-status>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "\" data-status>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var35 string
 			templ_7745c5c3_Var35, templ_7745c5c3_Err = templ.JoinStringErrs(entry.StatusAt.UTC().Format("15:04"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 254, Col: 116}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 282, Col: 116}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var35))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "</time>.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "</time>.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
 		if entry.Blocked == "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "<ul class=\"history-lines\" data-history-lines aria-live=\"polite\"></ul><div class=\"flex justify-end\"><button type=\"submit\" form=\"history-undo\" class=\"btn btn-primary btn-sm\" data-history-do data-entry=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "<ul class=\"history-lines\" data-history-lines aria-live=\"polite\"></ul><div class=\"flex justify-end\"><button type=\"submit\" form=\"history-undo\" class=\"btn btn-primary btn-sm\" data-history-do data-entry=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var36 string
 			templ_7745c5c3_Var36, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(entry.Entry))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 260, Col: 130}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 288, Col: 130}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var36)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -875,18 +867,18 @@ func historyRow(entry HistoryRow) templ.Component {
 			var templ_7745c5c3_Var37 string
 			templ_7745c5c3_Var37, templ_7745c5c3_Err = templ.JoinStringErrs(historyVerb(entry))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 262, Col: 26}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 290, Col: 26}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var37))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, " this change</button></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, " this change</button></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<p class=\"history-reason\" data-reason aria-live=\"polite\"></p><div class=\"flex justify-end\"><button type=\"button\" class=\"btn btn-sm\" data-show-blocker hidden>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "<p class=\"history-reason\" data-reason aria-live=\"polite\"></p><div class=\"flex justify-end\"><button type=\"button\" class=\"btn btn-sm\" data-show-blocker hidden>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -894,12 +886,12 @@ func historyRow(entry HistoryRow) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "Show the later change</button></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "Show the later change</button></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "</div></div></li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "</div></div></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -988,7 +980,7 @@ func historyEdits(entry HistoryRow) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		if entry.EditCount > 1 {
 			if len(entry.Edits) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "<details class=\"history-edits\"><summary>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "<details class=\"history-edits\"><summary>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -999,18 +991,18 @@ func historyEdits(entry HistoryRow) templ.Component {
 				var templ_7745c5c3_Var39 string
 				templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprint(entry.EditCount))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 343, Col: 34}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 371, Col: 34}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var39))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, " edits</summary><ol>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, " edits</summary><ol>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				for _, edit := range entry.Edits {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "<li>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "<li>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -1018,62 +1010,62 @@ func historyEdits(entry HistoryRow) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "<span>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "<span>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var40 string
 					templ_7745c5c3_Var40, templ_7745c5c3_Err = templ.JoinStringErrs(edit.Text)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 349, Col: 24}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 377, Col: 24}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var40))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "</span></li>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "</span></li>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				}
 				if entry.EditCount > len(entry.Edits) {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, "<li class=\"history-edits-rest\">… ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "<li class=\"history-edits-rest\">… ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var41 string
 					templ_7745c5c3_Var41, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprint(entry.EditCount - len(entry.Edits)))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 353, Col: 89}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 381, Col: 89}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var41))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 78, " more, a few seconds apart</li>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, " more, a few seconds apart</li>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 79, "</ol></details>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 78, "</ol></details>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "<p class=\"history-edits\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 79, "<p class=\"history-edits\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var42 string
 				templ_7745c5c3_Var42, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprint(entry.EditCount))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 358, Col: 57}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 386, Col: 57}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var42))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 81, " edits</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, " edits</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1104,33 +1096,33 @@ func historyEditTime(at time.Time) templ.Component {
 			templ_7745c5c3_Var43 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<time class=\"history-edit-time\" datetime=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 81, "<time class=\"history-edit-time\" datetime=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var44 string
 		templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.ResolveAttributeValue(at.UTC().Format(time.RFC3339))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 364, Col: 73}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 392, Col: 73}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var44)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 83, "\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var45 string
 		templ_7745c5c3_Var45, templ_7745c5c3_Err = templ.JoinStringErrs(at.UTC().Format("15:04"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 364, Col: 102}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 392, Col: 102}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var45))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "</time>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 83, "</time>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1160,33 +1152,33 @@ func historyTime(at time.Time) templ.Component {
 			templ_7745c5c3_Var46 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "<time datetime=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "<time datetime=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var47 string
 		templ_7745c5c3_Var47, templ_7745c5c3_Err = templ.ResolveAttributeValue(at.UTC().Format(time.RFC3339))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 369, Col: 47}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 397, Col: 47}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var47)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, "\" data-row-time>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "\" data-row-time>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var48 string
 		templ_7745c5c3_Var48, templ_7745c5c3_Err = templ.JoinStringErrs(at.UTC().Format("15:04"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 370, Col: 28}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/history_drawer.templ`, Line: 398, Col: 28}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var48))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "</time>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, "</time>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1229,7 +1221,7 @@ func historyScript() templ.Component {
 			templ_7745c5c3_Var49 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "<script>\n\t// Runs while the page parses, before first paint, so the reload after an\n\t// undo never shows a frame with the drawer shut.\n\ttry {\n\t\tconst after = JSON.parse(sessionStorage.getItem('rapua.history.after') || 'null');\n\t\tconst d = document.getElementById('history-drawer');\n\t\tif (after && after.drawer && d) d.setAttribute('data-open', '');\n\t} catch {}\n\t// Delegated and bound once: boosted navigation rebuilds the drawer.\n\tif (!window.__historyBound) {\n\t\twindow.__historyBound = true;\n\n\t\tconst drawer = () => document.getElementById('history-drawer');\n\t\tconst pinned = () => document.querySelector('#history-drawer [data-history-pick][aria-pressed=\"true\"]');\n\t\tlet opener = null;\n\n\t\t// Tracked so clearing removes only what the preview added.\n\t\tconst marked = [];\n\t\tconst ghosts = [];\n\t\tconst CHANGED = ['history-changed'];\n\t\tconst GOING = ['history-going'];\n\n\t\tconst mark = (el, classes) => {\n\t\t\t// A wrapper with no box of its own cannot be outlined.\n\t\t\tif (el && getComputedStyle(el).display === 'contents') el = el.firstElementChild;\n\t\t\tif (!el) return;\n\t\t\tel.classList.add(...classes);\n\t\t\tmarked.push([el, classes]);\n\t\t};\n\n\t\tconst clearPreview = () => {\n\t\t\tmarked.splice(0).forEach(([el, classes]) => el.classList.remove(...classes));\n\t\t\tghosts.splice(0).forEach((el) => el.remove());\n\t\t};\n\n\t\t// Not the whole item, which also holds the children.\n\t\tconst cardOf = (item) => item.querySelector(':scope > .objective-row, :scope > .objective-group');\n\n\t\tconst drawGhost = (ghost) => {\n\t\t\tconst list = ghost.parent\n\t\t\t\t? document.querySelector('ul.objective-children[data-parent-id=\"' + CSS.escape(ghost.parent) + '\"]')\n\t\t\t\t: document.querySelector('#objective-tree > ul.objective-children');\n\t\t\tif (!list) return;\n\n\t\t\t// A rail item so it gets the right indentation.\n\t\t\tconst item = document.createElement('li');\n\t\t\titem.className = 'list-none objective-rail-item history-ghost pointer-events-none';\n\t\t\titem.dataset.mark = 'parked';\n\t\t\titem.setAttribute('data-history-ghost', '');\n\t\t\tconst box = document.createElement('div');\n\t\t\tbox.className = 'history-ghost-row flex items-center gap-2 px-3';\n\t\t\tconst name = document.createElement('span');\n\t\t\tname.className = 'font-bold';\n\t\t\tname.textContent = ghost.title;\n\t\t\tconst note = document.createElement('span');\n\t\t\tnote.className = 'history-ghost-note';\n\t\t\tnote.textContent = ghost.note;\n\t\t\tbox.append(name, note);\n\t\t\titem.append(box);\n\n\t\t\tconst siblings = Array.from(list.children).filter(\n\t\t\t\t(el) => el.tagName === 'LI' && !el.hasAttribute('data-history-ghost')\n\t\t\t);\n\t\t\tconst before = ghost.index === undefined ? null : siblings[ghost.index];\n\t\t\tlist.insertBefore(item, before || null);\n\t\t\tghosts.push(item);\n\t\t};\n\n\t\t// The page scrolls only if the section is entirely off screen.\n\t\tconst revealBlock = (el) => {\n\t\t\tconst section = el.closest('section[data-sec]');\n\t\t\tif (section) {\n\t\t\t\tconst box = section.getBoundingClientRect();\n\t\t\t\tif (box.bottom < 0 || box.top > window.innerHeight) section.scrollIntoView({ block: 'start' });\n\t\t\t}\n\t\t\twindow.objectiveEditor?.reveal(el);\n\t\t};\n\n\t\tconst drawBlockGhost = (ghost) => {\n\t\t\tconst section = document.querySelector('section[data-context=\"' + CSS.escape(ghost.context) + '\"]');\n\t\t\tif (!section) return;\n\t\t\tconst rail = section.querySelector('[data-rail]');\n\t\t\tconst phone = section.querySelector('[data-preview] [data-block-list]');\n\t\t\t[[rail, '.rl-item', '.rl-add'], [phone, '.block-view', null]].forEach(([list, kind, end]) => {\n\t\t\t\tif (!list) return;\n\t\t\t\tconst el = document.createElement('div');\n\t\t\t\tel.className = 'history-block-ghost';\n\t\t\t\tel.textContent = ghost.title + ' comes back here';\n\t\t\t\tconst items = list.querySelectorAll(':scope > ' + kind);\n\t\t\t\tconst before = ghost.index === undefined ? null : items[ghost.index];\n\t\t\t\tlist.insertBefore(el, before || (end && list.querySelector(':scope > ' + end)));\n\t\t\t\tghosts.push(el);\n\t\t\t\trevealBlock(el);\n\t\t\t});\n\t\t};\n\n\t\tconst showPreview = (pick) => {\n\t\t\tclearPreview();\n\t\t\tlet preview;\n\t\t\ttry {\n\t\t\t\tpreview = JSON.parse(pick.dataset.preview || 'null');\n\t\t\t} catch {\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tif (!preview) return;\n\n\t\t\tconst byId = (id) => document.querySelectorAll('[data-objective-id=\"' + CSS.escape(id) + '\"]');\n\t\t\t(preview.rows || []).forEach((id) => byId(id).forEach((item) => mark(cardOf(item), CHANGED)));\n\t\t\t(preview.going || []).forEach((id) => byId(id).forEach((item) => mark(cardOf(item), GOING)));\n\t\t\t(preview.blocks || []).forEach((id) => {\n\t\t\t\tconst inRail = document.querySelector('.rl-item[data-id=\"' + CSS.escape(id) + '\"]');\n\t\t\t\t[inRail, document.getElementById('preview-block-' + id)].forEach((el) => {\n\t\t\t\t\tif (!el) return;\n\t\t\t\t\tmark(el, ['history-hl']);\n\t\t\t\t\trevealBlock(el);\n\t\t\t\t});\n\t\t\t});\n\n\t\t\tconst list = document.getElementById('history-list');\n\t\t\tconst own = list && list.dataset.historyObjective;\n\t\t\t(preview.fields || []).filter((f) => own && f.unit === own).forEach((f) => {\n\t\t\t\tdocument.querySelectorAll('[data-history-field=\"' + CSS.escape(f.field) + '\"]')\n\t\t\t\t\t.forEach((el) => mark(el, CHANGED));\n\t\t\t});\n\t\t\t(preview.ghosts || []).forEach(drawGhost);\n\t\t\t(preview.blockGhosts || []).filter((g) => own && g.unit === own).forEach(drawBlockGhost);\n\t\t};\n\n\t\tconst blockedText = (pick) => {\n\t\t\tconst at = new Date(pick.dataset.blockedAt || '');\n\t\t\tconst when = isNaN(at) ? '' : ' (' + ago(at, new Date()) + ')';\n\t\t\treturn pick.dataset.blocked.replace(' ({time})', when);\n\t\t};\n\n\t\t// The row whose edit is in the way, if the list shows it.\n\t\tconst blockerRow = (pick) => {\n\t\t\tconst at = pick.dataset.blockedAt;\n\t\t\tif (!at) return null;\n\t\t\tconst time = Array.from(document.querySelectorAll('#history-list time[data-row-time]'))\n\t\t\t\t.find((el) => el.getAttribute('datetime') === at);\n\t\t\treturn time ? time.closest('[data-history-row]') : null;\n\t\t};\n\n\t\t// Opens only the clicked row: opening on hover would move the rows under the pointer.\n\t\tconst openRow = (pin) => {\n\t\t\tdocument.querySelectorAll('#history-drawer [data-history-more]').forEach((more) => {\n\t\t\t\tmore.hidden = !pin || more.closest('[data-history-row]') !== pin.closest('[data-history-row]');\n\t\t\t});\n\t\t\tif (!pin) return;\n\t\t\tconst more = pin.closest('[data-history-row]').querySelector('[data-history-more]');\n\t\t\tif (!more) return;\n\t\t\tconst reason = more.querySelector('[data-reason]');\n\t\t\tif (reason) {\n\t\t\t\tlet text = blockedText(pin);\n\t\t\t\t// What frees a redo is undoing the later change, then redoing.\n\t\t\t\tif (pin.dataset.verb === 'Redo') text = text.replace('ndo that first.', 'ndo that, then redo this.');\n\t\t\t\treason.textContent = text;\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tconst lines = more.querySelector('[data-history-lines]');\n\t\t\tif (!lines.children.length) {\n\t\t\t\tlet preview = null;\n\t\t\t\ttry {\n\t\t\t\t\tpreview = JSON.parse(pin.dataset.preview || 'null');\n\t\t\t\t} catch {}\n\t\t\t\t((preview && preview.lines) || [pin.dataset.label]).forEach((line) => {\n\t\t\t\t\tconst li = document.createElement('li');\n\t\t\t\t\tli.textContent = line;\n\t\t\t\t\tlines.append(li);\n\t\t\t\t});\n\t\t\t}\n\t\t};\n\n\t\tconst refresh = (over) => {\n\t\t\tconst pin = pinned();\n\t\t\tconst previewing = over && !over.dataset.blocked ? over : pin;\n\t\t\tif (previewing) showPreview(previewing); else clearPreview();\n\t\t\topenRow(pin);\n\t\t};\n\n\t\tconst setOpen = (open) => {\n\t\t\tconst d = drawer();\n\t\t\tif (!d) return;\n\t\t\tif (open) {\n\t\t\t\td.setAttribute('data-open', '');\n\t\t\t\tkeepTime(true);\n\t\t\t\tdocument.getElementById('history-title').focus();\n\t\t\t\tconst list = document.getElementById('history-list');\n\t\t\t\tif (list && window.htmx) window.htmx.trigger(list, 'history-open');\n\t\t\t} else {\n\t\t\t\tkeepTime(false);\n\t\t\t\td.removeAttribute('data-open');\n\t\t\t\td.querySelectorAll('[data-history-pick]').forEach((el) => el.setAttribute('aria-pressed', 'false'));\n\t\t\t\trefresh(null);\n\t\t\t\tif (opener) opener.focus();\n\t\t\t}\n\t\t\tdocument.querySelectorAll('[data-history-open]').forEach((el) => el.setAttribute('aria-expanded', String(open)));\n\t\t};\n\n\t\tdocument.addEventListener('click', (event) => {\n\t\t\tconst open = event.target.closest('[data-history-open]');\n\t\t\tif (open) {\n\t\t\t\tconst d = drawer();\n\t\t\t\topener = open;\n\t\t\t\tsetOpen(!(d && d.hasAttribute('data-open')));\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tif (event.target.closest('[data-history-close]')) {\n\t\t\t\tsetOpen(false);\n\t\t\t\treturn;\n\t\t\t}\n\t\t\t// The click runs before the form submits, so the entry is set in time.\n\t\t\tconst act = event.target.closest('#history-drawer [data-history-do]');\n\t\t\tif (act) {\n\t\t\t\tdocument.getElementById('history-entry').value = act.dataset.entry;\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tconst show = event.target.closest('[data-show-blocker]');\n\t\t\tif (show) {\n\t\t\t\tconst row = blockerRow(show.closest('[data-history-row]').querySelector('[data-history-pick]'));\n\t\t\t\tif (row) {\n\t\t\t\t\trow.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\t\t\t\t\trow.classList.add('history-flash');\n\t\t\t\t\tsetTimeout(() => row.classList.remove('history-flash'), 1400);\n\t\t\t\t}\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tconst pick = event.target.closest('[data-history-pick]');\n\t\t\tif (!pick) return;\n\t\t\tconst was = pick.getAttribute('aria-pressed') === 'true';\n\t\t\tdocument.querySelectorAll('#history-drawer [data-history-pick]').forEach((el) => el.setAttribute('aria-pressed', 'false'));\n\t\t\tpick.setAttribute('aria-pressed', String(!was));\n\t\t\trefresh(null);\n\t\t});\n\n\t\tconst track = (entering) => (event) => {\n\t\t\tconst row = event.target.closest && event.target.closest('#history-drawer [data-history-row]');\n\t\t\tconst pick = row && row.querySelector('[data-history-pick]');\n\t\t\tif (pick) refresh(entering ? pick : null);\n\t\t};\n\t\tdocument.addEventListener('mouseover', track(true));\n\t\tdocument.addEventListener('mouseout', track(false));\n\t\tdocument.addEventListener('focusin', track(true));\n\t\tdocument.addEventListener('focusout', track(false));\n\n\t\tconst ago = (at, now) => {\n\t\t\tconst seconds = Math.max(0, Math.floor((now - at) / 1000));\n\t\t\tif (seconds < 45) return 'just now';\n\t\t\tconst minutes = Math.max(1, Math.floor(seconds / 60));\n\t\t\tif (minutes < 60) return minutes + ' min ago';\n\t\t\tconst hours = Math.floor(minutes / 60);\n\t\t\tif (hours < 24) return hours + ' h ago';\n\t\t\tconst days = Math.floor(hours / 24);\n\t\t\tif (days === 1) return 'yesterday';\n\t\t\tif (days < 7) return days + ' days ago';\n\t\t\tconst options = { day: 'numeric', month: 'short' };\n\t\t\tif (at.getFullYear() !== now.getFullYear()) options.year = 'numeric';\n\t\t\treturn at.toLocaleDateString('en-GB', options);\n\t\t};\n\n\t\t// Relative to the latest edit, as \"ago\" would read the same for a whole burst.\n\t\tconst earlier = (at, newest) => {\n\t\t\tconst seconds = Math.round((newest - at) / 1000);\n\t\t\tif (seconds < 1) return 'latest';\n\t\t\tif (seconds < 60) return seconds + ' s earlier';\n\t\t\tconst minutes = Math.floor(seconds / 60);\n\t\t\treturn minutes < 60 ? minutes + ' min earlier' : Math.floor(minutes / 60) + ' h earlier';\n\t\t};\n\n\t\tconst exact = (at) => at.toLocaleString('en-GB', {\n\t\t\tweekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',\n\t\t});\n\n\t\tconst clockTime = (at) => at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });\n\n\t\tconst dayLabel = (at, now) => {\n\t\t\tconst start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());\n\t\t\tconst days = Math.round((start(now) - start(at)) / 86400000);\n\t\t\tif (days <= 0) return 'Today';\n\t\t\tif (days === 1) return 'Yesterday';\n\t\t\tconst options = { weekday: 'short', day: 'numeric', month: 'short' };\n\t\t\tif (at.getFullYear() !== now.getFullYear()) options.year = 'numeric';\n\t\t\treturn at.toLocaleDateString('en-GB', options);\n\t\t};\n\n\t\tconst stamp = (list) => {\n\t\t\tconst now = new Date();\n\t\t\tlist.querySelectorAll('time[datetime]').forEach((time) => {\n\t\t\t\tconst at = new Date(time.getAttribute('datetime'));\n\t\t\t\tif (isNaN(at)) return;\n\t\t\t\ttime.title = exact(at);\n\t\t\t\tif (time.hasAttribute('data-status')) {\n\t\t\t\t\ttime.textContent = ago(at, now);\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t\tif (time.hasAttribute('data-start-time')) {\n\t\t\t\t\ttime.textContent = exact(at);\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t\tconst burst = time.closest('details');\n\t\t\t\tif (burst) {\n\t\t\t\t\tconst newest = new Date(burst.querySelector('time[datetime]').getAttribute('datetime'));\n\t\t\t\t\ttime.textContent = earlier(at, newest);\n\t\t\t\t} else if (time.hasAttribute('data-row-time') && now - at >= 3600000) {\n\t\t\t\t\ttime.textContent = clockTime(at);\n\t\t\t\t} else {\n\t\t\t\t\ttime.textContent = ago(at, now);\n\t\t\t\t}\n\t\t\t});\n\n\t\t\tlist.querySelectorAll('[data-blocked-note]').forEach((note) => {\n\t\t\t\tconst pick = note.closest('[data-history-row]').querySelector('[data-history-pick]');\n\t\t\t\tconst at = new Date(pick.dataset.blockedAt || '');\n\t\t\t\tconst when = isNaN(at) ? '' : ' (' + ago(at, now) + ')';\n\t\t\t\tnote.title = note.dataset.note.replace(' ({time})', when);\n\t\t\t});\n\n\t\t\t// Jump is offered only when the change in the way is in this list.\n\t\t\tlist.querySelectorAll('[data-show-blocker]').forEach((show) => {\n\t\t\t\tshow.hidden = !blockerRow(show.closest('[data-history-row]').querySelector('[data-history-pick]'));\n\t\t\t});\n\n\t\t\tlist.querySelectorAll('[data-history-day]').forEach((el) => el.remove());\n\t\t\tlet last = '';\n\t\t\t// A group is one block, so a heading never lands inside it.\n\t\t\tlist.querySelectorAll(':scope > ul > li').forEach((row) => {\n\t\t\t\tconst time = row.querySelector('[data-row-time]');\n\t\t\t\tconst at = time && new Date(time.getAttribute('datetime'));\n\t\t\t\tif (!at || isNaN(at)) return;\n\t\t\t\tconst label = dayLabel(at, now);\n\t\t\t\tif (label === last) return;\n\t\t\t\tlast = label;\n\t\t\t\tconst heading = document.createElement('li');\n\t\t\t\theading.setAttribute('data-history-day', '');\n\t\t\t\theading.className = 'history-day';\n\t\t\t\theading.textContent = label;\n\t\t\t\trow.before(heading);\n\t\t\t});\n\t\t};\n\n\t\tlet clock = null;\n\t\tconst keepTime = (on) => {\n\t\t\tclearInterval(clock);\n\t\t\tclock = on ? setInterval(() => {\n\t\t\t\tconst list = document.getElementById('history-list');\n\t\t\t\tif (list) stamp(list);\n\t\t\t}, 30000) : null;\n\t\t};\n\n\t\t// Safe to refetch here: the response only ends once the edit is recorded.\n\t\tlet repin = null;\n\t\tdocument.body.addEventListener('htmx:afterRequest', (event) => {\n\t\t\tconst config = event.detail.requestConfig;\n\t\t\tif (!event.detail.successful || !config || config.verb === 'get') return;\n\t\t\tconst list = document.getElementById('history-list');\n\t\t\tif (!list || !drawer().hasAttribute('data-open')) return;\n\t\t\tconst pin = pinned();\n\t\t\trepin = pin ? pin.dataset.entry : null;\n\t\t\twindow.htmx.trigger(list, 'history-open');\n\t\t});\n\n\t\tdocument.body.addEventListener('htmx:afterSwap', (event) => {\n\t\t\tconst list = document.getElementById('history-list');\n\t\t\t// A redraw behind the drawer drops the preview marks.\n\t\t\tif (list && event.detail.target !== list) {\n\t\t\t\tif (drawer() && drawer().hasAttribute('data-open')) refresh(null);\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tif (!list || event.detail.target !== list) return;\n\t\t\tlist.removeAttribute('aria-busy');\n\t\t\tstamp(list);\n\t\t\tif (repin) {\n\t\t\t\tconst pick = list.querySelector('[data-history-pick][data-entry=\"' + CSS.escape(repin) + '\"]:not([data-blocked])');\n\t\t\t\tif (pick) {\n\t\t\t\t\tpick.setAttribute('aria-pressed', 'true');\n\t\t\t\t\tpick.scrollIntoView({ block: 'nearest' });\n\t\t\t\t}\n\t\t\t\trepin = null;\n\t\t\t}\n\t\t\trefresh(null);\n\t\t});\n\n\t\tdocument.body.addEventListener('htmx:responseError', (event) => {\n\t\t\tconst list = document.getElementById('history-list');\n\t\t\tif (!list || event.detail.target !== list) return;\n\t\t\tlist.removeAttribute('aria-busy');\n\t\t\tlist.innerHTML = '<p class=\"pt-4 text-sm text-base-content/60\">The history could not be loaded.</p>';\n\t\t});\n\n\t\t// An undo can change anything on the page, so reload it.\n\t\tconst AFTER = 'rapua.history.after';\n\t\tdocument.body.addEventListener('history-undone', (event) => {\n\t\t\t// Picked field by field: htmx adds the form element to the detail, and\n\t\t\t// its internal data loops, so the whole detail cannot be stored.\n\t\t\tconst given = event.detail || {};\n\t\t\tconst detail = { entry: given.entry, redo: given.redo, summary: given.summary, drawer: given.drawer };\n\t\t\t// Open stays open, whichever button did the undo.\n\t\t\tif (drawer() && drawer().hasAttribute('data-open')) detail.drawer = true;\n\t\t\ttry {\n\t\t\t\tsessionStorage.setItem(AFTER, JSON.stringify(detail));\n\t\t\t} catch {}\n\t\t\twindow.location.reload();\n\t\t});\n\n\t\t// offer is false when the drawer's open row already holds the same action.\n\t\tconst announce = (detail, offer = true) => {\n\t\t\tconst alerts = document.getElementById('alerts');\n\t\t\tconst template = document.getElementById('toast-template');\n\t\t\tif (!alerts || !template) return;\n\t\t\tconst toast = template.content.firstElementChild.cloneNode(true);\n\t\t\tconst kind = detail.message ? 'done' : detail.redo ? 'redo' : 'undo';\n\t\t\ttoast.dataset.kind = kind;\n\t\t\ttoast.querySelectorAll('[data-icon]').forEach((icon) => {\n\t\t\t\tif (icon.dataset.icon !== kind) icon.remove();\n\t\t\t});\n\t\t\ttoast.querySelector('.toast-text').textContent = detail.message || (detail.redo ? 'Redone.' : 'Undone.');\n\t\t\tconst button = toast.querySelector('.toast-undo');\n\t\t\tif (offer && (detail.message || !detail.redo)) {\n\t\t\t\tbutton.textContent = detail.message ? 'Undo' : 'Redo';\n\t\t\t\tbutton.setAttribute('hx-vals', JSON.stringify({ entry: detail.entry }));\n\t\t\t\t// Matches the server's toasts: a chance to undo stays longer.\n\t\t\t\ttoast.style.setProperty('--life', '9s');\n\t\t\t} else {\n\t\t\t\tbutton.remove();\n\t\t\t}\n\t\t\talerts.append(toast);\n\t\t\tif (window.htmx) window.htmx.process(toast);\n\t\t};\n\n\t\t// Stored so the offer survives the redirect after a delete.\n\t\tconst DELETED = 'rapua.history.deleted';\n\t\tdocument.body.addEventListener('history-deleted', (event) => {\n\t\t\ttry {\n\t\t\t\tconst given = event.detail || {};\n\t\t\t\tsessionStorage.setItem(DELETED, JSON.stringify({ entry: given.entry, message: given.message }));\n\t\t\t} catch {}\n\t\t});\n\n\t\tconst resume = () => {\n\t\t\tlet deleted = null;\n\t\t\ttry {\n\t\t\t\tdeleted = JSON.parse(sessionStorage.getItem(DELETED) || 'null');\n\t\t\t\tsessionStorage.removeItem(DELETED);\n\t\t\t} catch {}\n\t\t\tif (deleted && deleted.entry) announce(deleted);\n\n\t\t\tlet detail = null;\n\t\t\ttry {\n\t\t\t\tdetail = JSON.parse(sessionStorage.getItem(AFTER) || 'null');\n\t\t\t\tsessionStorage.removeItem(AFTER);\n\t\t\t} catch {}\n\t\t\tif (!detail) return;\n\t\t\tif (!detail.drawer) {\n\t\t\t\tannounce(detail);\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\t// After an undo the row's action is the undo entry itself, so this finds\n\t\t\t// the row and leaves it open for an easy redo.\n\t\t\trepin = String(detail.entry);\n\t\t\tsetOpen(true);\n\t\t\tannounce(detail, false);\n\t\t};\n\t\tdocument.addEventListener('DOMContentLoaded', resume);\n\n\t\tdocument.addEventListener('keydown', (event) => {\n\t\t\tconst d = drawer();\n\t\t\tif (event.key === 'Escape' && d && d.hasAttribute('data-open')) setOpen(false);\n\t\t});\n\t}\n\t</script>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "<script>\n\t// Runs while the page parses, before first paint, so the reload after an\n\t// undo never shows a frame with the drawer shut.\n\ttry {\n\t\tconst after = JSON.parse(sessionStorage.getItem('rapua.history.after') || 'null');\n\t\tconst d = document.getElementById('history-drawer');\n\t\tif (after && after.drawer && d) d.setAttribute('data-open', '');\n\t} catch {}\n\t// Delegated and bound once: boosted navigation rebuilds the drawer.\n\tif (!window.__historyBound) {\n\t\twindow.__historyBound = true;\n\n\t\tconst drawer = () => document.getElementById('history-drawer');\n\t\tconst pinned = () => document.querySelector('#history-drawer [data-history-pick][aria-pressed=\"true\"]');\n\t\tlet opener = null;\n\n\t\t// Tracked so clearing removes only what the preview added.\n\t\tconst marked = [];\n\t\tconst ghosts = [];\n\t\tconst CHANGED = ['history-changed'];\n\t\tconst GOING = ['history-going'];\n\n\t\tconst mark = (el, classes) => {\n\t\t\t// A wrapper with no box of its own cannot be outlined.\n\t\t\tif (el && getComputedStyle(el).display === 'contents') el = el.firstElementChild;\n\t\t\tif (!el) return;\n\t\t\tel.classList.add(...classes);\n\t\t\tmarked.push([el, classes]);\n\t\t};\n\n\t\tconst clearPreview = () => {\n\t\t\tmarked.splice(0).forEach(([el, classes]) => el.classList.remove(...classes));\n\t\t\tghosts.splice(0).forEach((el) => el.remove());\n\t\t};\n\n\t\t// Not the whole item, which also holds the children.\n\t\tconst cardOf = (item) => item.querySelector(':scope > .objective-row, :scope > .objective-group');\n\n\t\tconst drawGhost = (ghost) => {\n\t\t\tconst list = ghost.parent\n\t\t\t\t? document.querySelector('ul.objective-children[data-parent-id=\"' + CSS.escape(ghost.parent) + '\"]')\n\t\t\t\t: document.querySelector('#objective-tree > ul.objective-children');\n\t\t\tif (!list) return;\n\n\t\t\t// A rail item so it gets the right indentation.\n\t\t\tconst item = document.createElement('li');\n\t\t\titem.className = 'list-none objective-rail-item history-ghost pointer-events-none';\n\t\t\titem.dataset.mark = 'parked';\n\t\t\titem.setAttribute('data-history-ghost', '');\n\t\t\tconst box = document.createElement('div');\n\t\t\tbox.className = 'history-ghost-row flex items-center gap-2 px-3';\n\t\t\tconst name = document.createElement('span');\n\t\t\tname.className = 'font-bold';\n\t\t\tname.textContent = ghost.title;\n\t\t\tconst note = document.createElement('span');\n\t\t\tnote.className = 'history-ghost-note';\n\t\t\tnote.textContent = ghost.note;\n\t\t\tbox.append(name, note);\n\t\t\titem.append(box);\n\n\t\t\tconst siblings = Array.from(list.children).filter(\n\t\t\t\t(el) => el.tagName === 'LI' && !el.hasAttribute('data-history-ghost')\n\t\t\t);\n\t\t\tconst before = ghost.index === undefined ? null : siblings[ghost.index];\n\t\t\tlist.insertBefore(item, before || null);\n\t\t\tghosts.push(item);\n\t\t};\n\n\t\t// The page scrolls only if the section is entirely off screen.\n\t\tconst revealBlock = (el) => {\n\t\t\tconst section = el.closest('section[data-sec]');\n\t\t\tif (section) {\n\t\t\t\tconst box = section.getBoundingClientRect();\n\t\t\t\tif (box.bottom < 0 || box.top > window.innerHeight) section.scrollIntoView({ block: 'start' });\n\t\t\t}\n\t\t\twindow.objectiveEditor?.reveal(el);\n\t\t};\n\n\t\tconst drawBlockGhost = (ghost) => {\n\t\t\tconst section = document.querySelector('section[data-context=\"' + CSS.escape(ghost.context) + '\"]');\n\t\t\tif (!section) return;\n\t\t\tconst rail = section.querySelector('[data-rail]');\n\t\t\tconst phone = section.querySelector('[data-preview] [data-block-list]');\n\t\t\t[[rail, '.rl-item', '.rl-add'], [phone, '.block-view', null]].forEach(([list, kind, end]) => {\n\t\t\t\tif (!list) return;\n\t\t\t\tconst el = document.createElement('div');\n\t\t\t\tel.className = 'history-block-ghost';\n\t\t\t\tel.textContent = ghost.title + ' comes back here';\n\t\t\t\tconst items = list.querySelectorAll(':scope > ' + kind);\n\t\t\t\tconst before = ghost.index === undefined ? null : items[ghost.index];\n\t\t\t\tlist.insertBefore(el, before || (end && list.querySelector(':scope > ' + end)));\n\t\t\t\tghosts.push(el);\n\t\t\t\trevealBlock(el);\n\t\t\t});\n\t\t};\n\n\t\tconst showPreview = (pick) => {\n\t\t\tclearPreview();\n\t\t\tlet preview;\n\t\t\ttry {\n\t\t\t\tpreview = JSON.parse(pick.dataset.preview || 'null');\n\t\t\t} catch {\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tif (!preview) return;\n\n\t\t\tconst byId = (id) => document.querySelectorAll('[data-objective-id=\"' + CSS.escape(id) + '\"]');\n\t\t\t(preview.rows || []).forEach((id) => byId(id).forEach((item) => mark(cardOf(item), CHANGED)));\n\t\t\t(preview.going || []).forEach((id) => byId(id).forEach((item) => mark(cardOf(item), GOING)));\n\t\t\t(preview.blocks || []).forEach((id) => {\n\t\t\t\tconst inRail = document.querySelector('.rl-item[data-id=\"' + CSS.escape(id) + '\"]');\n\t\t\t\t[inRail, document.getElementById('preview-block-' + id)].forEach((el) => {\n\t\t\t\t\tif (!el) return;\n\t\t\t\t\tmark(el, ['history-hl']);\n\t\t\t\t\trevealBlock(el);\n\t\t\t\t});\n\t\t\t});\n\n\t\t\tconst list = document.getElementById('history-list');\n\t\t\tconst own = list && list.dataset.historyObjective;\n\t\t\t(preview.fields || []).filter((f) => own && f.unit === own).forEach((f) => {\n\t\t\t\tdocument.querySelectorAll('[data-history-field=\"' + CSS.escape(f.field) + '\"]')\n\t\t\t\t\t.forEach((el) => mark(el, CHANGED));\n\t\t\t});\n\t\t\t(preview.ghosts || []).forEach(drawGhost);\n\t\t\t(preview.blockGhosts || []).filter((g) => own && g.unit === own).forEach(drawBlockGhost);\n\t\t};\n\n\t\tconst blockedText = (pick) => {\n\t\t\tconst at = new Date(pick.dataset.blockedAt || '');\n\t\t\tconst when = isNaN(at) ? '' : ' (' + ago(at, new Date()) + ')';\n\t\t\treturn pick.dataset.blocked.replace(' ({time})', when);\n\t\t};\n\n\t\t// The row whose edit is in the way, if the list shows it.\n\t\tconst blockerRow = (pick) => {\n\t\t\tconst at = pick.dataset.blockedAt;\n\t\t\tif (!at) return null;\n\t\t\tconst time = Array.from(document.querySelectorAll('#history-list time[data-row-time]'))\n\t\t\t\t.find((el) => el.getAttribute('datetime') === at);\n\t\t\treturn time ? time.closest('[data-history-row]') : null;\n\t\t};\n\n\t\t// Opens only the clicked row: opening on hover would move the rows under the pointer.\n\t\tconst openRow = (pin) => {\n\t\t\tdocument.querySelectorAll('#history-drawer [data-history-more]').forEach((more) => {\n\t\t\t\tmore.hidden = !pin || more.closest('[data-history-row]') !== pin.closest('[data-history-row]');\n\t\t\t});\n\t\t\tif (!pin) return;\n\t\t\tconst more = pin.closest('[data-history-row]').querySelector('[data-history-more]');\n\t\t\tif (!more) return;\n\t\t\tconst reason = more.querySelector('[data-reason]');\n\t\t\tif (reason) {\n\t\t\t\tlet text = blockedText(pin);\n\t\t\t\t// What frees a redo is undoing the later change, then redoing.\n\t\t\t\tif (pin.dataset.verb === 'Redo') text = text.replace('ndo that first.', 'ndo that, then redo this.');\n\t\t\t\treason.textContent = text;\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tconst lines = more.querySelector('[data-history-lines]');\n\t\t\tif (!lines.children.length) {\n\t\t\t\tlet preview = null;\n\t\t\t\ttry {\n\t\t\t\t\tpreview = JSON.parse(pin.dataset.preview || 'null');\n\t\t\t\t} catch {}\n\t\t\t\t((preview && preview.lines) || [pin.dataset.label]).forEach((line) => {\n\t\t\t\t\tconst li = document.createElement('li');\n\t\t\t\t\tli.textContent = line;\n\t\t\t\t\tlines.append(li);\n\t\t\t\t});\n\t\t\t}\n\t\t};\n\n\t\tconst refresh = (over) => {\n\t\t\tconst pin = pinned();\n\t\t\tconst previewing = over && !over.dataset.blocked ? over : pin;\n\t\t\tif (previewing) showPreview(previewing); else clearPreview();\n\t\t\topenRow(pin);\n\t\t};\n\n\t\tconst setOpen = (open) => {\n\t\t\tconst d = drawer();\n\t\t\tif (!d) return;\n\t\t\tif (open) {\n\t\t\t\td.setAttribute('data-open', '');\n\t\t\t\tkeepTime(true);\n\t\t\t\tdocument.getElementById('history-title').focus();\n\t\t\t\tconst list = document.getElementById('history-list');\n\t\t\t\tif (list && window.htmx) window.htmx.trigger(list, 'history-open');\n\t\t\t} else {\n\t\t\t\tkeepTime(false);\n\t\t\t\td.removeAttribute('data-open');\n\t\t\t\td.querySelectorAll('[data-history-pick]').forEach((el) => el.setAttribute('aria-pressed', 'false'));\n\t\t\t\trefresh(null);\n\t\t\t\tif (opener) opener.focus();\n\t\t\t}\n\t\t\tdocument.querySelectorAll('[data-history-open]').forEach((el) => el.setAttribute('aria-expanded', String(open)));\n\t\t};\n\n\t\tdocument.addEventListener('click', (event) => {\n\t\t\tconst open = event.target.closest('[data-history-open]');\n\t\t\tif (open) {\n\t\t\t\tconst d = drawer();\n\t\t\t\topener = open;\n\t\t\t\tsetOpen(!(d && d.hasAttribute('data-open')));\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tif (event.target.closest('[data-history-close]')) {\n\t\t\t\tsetOpen(false);\n\t\t\t\treturn;\n\t\t\t}\n\t\t\t// The click runs before the form submits, so the entry is set in time.\n\t\t\tconst act = event.target.closest('#history-drawer [data-history-do]');\n\t\t\tif (act) {\n\t\t\t\tdocument.getElementById('history-entry').value = act.dataset.entry;\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tconst show = event.target.closest('[data-show-blocker]');\n\t\t\tif (show) {\n\t\t\t\tconst row = blockerRow(show.closest('[data-history-row]').querySelector('[data-history-pick]'));\n\t\t\t\tif (row) {\n\t\t\t\t\trow.scrollIntoView({ block: 'center', behavior: 'smooth' });\n\t\t\t\t\trow.classList.add('history-flash');\n\t\t\t\t\tsetTimeout(() => row.classList.remove('history-flash'), 1400);\n\t\t\t\t}\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tconst pick = event.target.closest('[data-history-pick]');\n\t\t\tif (!pick) return;\n\t\t\tconst was = pick.getAttribute('aria-pressed') === 'true';\n\t\t\tdocument.querySelectorAll('#history-drawer [data-history-pick]').forEach((el) => el.setAttribute('aria-pressed', 'false'));\n\t\t\tpick.setAttribute('aria-pressed', String(!was));\n\t\t\trefresh(null);\n\t\t});\n\n\t\tconst track = (entering) => (event) => {\n\t\t\tconst row = event.target.closest && event.target.closest('#history-drawer [data-history-row]');\n\t\t\tconst pick = row && row.querySelector('[data-history-pick]');\n\t\t\tif (pick) refresh(entering ? pick : null);\n\t\t};\n\t\tdocument.addEventListener('mouseover', track(true));\n\t\tdocument.addEventListener('mouseout', track(false));\n\t\tdocument.addEventListener('focusin', track(true));\n\t\tdocument.addEventListener('focusout', track(false));\n\n\t\tconst ago = (at, now) => {\n\t\t\tconst seconds = Math.max(0, Math.floor((now - at) / 1000));\n\t\t\tif (seconds < 45) return 'just now';\n\t\t\tconst minutes = Math.max(1, Math.floor(seconds / 60));\n\t\t\tif (minutes < 60) return minutes + ' min ago';\n\t\t\tconst hours = Math.floor(minutes / 60);\n\t\t\tif (hours < 24) return hours + ' h ago';\n\t\t\tconst days = Math.floor(hours / 24);\n\t\t\tif (days === 1) return 'yesterday';\n\t\t\tif (days < 7) return days + ' days ago';\n\t\t\tconst options = { day: 'numeric', month: 'short' };\n\t\t\tif (at.getFullYear() !== now.getFullYear()) options.year = 'numeric';\n\t\t\treturn at.toLocaleDateString('en-GB', options);\n\t\t};\n\n\t\t// Relative to the latest edit, as \"ago\" would read the same for a whole burst.\n\t\tconst earlier = (at, newest) => {\n\t\t\tconst seconds = Math.round((newest - at) / 1000);\n\t\t\tif (seconds < 1) return 'latest';\n\t\t\tif (seconds < 60) return seconds + ' s earlier';\n\t\t\tconst minutes = Math.floor(seconds / 60);\n\t\t\treturn minutes < 60 ? minutes + ' min earlier' : Math.floor(minutes / 60) + ' h earlier';\n\t\t};\n\n\t\tconst exact = (at) => at.toLocaleString('en-GB', {\n\t\t\tweekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',\n\t\t});\n\n\t\tconst clockTime = (at) => at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });\n\n\t\tconst dayLabel = (at, now) => {\n\t\t\tconst start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());\n\t\t\tconst days = Math.round((start(now) - start(at)) / 86400000);\n\t\t\tif (days <= 0) return 'Today';\n\t\t\tif (days === 1) return 'Yesterday';\n\t\t\tconst options = { weekday: 'short', day: 'numeric', month: 'short' };\n\t\t\tif (at.getFullYear() !== now.getFullYear()) options.year = 'numeric';\n\t\t\treturn at.toLocaleDateString('en-GB', options);\n\t\t};\n\n\t\tconst stamp = (list) => {\n\t\t\tconst now = new Date();\n\t\t\tlist.querySelectorAll('time[datetime]').forEach((time) => {\n\t\t\t\tconst at = new Date(time.getAttribute('datetime'));\n\t\t\t\tif (isNaN(at)) return;\n\t\t\t\ttime.title = exact(at);\n\t\t\t\tif (time.hasAttribute('data-status')) {\n\t\t\t\t\ttime.textContent = ago(at, now);\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t\tif (time.hasAttribute('data-start-time')) {\n\t\t\t\t\ttime.textContent = exact(at);\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t\tconst burst = time.closest('details');\n\t\t\t\tif (burst) {\n\t\t\t\t\tconst newest = new Date(burst.querySelector('time[datetime]').getAttribute('datetime'));\n\t\t\t\t\ttime.textContent = earlier(at, newest);\n\t\t\t\t} else if (time.hasAttribute('data-row-time') && now - at >= 3600000) {\n\t\t\t\t\ttime.textContent = clockTime(at);\n\t\t\t\t} else {\n\t\t\t\t\ttime.textContent = ago(at, now);\n\t\t\t\t}\n\t\t\t});\n\n\t\t\tlist.querySelectorAll('[data-blocked-note]').forEach((note) => {\n\t\t\t\tconst pick = note.closest('[data-history-row]').querySelector('[data-history-pick]');\n\t\t\t\tconst at = new Date(pick.dataset.blockedAt || '');\n\t\t\t\tconst when = isNaN(at) ? '' : ' (' + ago(at, now) + ')';\n\t\t\t\tnote.title = note.dataset.note.replace(' ({time})', when);\n\t\t\t});\n\n\t\t\t// Jump is offered only when the change in the way is in this list.\n\t\t\tlist.querySelectorAll('[data-show-blocker]').forEach((show) => {\n\t\t\t\tshow.hidden = !blockerRow(show.closest('[data-history-row]').querySelector('[data-history-pick]'));\n\t\t\t});\n\n\t\t\tlist.querySelectorAll('[data-history-day]').forEach((el) => el.remove());\n\t\t\tlet last = '';\n\t\t\t// A group is one block, so a heading never lands inside it.\n\t\t\tlist.querySelectorAll(':scope > ul > li').forEach((row) => {\n\t\t\t\t// A publish marker is dated too, so a heading goes above it\n\t\t\t\t// and not between it and what it published.\n\t\t\t\tconst time = row.querySelector(\n\t\t\t\t\trow.hasAttribute('data-history-release') ? '[data-start-time]' : '[data-row-time]');\n\t\t\t\tconst at = time && new Date(time.getAttribute('datetime'));\n\t\t\t\tif (!at || isNaN(at)) return;\n\t\t\t\tconst label = dayLabel(at, now);\n\t\t\t\tif (label === last) return;\n\t\t\t\tlast = label;\n\t\t\t\tconst heading = document.createElement('li');\n\t\t\t\theading.setAttribute('data-history-day', '');\n\t\t\t\theading.className = 'history-day';\n\t\t\t\theading.textContent = label;\n\t\t\t\trow.before(heading);\n\t\t\t});\n\t\t};\n\n\t\tlet clock = null;\n\t\tconst keepTime = (on) => {\n\t\t\tclearInterval(clock);\n\t\t\tclock = on ? setInterval(() => {\n\t\t\t\tconst list = document.getElementById('history-list');\n\t\t\t\tif (list) stamp(list);\n\t\t\t}, 30000) : null;\n\t\t};\n\n\t\t// Safe to refetch here: the response only ends once the edit is recorded.\n\t\tlet repin = null;\n\t\tdocument.body.addEventListener('htmx:afterRequest', (event) => {\n\t\t\tconst config = event.detail.requestConfig;\n\t\t\tif (!event.detail.successful || !config || config.verb === 'get') return;\n\t\t\tconst list = document.getElementById('history-list');\n\t\t\tif (!list || !drawer().hasAttribute('data-open')) return;\n\t\t\tconst pin = pinned();\n\t\t\trepin = pin ? pin.dataset.entry : null;\n\t\t\twindow.htmx.trigger(list, 'history-open');\n\t\t});\n\n\t\tdocument.body.addEventListener('htmx:afterSwap', (event) => {\n\t\t\tconst list = document.getElementById('history-list');\n\t\t\t// A redraw behind the drawer drops the preview marks.\n\t\t\tif (list && event.detail.target !== list) {\n\t\t\t\tif (drawer() && drawer().hasAttribute('data-open')) refresh(null);\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tif (!list || event.detail.target !== list) return;\n\t\t\tlist.removeAttribute('aria-busy');\n\t\t\tstamp(list);\n\t\t\tif (repin) {\n\t\t\t\tconst pick = list.querySelector('[data-history-pick][data-entry=\"' + CSS.escape(repin) + '\"]:not([data-blocked])');\n\t\t\t\tif (pick) {\n\t\t\t\t\tpick.setAttribute('aria-pressed', 'true');\n\t\t\t\t\tpick.scrollIntoView({ block: 'nearest' });\n\t\t\t\t}\n\t\t\t\trepin = null;\n\t\t\t}\n\t\t\trefresh(null);\n\t\t});\n\n\t\tdocument.body.addEventListener('htmx:responseError', (event) => {\n\t\t\tconst list = document.getElementById('history-list');\n\t\t\tif (!list || event.detail.target !== list) return;\n\t\t\tlist.removeAttribute('aria-busy');\n\t\t\tlist.innerHTML = '<p class=\"pt-4 text-sm text-base-content/60\">The history could not be loaded.</p>';\n\t\t});\n\n\t\t// An undo can change anything on the page, so reload it.\n\t\tconst AFTER = 'rapua.history.after';\n\t\tdocument.body.addEventListener('history-undone', (event) => {\n\t\t\t// Picked field by field: htmx adds the form element to the detail, and\n\t\t\t// its internal data loops, so the whole detail cannot be stored.\n\t\t\tconst given = event.detail || {};\n\t\t\tconst detail = { entry: given.entry, redo: given.redo, summary: given.summary, drawer: given.drawer };\n\t\t\t// Open stays open, whichever button did the undo.\n\t\t\tif (drawer() && drawer().hasAttribute('data-open')) detail.drawer = true;\n\t\t\ttry {\n\t\t\t\tsessionStorage.setItem(AFTER, JSON.stringify(detail));\n\t\t\t} catch {}\n\t\t\twindow.location.reload();\n\t\t});\n\n\t\t// offer is false when the drawer's open row already holds the same action.\n\t\tconst announce = (detail, offer = true) => {\n\t\t\tconst alerts = document.getElementById('alerts');\n\t\t\tconst template = document.getElementById('toast-template');\n\t\t\tif (!alerts || !template) return;\n\t\t\tconst toast = template.content.firstElementChild.cloneNode(true);\n\t\t\tconst kind = detail.message ? 'done' : detail.redo ? 'redo' : 'undo';\n\t\t\ttoast.dataset.kind = kind;\n\t\t\ttoast.querySelectorAll('[data-icon]').forEach((icon) => {\n\t\t\t\tif (icon.dataset.icon !== kind) icon.remove();\n\t\t\t});\n\t\t\ttoast.querySelector('.toast-text').textContent = detail.message || (detail.redo ? 'Redone.' : 'Undone.');\n\t\t\tconst button = toast.querySelector('.toast-undo');\n\t\t\tif (offer && (detail.message || !detail.redo)) {\n\t\t\t\tbutton.textContent = detail.message ? 'Undo' : 'Redo';\n\t\t\t\tbutton.setAttribute('hx-vals', JSON.stringify({ entry: detail.entry }));\n\t\t\t\t// Matches the server's toasts: a chance to undo stays longer.\n\t\t\t\ttoast.style.setProperty('--life', '9s');\n\t\t\t} else {\n\t\t\t\tbutton.remove();\n\t\t\t}\n\t\t\talerts.append(toast);\n\t\t\tif (window.htmx) window.htmx.process(toast);\n\t\t};\n\n\t\t// Stored so the offer survives the redirect after a delete.\n\t\tconst DELETED = 'rapua.history.deleted';\n\t\tdocument.body.addEventListener('history-deleted', (event) => {\n\t\t\ttry {\n\t\t\t\tconst given = event.detail || {};\n\t\t\t\tsessionStorage.setItem(DELETED, JSON.stringify({ entry: given.entry, message: given.message }));\n\t\t\t} catch {}\n\t\t});\n\n\t\tconst resume = () => {\n\t\t\tlet deleted = null;\n\t\t\ttry {\n\t\t\t\tdeleted = JSON.parse(sessionStorage.getItem(DELETED) || 'null');\n\t\t\t\tsessionStorage.removeItem(DELETED);\n\t\t\t} catch {}\n\t\t\tif (deleted && deleted.entry) announce(deleted);\n\n\t\t\tlet detail = null;\n\t\t\ttry {\n\t\t\t\tdetail = JSON.parse(sessionStorage.getItem(AFTER) || 'null');\n\t\t\t\tsessionStorage.removeItem(AFTER);\n\t\t\t} catch {}\n\t\t\tif (!detail) return;\n\t\t\tif (!detail.drawer) {\n\t\t\t\tannounce(detail);\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\t// After an undo the row's action is the undo entry itself, so this finds\n\t\t\t// the row and leaves it open for an easy redo.\n\t\t\trepin = String(detail.entry);\n\t\t\tsetOpen(true);\n\t\t\tannounce(detail, false);\n\t\t};\n\t\tdocument.addEventListener('DOMContentLoaded', resume);\n\n\t\tdocument.addEventListener('keydown', (event) => {\n\t\t\tconst d = drawer();\n\t\t\tif (event.key === 'Escape' && d && d.hasAttribute('data-open')) setOpen(false);\n\t\t});\n\t}\n\t</script>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

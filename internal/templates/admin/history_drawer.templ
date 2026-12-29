@@ -28,6 +28,8 @@ type HistoryRow struct {
 	Origin bool
 	// Release marks where players were given what is below it, for Note.
 	Release bool
+	// Opened marks the release made by the quest opening.
+	Opened bool
 	At      time.Time
 	// Label completes "Undo: ..." in the action bar.
 	Label string
@@ -130,12 +132,14 @@ templ HistoryList(rows []HistoryRow, objective bool) {
 
 templ historyRelease(entry HistoryRow) {
 	<li class="history-start" data-history-release>
-		@icon("arrow-up", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
 		<span>
 			Published
 			<time datetime={ entry.At.UTC().Format(time.RFC3339) } data-start-time>{ entry.At.UTC().Format("2 Jan, 15:04") }</time>
 			if entry.Note != "" {
-				<span class="block">{ entry.Note }</span>
+				<q class="history-reason">{ entry.Note }</q>
+			}
+			if entry.Opened {
+				<span class="block">Quest opened</span>
 			}
 		</span>
 	</li>
@@ -147,22 +151,46 @@ templ HistoryWaiting(count int) {
 		<div class="history-waiting">
 			<p>
 				if count == 1 {
-					Players don't have 1 change yet.
+					There is 1 unpublished change.
 				} else {
-					Players don't have { fmt.Sprint(count) } changes yet.
+					There are { fmt.Sprint(count) } unpublished changes.
 				}
 			</p>
-			<button
-				type="button"
-				class="btn btn-sm"
-				hx-post="/admin/history/restore"
-				hx-swap="none"
-				hx-confirm="Go back to what players have? You can undo this from History."
-			>
-				@icon("undo-2", templ.Attributes{"class": "w-4 h-4"})
-				Go back to what players have
-			</button>
+			<div class="grid grid-cols-2 gap-2">
+				<button type="button" class="btn btn-sm btn-secondary" onclick="revert_changes_modal.showModal()">
+					Revert
+				</button>
+				<button
+					type="button"
+					class="btn btn-sm btn-accent"
+					hx-get="/admin/publish"
+					hx-target="#publish-review"
+					hx-swap="innerHTML"
+					_="on click set #publish-review's innerHTML to '' then call publish_modal.showModal()"
+				>
+					Publish
+				</button>
+			</div>
 		</div>
+		<dialog id="revert_changes_modal" class="modal modal-bottom sm:modal-middle">
+			<div class="modal-box">
+				<h3 class="font-bold text-lg">Revert unpublished changes?</h3>
+				<p class="py-3">The quest goes back to what players have. You can undo this from History.</p>
+				<div class="modal-action">
+					<button type="button" class="btn" onclick="revert_changes_modal.close()">Nevermind</button>
+					<button
+						type="button"
+						class="btn btn-primary"
+						hx-post="/admin/history/restore"
+						hx-swap="none"
+						onclick="revert_changes_modal.close()"
+					>
+						Revert changes
+					</button>
+				</div>
+			</div>
+			<form method="dialog" class="modal-backdrop"><button>Close</button></form>
+		</dialog>
 	}
 }
 
@@ -712,7 +740,10 @@ templ historyScript() {
 			let last = '';
 			// A group is one block, so a heading never lands inside it.
 			list.querySelectorAll(':scope > ul > li').forEach((row) => {
-				const time = row.querySelector('[data-row-time]');
+				// A publish marker is dated too, so a heading goes above it
+				// and not between it and what it published.
+				const time = row.querySelector(
+					row.hasAttribute('data-history-release') ? '[data-start-time]' : '[data-row-time]');
 				const at = time && new Date(time.getAttribute('datetime'));
 				if (!at || isNaN(at)) return;
 				const label = dayLabel(at, now);

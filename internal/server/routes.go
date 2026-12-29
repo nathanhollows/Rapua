@@ -453,6 +453,7 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 			)
 		})
 		r.Use(middlewares.AdminCheckInstanceMiddleware)
+		r.Use(adminHandler.OfferPublishing)
 
 		r.Get("/", adminHandler.Activity)
 		r.Get("/history", adminHandler.History)

@@ -16,7 +16,7 @@ const bulkPrefix = "Bulk change via "
 // the change wires objectives together, so only the whole can be put back.
 func reasonBulk(via string) string {
 	if via == ViaPublished {
-		return "Part of going back to what players have. Undo it from the game's history."
+		return "Part of reverting unpublished changes. Undo it from the game's history."
 	}
 	return "Part of a bulk change via " + via + ". Undo it from the game's history."
 }

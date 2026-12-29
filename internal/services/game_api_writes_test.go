@@ -241,7 +241,7 @@ func (f planFixture) start(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestPlan_ARunningGameNeedsToBeAskedFor(t *testing.T) {
+func TestPlan_ARunningGameHoldsChangesUntilPublished(t *testing.T) {
 	f := setupPlan(t)
 	ctx := context.Background()
 	f.editor = f.principal(t, services.NewAPIToken{
@@ -255,25 +255,33 @@ func TestPlan_ARunningGameNeedsToBeAskedFor(t *testing.T) {
 	quiet := f.plan(t, doc)
 	f.start(t)
 
-	_, err := f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, quiet.PlanToken)
-	require.ErrorIs(t, err, services.ErrAPILiveGame, "it started after the plan")
-
-	plan := f.plan(t, doc)
-	assert.True(t, plan.Damage.Live)
-	require.Len(t, plan.Blockers, 1)
-	assert.Empty(t, plan.PlanToken)
-
-	asked, err := f.games.PlanUpdate(
-		ctx,
-		f.editor,
-		f.questID,
-		services.GameChange{Document: doc},
-		services.PlanOptions{AllowLive: true},
+	applied, err := f.games.ApplyUpdate(
+		ctx, f.editor, f.questID, services.GameChange{Document: doc}, quiet.PlanToken,
 	)
 	require.NoError(t, err)
-	assert.Empty(t, asked.Blockers)
-	_, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, asked.PlanToken)
+	assert.False(t, applied.Published, "it was not asked to reach teams")
+
+	// What is waiting may be a person's, so allow_live will not take it along.
+	doc = f.doc(t)
+	doc.Structure.Children[0].Title = "Pick an egret"
+	ask := services.PlanOptions{AllowLive: true}
+	blocked, err := f.games.PlanUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, ask)
 	require.NoError(t, err)
+	require.Len(t, blocked.Blockers, 1)
+	assert.Empty(t, blocked.PlanToken)
+
+	waiting, err := f.games.GetUnpublished(ctx, f.editor, f.questID)
+	require.NoError(t, err)
+	require.NotEmpty(t, waiting.Changes)
+	require.ErrorIs(t, f.games.Publish(ctx, f.editor, f.questID, "stale", ""), services.ErrChangedSince)
+	require.NoError(t, f.games.Publish(ctx, f.editor, f.questID, waiting.Seen, "Typo"))
+
+	asked, err := f.games.PlanUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, ask)
+	require.NoError(t, err)
+	assert.Empty(t, asked.Blockers)
+	applied, err = f.games.ApplyUpdate(ctx, f.editor, f.questID, services.GameChange{Document: doc}, asked.PlanToken)
+	require.NoError(t, err)
+	assert.True(t, applied.Published)
 }
 
 func TestApply_AskingIsNotEnoughToChangeARunningGame(t *testing.T) {

@@ -128,8 +128,15 @@ func newHistoryRig(t *testing.T) *historyRig {
 	uploadsDir := t.TempDir()
 	dataExportService := services.NewDataExportService(
 		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService,
-		repositories.NewQuestEditRepository(dbc), uploadsDir,
+		repositories.NewQuestEditRepository(dbc),
+		repositories.NewPublishedQuestRepository(dbc), uploadsDir,
 	)
+
+	publishService := services.NewPublishService(
+		repositories.NewPublishedQuestRepository(dbc), instanceRepo, exportService,
+		transactor, historyService.Lock, logger,
+	)
+	historyService.SplitAt(publishService.ReleaseTimes)
 
 	handler := admin.NewAdminHandler(
 		logger,
@@ -146,10 +153,7 @@ func newHistoryRig(t *testing.T) *historyRig {
 		),
 		nil,
 		exportService, importService, historyService,
-		services.NewPublishService(
-			repositories.NewPublishedQuestRepository(dbc), instanceRepo, exportService,
-			transactor, historyService.Lock, logger,
-		),
+		publishService,
 		nil, nil,
 		instanceRepo,
 		services.NewQuestService(transactor, instanceRepo, settingsRepo, blockRepo, objectiveRepo),
@@ -777,14 +781,16 @@ func TestPublishRoutes_GoingBackIsOneUndoableEntry(t *testing.T) {
 		})
 	}
 	h.request(http.MethodPost, "/admin/quest/settings", url.Values{"enablePoints": {"on"}})
-	assert.Contains(t, h.request(http.MethodGet, "/admin/history", nil).Body.String(), "Go back to what players have")
+	drawer := h.request(http.MethodGet, "/admin/history", nil).Body.String()
+	assert.Contains(t, drawer, "Revert changes")
+	assert.Contains(t, drawer, `hx-get="/admin/publish"`)
 
 	rec := h.request(http.MethodPost, "/admin/history/restore", nil)
 
 	assert.Equal(t, "true", rec.Header().Get("Hx-Refresh"))
 	assert.Equal(t, "Pick a bird", h.birdTitle())
 	assert.Empty(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String())
-	assert.Contains(t, h.log(h.questID)[0].Sentence, "Went back to what players have")
+	assert.Contains(t, h.log(h.questID)[0].Sentence, "Reverted unpublished changes")
 
 	h.undo(h.newestRow())
 

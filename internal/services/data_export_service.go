@@ -2,6 +2,8 @@ package services
 
 import (
 	"archive/zip"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/csv"
 	"encoding/json"
@@ -10,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path"
 	"slices"
@@ -42,6 +45,10 @@ type uploadSearcher interface {
 	SearchByCriteria(ctx context.Context, criteria map[string]string) ([]*models.Upload, error)
 }
 
+type publicationLister interface {
+	All(ctx context.Context, questID string) ([]models.QuestPublication, error)
+}
+
 type editLister interface {
 	List(ctx context.Context, questID string, limit int) ([]models.QuestEdit, error)
 }
@@ -57,6 +64,7 @@ type DataExportService struct {
 	uploads    uploadSearcher
 	quests     GameAPIExporter
 	edits      editLister
+	published  publicationLister
 	uploadsDir string
 }
 
@@ -70,11 +78,12 @@ func NewDataExportService(
 	uploads uploadSearcher,
 	quests GameAPIExporter,
 	edits editLister,
+	published publicationLister,
 	uploadsDir string,
 ) *DataExportService {
 	return &DataExportService{
 		logger: logger, runs: runs, summaries: summaries, events: events,
-		objectives: objectives, uploads: uploads, quests: quests, edits: edits, uploadsDir: uploadsDir,
+		objectives: objectives, uploads: uploads, quests: quests, edits: edits, published: published, uploadsDir: uploadsDir,
 	}
 }
 
@@ -85,6 +94,7 @@ type DataExport struct {
 	runs       [][]string
 	events     [][]string
 	quest      []byte
+	versions   []publishedVersion
 	images     []*models.Upload
 }
 
@@ -104,8 +114,14 @@ func (s *DataExportService) Prepare(ctx context.Context, questID string, parts D
 			return nil, fmt.Errorf("reading events: %w", err)
 		}
 	}
+	var publications []models.QuestPublication
+	if parts.Runs || parts.Quest {
+		if publications, err = s.published.All(ctx, questID); err != nil {
+			return nil, err
+		}
+	}
 	if parts.Runs {
-		if export.runs, err = s.runRows(ctx, questID, events); err != nil {
+		if export.runs, err = s.runRows(ctx, questID, events, publications); err != nil {
 			return nil, err
 		}
 	}
@@ -118,6 +134,9 @@ func (s *DataExportService) Prepare(ctx context.Context, questID string, parts D
 		if export.quest, err = s.questJSON(ctx, questID); err != nil {
 			return nil, err
 		}
+		if export.versions, err = publishedVersions(publications); err != nil {
+			return nil, err
+		}
 	}
 	if parts.Images {
 		if export.images, err = s.runUploads(ctx, questID); err != nil {
@@ -128,7 +147,7 @@ func (s *DataExportService) Prepare(ctx context.Context, questID string, parts D
 }
 
 func (s *DataExportService) runRows(
-	ctx context.Context, questID string, events []models.RunEvent,
+	ctx context.Context, questID string, events []models.RunEvent, publications []models.QuestPublication,
 ) ([][]string, error) {
 	runs, err := s.runs.FindAll(ctx, questID)
 	if err != nil {
@@ -147,6 +166,7 @@ func (s *DataExportService) runRows(
 
 	rows := [][]string{{
 		"code", "name", "started_at", "finished_at", "points", "status", "objectives_done", "objectives_total",
+		"versions",
 	}}
 	for _, run := range runs {
 		summary := summaries[run.Code]
@@ -154,6 +174,7 @@ func (s *DataExportService) runRows(
 			run.Code, spreadsheetSafe(run.Name), exportTime(run.StartedAt), exportTime(finished[run.Code]),
 			strconv.Itoa(run.Points), string(summary.Status),
 			strconv.Itoa(summary.Done), strconv.Itoa(summary.Total),
+			versionsPlayed(run.Code, events, publications),
 		})
 	}
 	return rows, nil
@@ -250,6 +271,89 @@ func (s *DataExportService) runUploads(ctx context.Context, questID string) ([]*
 	return slices.DeleteFunc(all, func(u *models.Upload) bool { return u.RunCode == "" }), nil
 }
 
+// versionsPlayed numbers the publications that were live when a run did
+// something, oldest first. Events from before the first publication have none.
+func versionsPlayed(code string, events []models.RunEvent, publications []models.QuestPublication) string {
+	played := map[int]bool{}
+	for _, event := range events {
+		if event.RunCode != code {
+			continue
+		}
+		// The number of publications made by then is the number of the one live.
+		version, _ := slices.BinarySearchFunc(publications, event.CreatedAt,
+			func(p models.QuestPublication, at time.Time) int {
+				if p.CreatedAt.After(at) {
+					return 1
+				}
+				return -1
+			})
+		if version > 0 {
+			played[version] = true
+		}
+	}
+	numbers := make([]string, 0, len(played))
+	for _, version := range slices.Sorted(maps.Keys(played)) {
+		numbers = append(numbers, strconv.Itoa(version))
+	}
+	return strings.Join(numbers, " ")
+}
+
+type publishedVersion struct {
+	row []string
+	doc []byte
+}
+
+func publishedVersions(publications []models.QuestPublication) ([]publishedVersion, error) {
+	versions := make([]publishedVersion, len(publications))
+	for i, publication := range publications {
+		reader, err := gzip.NewReader(bytes.NewReader(publication.Doc))
+		if err != nil {
+			return nil, fmt.Errorf("reading version %d: %w", i+1, err)
+		}
+		packed, err := io.ReadAll(reader)
+		if err != nil {
+			return nil, fmt.Errorf("reading version %d: %w", i+1, err)
+		}
+		var doc bytes.Buffer
+		if err = json.Indent(&doc, packed, "", "  "); err != nil {
+			return nil, fmt.Errorf("reading version %d: %w", i+1, err)
+		}
+		versions[i] = publishedVersion{
+			row: []string{
+				strconv.Itoa(i + 1), exportTime(publication.CreatedAt),
+				strconv.FormatBool(publication.Open), spreadsheetSafe(publication.Reason),
+			},
+			doc: doc.Bytes(),
+		}
+	}
+	return versions, nil
+}
+
+func (e *DataExport) writeVersions(archive *zip.Writer) error {
+	if len(e.versions) == 0 {
+		return nil
+	}
+	rows := [][]string{{"version", "published_at", "quest_open", "reason"}}
+	for i, version := range e.versions {
+		rows = append(rows, version.row)
+		file, err := createEntry(archive, fmt.Sprintf("versions/%d.json", i+1))
+		if err != nil {
+			return err
+		}
+		if _, err = file.Write(version.doc); err != nil {
+			return fmt.Errorf("writing version %d: %w", i+1, err)
+		}
+	}
+	file, err := createEntry(archive, "versions.csv")
+	if err != nil {
+		return err
+	}
+	if err = csv.NewWriter(file).WriteAll(rows); err != nil {
+		return fmt.Errorf("writing versions.csv: %w", err)
+	}
+	return nil
+}
+
 // Write sends the zip. After an error the archive is left unfinished, so that a
 // partial download cannot open as though it were complete.
 func (e *DataExport) Write(ctx context.Context, w io.Writer) error {
@@ -278,6 +382,9 @@ func (e *DataExport) Write(ctx context.Context, w io.Writer) error {
 		if _, err = file.Write(e.quest); err != nil {
 			return fmt.Errorf("writing quest.json: %w", err)
 		}
+	}
+	if err := e.writeVersions(archive); err != nil {
+		return err
 	}
 	if err := e.writeImages(ctx, archive); err != nil {
 		return err

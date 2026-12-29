@@ -74,7 +74,7 @@ func (h *Handler) History(w http.ResponseWriter, r *http.Request) {
 	}
 	// The whole quest is what gets published, so an objective's page says nothing of it.
 	if objectiveID == "" {
-		rows = h.withReleases(r.Context(), user.CurrentQuestID, rows)
+		rows = h.withReleases(r.Context(), &user.CurrentQuest, rows)
 		waiting, waitErr := h.publishService.Waiting(r.Context(), user.CurrentQuestID)
 		if waitErr != nil {
 			h.logger.ErrorContext(r.Context(), "History: finding what is waiting", "error", waitErr)

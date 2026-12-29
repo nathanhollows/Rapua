@@ -214,3 +214,11 @@ func TestStackKey_DifferentDragsOfTheSameListDoNotStack(t *testing.T) {
 	assert.NotEqual(t, stackKey(first), stackKey(second))
 	assert.Equal(t, stackKey(first), stackKey(again))
 }
+
+func TestStack_EditsEitherSideOfAPublishStayApart(t *testing.T) {
+	before := edit(1, "u", 0, typing("bird", "description", "a"))
+	after := edit(2, "u", 5, typing("bird", "description", "b"))
+	after.era = 1
+
+	assert.Len(t, stackEntries(newestFirst(before, after), defaultStackGap), 2)
+}

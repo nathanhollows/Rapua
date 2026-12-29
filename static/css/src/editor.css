@@ -1331,6 +1331,11 @@ li.nest-target > .objective-row::after {
 
 .history-start { display: flex; align-items: center; gap: 8px; padding: .875rem .5rem .25rem; font-size: .75rem; font-weight: 700; color: var(--soft); }
 .history-start::before, .history-start::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.history-start[data-history-release] { gap: .625rem; padding-block: .75rem; text-align: center; line-height: 1.6; }
+.history-day + .history-start[data-history-release] { padding-top: .25rem; }
+.history-reason { display: block; font-style: italic; font-weight: 500; overflow-wrap: anywhere; }
+.history-start + .history-item { padding-top: 4px; border-top: 1.5px solid var(--line); border-radius: 14px 14px 0 0; }
+.history-start + .history-item:is(:last-child, :has(+ .history-day), :has(+ .history-start)) { border-radius: 14px; }
 
 .btn[data-history-open][aria-expanded="true"] { border-color: var(--color-primary); background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100)); }
 /* The page makes room for the drawer where there is room, so the changes it previews stay in view. */

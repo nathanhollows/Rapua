@@ -35,6 +35,7 @@ func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
 		return nil, fmt.Errorf("history: listing: %w", err)
 	}
 
+	releases := s.releaseTimes(ctx, questID)
 	entries := make([]Entry, 0, len(edits))
 	for i := range edits {
 		// Before consolidation the same run shows as a row that changed nothing,
@@ -52,7 +53,7 @@ func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
 		entry := Entry{
 			ID: edits[i].ID, IDs: []int64{edits[i].ID}, At: edits[i].CreatedAt, UserID: edits[i].UserID,
 			oldest: edits[i].CreatedAt, Merged: max(edits[i].Merged, 1), Undoes: edits[i].Undoes,
-			Via: edits[i].Via,
+			Via: edits[i].Via, era: s.era(releases, edits[i].CreatedAt),
 		}
 		switch {
 		case len(changes) == 0 && edits[i].Note != "":

@@ -76,11 +76,17 @@ func newAPIRig(t *testing.T) *apiRig {
 		settingsRepo,
 		repositories.NewShareLinkRepository(dbc),
 	)
+	historyService := history.NewService(repositories.NewQuestEditRepository(dbc), export, importer, transactor, logger)
+	publishing := services.NewPublishService(
+		repositories.NewPublishedQuestRepository(dbc), questRepo, export, transactor, historyService.Lock, logger,
+	)
+	historyService.OnRecorded(publishing.AfterEdit)
 	games := services.NewGameAPIService(services.GameAPIDeps{
 		Logger: logger,
 		Tokens: tokens, Quests: questRepo, Export: export, Importer: importer, Templates: &templates,
 		Copier:      duplication,
-		History:     history.NewService(repositories.NewQuestEditRepository(dbc), export, importer, transactor, logger),
+		History:     historyService,
+		Publisher:   publishing,
 		Runs:        repositories.NewRunRepository(dbc),
 		BlockStates: blockStateRepo,
 		Plans:       services.NewPlanTokenService([]byte("test-secret")),

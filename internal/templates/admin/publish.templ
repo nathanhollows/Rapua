@@ -58,10 +58,12 @@ templ PublishButton(count int) {
 	}
 }
 
-// publishSlot sits in the nav and fills itself, so that no page has to work out
-// what is waiting before it can render.
+// publishSlot is drawn with the page: a button fetched afterwards flickers on
+// every change of page.
 templ publishSlot() {
-	<span id="publish-slot" class="contents" hx-get="/admin/publish/button" hx-trigger="load, publish-check from:body" hx-swap="innerHTML"></span>
+	<span id="publish-slot" class="contents" hx-get="/admin/publish/button" hx-trigger="publish-check from:body" hx-swap="innerHTML">
+		@PublishButton(waitingCount(ctx))
+	</span>
 }
 
 templ publishDialog() {

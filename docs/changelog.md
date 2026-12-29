@@ -11,17 +11,23 @@ tag_until: 2027-01-14
 ## 8.6.0 (2026-12-29)
 
 ### Added
-- A Publish button that shows what changed, who will see it, and lets you note why.
-- History marks each publish, and can take a quest back to what players have.
+- **Publishing:**
+  - Added a Publish button that shows what changed and who will see it, with room to note why.
+  - History now marks each publish, and you can revert changes you have not published.
+  - API: Introduced listing and publishing of unpublished edits, for both the API and MCP tools.
+- Download data now includes each version published to teams, and which versions each run played.
 
 ### Changed
 - Edits to an open quest now wait until you publish them.
-- Objectives are now "Shown to players" or "Hidden", instead of published or draft.
 - Teams now keep their points and answers when a block or objective is deleted. Undo the delete and their progress shows up again.
+- API: Changes to an open quest no longer need `allow_live`. Without it, they wait to be published.
+- Renamed published and draft objectives to "Shown to players" and "Hidden".
+- Moved the admin pages beside the logo to make room for the Publish button.
+- Improved the lock and key pills in the quest builder, which are now easier to reach.
 - Misc code refactors to how blocks are deleted, for readability and consistency.
 
 ### Removed
-- The lock on editing a running quest.
+- Removed the lock on editing a running quest.
 
 ## 8.5.0 (2026-12-29)
 

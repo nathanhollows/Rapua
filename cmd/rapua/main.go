@@ -184,6 +184,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		transactor, historyService.Lock, logger,
 	)
 	historyService.OnRecorded(publishService.AfterEdit)
+	historyService.SplitAt(publishService.ReleaseTimes)
 	gameScheduleService.PublishWith(func(ctx context.Context, questID, userID string) error {
 		return publishService.Publish(ctx, questID, userID, "")
 	})
@@ -230,7 +231,8 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		logger, transactor, repositories.NewAPITokenRepository(dbc), userRepo, instanceRepo,
 	)
 	dataExportService := services.NewDataExportService(
-		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService, questEditRepo, uploadsDir,
+		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService, questEditRepo,
+		repositories.NewPublishedQuestRepository(dbc), uploadsDir,
 	)
 	adminHandler := admin.NewAdminHandler(
 		logger, accessService, assetGenerator, identityService, blockService, lintService,
@@ -246,7 +248,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		Logger: logger,
 		Tokens: apiTokenService, Quests: instanceRepo, Export: exportService, History: historyService,
 		Importer: importService, Runs: teamRepo, BlockStates: blockStateRepo, Templates: &templateService,
-		Copier: duplicationService,
+		Copier: duplicationService, Publisher: publishService,
 		// Not sessionKey: its development fallback is public, and a plan signed
 		// with it could be forged.
 		Plans: services.NewPlanTokenService([]byte(os.Getenv("SESSION_KEY"))),

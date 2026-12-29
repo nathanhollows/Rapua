@@ -10,11 +10,11 @@ import (
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 )
 
-// ViaPublished marks the entry made by going back to what players have, so it
+// ViaPublished marks the entry made by reverting unpublished changes, so it
 // is worded as that and undone whole.
 const ViaPublished = "Published version"
 
-const restoredName = "Went back to what players have"
+const restoredName = "Reverted unpublished changes"
 
 // Restore writes an earlier document over the quest as one undoable entry. The
 // document is loaded under the quest's lock, and nil means there is none.

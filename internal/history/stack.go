@@ -64,7 +64,8 @@ func movedKey(change *game.Change) string {
 // A negative gap means the clock stepped backwards.
 func (e *Entry) stacks(older *Entry, gap time.Duration) bool {
 	apart := e.oldest.Sub(older.At)
-	return e.key != "" && e.key == older.key && e.UserID == older.UserID && apart >= 0 && apart <= gap
+	return e.key != "" && e.key == older.key && e.era == older.era && e.UserID == older.UserID && apart >= 0 &&
+		apart <= gap
 }
 
 // stackEntries expects entries newest first.

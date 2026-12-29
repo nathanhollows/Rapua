@@ -29,6 +29,8 @@ type Waiting struct {
 	Count int
 	// Seen identifies this exact list, to be handed back when publishing it.
 	Seen string
+	// Changes are the unworded form of Groups, for API clients.
+	Changes []game.Change
 }
 
 // PublishService decides when players get to see a quest's edits.
@@ -67,6 +69,15 @@ func (s *PublishService) Publish(ctx context.Context, questID, userID, reason st
 	return s.publish(ctx, quest, userID, reason)
 }
 
+// PublishHeld is Publish for a caller already holding the quest's lock.
+func (s *PublishService) PublishHeld(ctx context.Context, questID, userID, reason string) error {
+	quest, err := s.quests.GetByID(ctx, questID)
+	if err != nil {
+		return fmt.Errorf("publishing: %w", err)
+	}
+	return s.publish(ctx, quest, userID, reason)
+}
+
 // Waiting words what is pending for the owner to read.
 func (s *PublishService) Waiting(ctx context.Context, questID string) (Waiting, error) {
 	changes, err := s.Pending(ctx, questID)
@@ -77,7 +88,9 @@ func (s *PublishService) Waiting(ctx context.Context, questID string) (Waiting, 
 	if err != nil {
 		return Waiting{}, err
 	}
-	return Waiting{Groups: ReviewChanges(changes), Count: thingsChanged(changes), Seen: seen}, nil
+	return Waiting{
+		Groups: ReviewChanges(changes), Count: thingsChanged(changes), Seen: seen, Changes: changes,
+	}, nil
 }
 
 // PublishSeen publishes only if what is waiting is still what the owner read.

@@ -68,7 +68,7 @@ func TestErrors_TheCallerCausedSayWhatToDo(t *testing.T) {
 		{services.ErrPlanInvalid, http.StatusConflict, "plan_invalid"},
 		{services.ErrPlanExpired, http.StatusConflict, "plan_expired"},
 		{services.ErrPlanStale, http.StatusConflict, "plan_stale"},
-		{services.ErrAPILiveGame, http.StatusConflict, "live_game"},
+		{services.ErrAPIUnpublished, http.StatusConflict, "unpublished_edits"},
 		{services.ErrPlanNoKey, http.StatusServiceUnavailable, "plans_unavailable"},
 	} {
 		status, body := answer(t, fmt.Errorf("wrapped: %w", tc.err))
