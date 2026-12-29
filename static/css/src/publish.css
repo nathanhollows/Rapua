@@ -1,0 +1,119 @@
+/*
+ * The publish dialog: one column, with only the list of changes scrolling so the
+ * reason and the buttons stay in reach however long it is.
+ */
+.modal-box.publish-box {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	max-width: 34rem;
+	max-height: min(48rem, calc(100dvh - 2rem));
+	overflow: hidden;
+}
+
+.publish-box > * {
+	flex: none;
+}
+
+.publish-title {
+	font-size: 1.5rem;
+	font-weight: 800;
+}
+
+.publish-sub {
+	font-size: 0.875rem;
+	opacity: 0.7;
+}
+
+.publish-box > .publish-changes {
+	flex: 0 1 auto;
+	min-height: 5rem;
+	margin: 1.6rem -1.5rem;
+	padding: 0.6rem 1.5rem;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	overflow-wrap: anywhere;
+	border-block: 1px solid var(--color-base-300);
+}
+
+.publish-changes section {
+	padding-block: 1.25rem;
+}
+
+.publish-changes section + section {
+	border-top: 1px solid var(--color-base-300);
+}
+
+.publish-changes header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.2rem 0.6rem;
+}
+
+.publish-changes h4 {
+	font-size: 1.05rem;
+	font-weight: 800;
+}
+
+.publish-change {
+	margin-top: 0.75rem;
+	font-size: 0.95rem;
+}
+
+.publish-change > span {
+	display: block;
+	margin-bottom: 0.25rem;
+	font-size: 0.8rem;
+	font-weight: 700;
+}
+
+.publish-change del,
+.publish-change ins {
+	display: block;
+	position: relative;
+	padding: 0.4rem 0.75rem 0.4rem 1.9rem;
+	text-decoration: none;
+	white-space: pre-wrap;
+}
+
+.publish-change del {
+	background: color-mix(in oklab, var(--color-error) 9%, transparent);
+	border-radius: var(--radius-field) var(--radius-field) 0 0;
+}
+
+.publish-change ins {
+	background: color-mix(in oklab, var(--color-success) 16%, transparent);
+	border-radius: var(--radius-field);
+	font-weight: 600;
+}
+
+.publish-change del + ins {
+	border-radius: 0 0 var(--radius-field) var(--radius-field);
+}
+
+.publish-change del::before,
+.publish-change ins::before {
+	position: absolute;
+	left: 0.75rem;
+	font-weight: 800;
+}
+
+.publish-change del::before {
+	content: "−";
+}
+
+.publish-change ins::before {
+	content: "+";
+}
+
+@media (max-width: 480px), (max-height: 700px) {
+	.publish-box > .publish-changes {
+		margin-block: 1rem;
+		padding-block: 0;
+	}
+
+	.publish-changes section {
+		padding-block: 0.8rem;
+	}
+}

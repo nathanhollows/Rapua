@@ -150,7 +150,7 @@ templ blockSection(data blockSectionData) {
 					drawn on this screen, not the quest. -->
 					<label class="cf-frame">
 						<span>Phone view</span>
-						<input type="checkbox" class="toggle toggle-sm toggle-primary" data-frame-toggle data-ignore-lock/>
+						<input type="checkbox" class="toggle toggle-sm toggle-primary" data-frame-toggle/>
 					</label>
 				</div>
 				<div class="cf-phone">
@@ -192,7 +192,6 @@ templ objectiveEditorAssets() {
 templ objectiveRailItem(settings models.QuestSettings, block blocks.Block) {
 	<button
 		type="button"
-		data-ignore-lock
 		data-id={ block.GetID() }
 		data-type={ block.GetType() }
 		data-pts={ fmt.Sprint(block.GetPoints()) }

@@ -10,9 +10,16 @@ tag_until: 2027-01-14
 
 ## 8.6.0 (2026-12-29)
 
+### Added
+- A Publish button that shows what changed, who will see it, and lets you note why.
+
 ### Changed
+- Edits to an open quest now wait until you publish them.
 - Teams now keep their points and answers when a block or objective is deleted. Undo the delete and their progress shows up again.
 - Misc code refactors to how blocks are deleted, for readability and consistency.
+
+### Removed
+- The lock on editing a running quest.
 
 ## 8.5.0 (2026-12-29)
 

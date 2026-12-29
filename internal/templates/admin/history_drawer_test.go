@@ -312,38 +312,6 @@ func TestHistoryList_BlockedRowsExplainThemselves(t *testing.T) {
 	assert.NotContains(t, html, `disabled=""`, "a disabled button cannot take focus")
 }
 
-func TestHistoryList_ControlsSurviveTheEditingLock(t *testing.T) {
-	html := renderComponent(t, HistoryList(sampleHistory(), false))
-
-	assert.Equal(
-		t,
-		strings.Count(html, "<button")-strings.Count(html, "data-history-do"),
-		strings.Count(html, "data-ignore-lock"),
-		"every button opts out of the lock but the ones that undo, as the lock re-enables what it finds",
-	)
-}
-
-func TestHistoryDrawer_UndoIsARealEditTheLockCanDisable(t *testing.T) {
-	drawer := renderComponent(t, HistoryDrawer(""))
-	list := renderComponent(t, HistoryList(sampleHistory(), false))
-
-	assert.Contains(t, drawer, `hx-post="/admin/history/undo"`)
-	assert.Contains(t, list, `form="history-undo"`)
-	assert.NotContains(t, list, "btn-disabled", "it works now")
-
-	start := strings.Index(list, `data-history-do`)
-	require.Positive(t, start)
-	button, _, _ := strings.Cut(list[strings.LastIndex(list[:start], "<button"):], ">")
-	assert.NotContains(t, button, "data-ignore-lock")
-}
-
-func TestHistoryDrawer_ItsOwnButtonsSurviveTheLock(t *testing.T) {
-	html := renderComponent(t, HistoryDrawer(""))
-
-	assert.Equal(t, strings.Count(html, "<button"), strings.Count(html, "data-ignore-lock"),
-		"the drawer itself only opens and closes; undo and redo live on the rows")
-}
-
 func TestHistoryList_ARowCarriesWhatUndoNeeds(t *testing.T) {
 	row := HistoryRow{
 		Name: "x", Summary: "y", At: time.Now(), Entry: 42, Verb: "Redo",

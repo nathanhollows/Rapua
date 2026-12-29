@@ -146,12 +146,16 @@ func newHistoryRig(t *testing.T) *historyRig {
 		),
 		nil,
 		exportService, importService, historyService,
+		services.NewPublishService(
+			repositories.NewPublishedQuestRepository(dbc), instanceRepo, exportService,
+			transactor, historyService.Lock, logger,
+		),
 		nil, nil,
 		instanceRepo,
 		services.NewQuestService(transactor, instanceRepo, settingsRepo, blockRepo, objectiveRepo),
 		services.NewQuestSettingsService(settingsRepo),
 		services.NewObjectiveService(transactor, objectiveRepo),
-		nil, nil, templateService, nil, nil, nil, nil, nil, dataExportService,
+		nil, runService, templateService, nil, nil, nil, nil, nil, dataExportService,
 	)
 	router := chi.NewRouter()
 	setupAdminRoutes(router, logger, handler)
@@ -318,20 +322,6 @@ func TestHistoryRoutes_ASaveThatChangedNothingRecordsNothing(t *testing.T) {
 
 	got := summaries(h.log(h.questID))
 	assert.Equal(t, []string{history.NoteStarts}, got)
-}
-
-func TestHistoryRoutes_ARefusedEditRecordsNothing(t *testing.T) {
-	h := newHistoryRig(t)
-	_, err := h.dbc.NewUpdate().Model((*models.Quest)(nil)).
-		Set("start_time = ?", time.Now().UTC().Add(-time.Hour)).
-		Where("id = ?", h.questID).Exec(context.Background())
-	require.NoError(t, err)
-
-	h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
-		"title": {"Pick a parrot"}, "published": {"true"},
-	})
-
-	assert.Empty(t, h.log(h.questID))
 }
 
 func TestHistoryRoutes_TheListIsServedForTheOpenGame(t *testing.T) {
@@ -746,22 +736,31 @@ func TestHistoryRoutes_UndoNeedsARealEntry(t *testing.T) {
 	assert.Empty(t, rec.Header().Get("Hx-Trigger"))
 }
 
-func TestHistoryRoutes_AnUndoOnARunningGameIsRefused(t *testing.T) {
+// Edits to an open quest wait to be published: they are not refused, players do
+// not get them early, and publishing is what releases them.
+func TestPublishRoutes_AnOpenQuestHoldsEditsUntilPublished(t *testing.T) {
 	h := newHistoryRig(t)
-	h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
-		"title": {"Pick a parrot"}, "published": {"true"},
-	})
-	edit := h.newestRow()
 	_, err := h.dbc.NewUpdate().Model((*models.Quest)(nil)).
 		Set("start_time = ?", time.Now().UTC().Add(-time.Hour)).
 		Where("id = ?", h.questID).Exec(context.Background())
 	require.NoError(t, err)
+	require.Empty(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String())
+	h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
+		"title": {"Pick a parrot"}, "published": {"true"},
+	})
 
-	rec := h.undo(edit)
+	assert.Contains(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String(), "Publish 1 change")
+	review := h.request(http.MethodGet, "/admin/publish", nil).Body.String()
+	assert.Contains(t, review, "<del>Pick a bird</del>")
+	assert.Contains(t, review, "<ins>Pick a parrot</ins>")
+	_, seen, found := strings.Cut(review, `name="seen" value="`)
+	require.True(t, found)
+	seen, _, _ = strings.Cut(seen, `"`)
 
-	assert.Contains(t, rec.Body.String(), "This game is running")
-	assert.Equal(t, "Pick a parrot", h.birdTitle())
-	assert.Empty(t, rec.Header().Get("Hx-Trigger"))
+	rec := h.request(http.MethodPost, "/admin/publish", url.Values{"seen": {seen}, "reason": {"Wrong bird"}})
+
+	assert.Equal(t, "quest-published", rec.Header().Get("Hx-Trigger"))
+	assert.Empty(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String())
 }
 
 func TestHistoryRoutes_AnUndoIsRecordedOnce(t *testing.T) {

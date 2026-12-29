@@ -109,27 +109,7 @@ differently when they are.
 middleware := AuthStatusMiddleware(authService, nextHandler)
 ```
 
-### 6. Quest Editable Middleware
-
-**File:** `/internal/middlewares/quest_editable_middleware.go`
-
-**Purpose:**
-Refuses edits to a running game. A change made mid-run reaches players
-immediately and cannot be taken back, so the editor is locked while a quest is
-active and the author has to stop it, or duplicate it and work on the copy.
-
-**Key Features:**
-- Read-only methods pass through untouched
-- Any other method is refused while the quest is active
-- An author who has confirmed they mean it sends an unlock header, which passes
-- What a refusal renders is the caller's to decide, via `onRefused`
-
-**Usage Example:**
-```go
-middleware := QuestEditableMiddleware(logger, onRefused, nextHandler)
-```
-
-### 7. Text HTML and HTMX-Only Middleware
+### 6. Text HTML and HTMX-Only Middleware
 
 **File:** `/internal/middlewares/middleware.go`
 

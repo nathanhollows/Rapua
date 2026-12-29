@@ -46,10 +46,15 @@ activity screen and each team's journal report.
 
 ## Editing a game that is running
 
-You cannot, by default. A change reaches players immediately and cannot be taken
-back: parking a section teams are working through, or removing an objective
-somebody is standing at.
+Edit it as you would any other. While a game is open, your changes are saved but
+players keep the version they had until you publish.
 
-Stop the game to edit it, or duplicate it and work on the copy. If you mean to
-edit a running game anyway, the editor has an unlock that says so plainly and
-asks you to confirm.
+When something is waiting, a **Publish** button appears in the menu bar. It lists
+what changed, with the old and new words, and says how many teams will see it
+straight away. You can note why, which is kept with the publish.
+
+While a game is closed or scheduled there is nothing to publish: your changes
+reach players as you make them.
+
+If you delete something teams have already answered, they keep their points and
+answers.

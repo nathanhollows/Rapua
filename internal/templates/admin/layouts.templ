@@ -18,6 +18,7 @@ templ Layout(contents templ.Component, user models.User, section string, title s
 		<body class="h-lvh flex flex-col" hx-headers={ fmt.Sprintf("{\"X-CSRF-TOKEN\": \"%s\"}", ctx.Value("gorilla.csrf.Token")) }>
 			<div id="app" data-v-app="" class={ "flex-1", templ.KV("bg-base-200", shadedSection(section, title)) }>
 				@nav(user, section)
+				@publishDialog()
 				<div class="toasts" id="alerts" aria-live="polite"></div>
 				@brand.ToastKit()
 				<span id="mapbox_key" class="hidden" data-key={ os.Getenv("MAPBOX_KEY") }></span>
@@ -327,8 +328,6 @@ templ nav(user models.User, section string) {
 									<span class="-mt-1">Rapua</span>
 								</li>
 								if user.CurrentQuestID != "" {
-									<!-- No unlock here: the bar keeps it, and offering it twice
-									invites pressing it by accident. -->
 									<li class="mb-2">
 										<div class="flex flex-col gap-2 rounded-box bg-base-content/5 border border-base-content/10 p-3 hover:bg-base-content/5 cursor-default">
 											<span class="font-semibold min-w-0 break-words">{ user.CurrentQuest.Name }</span>
@@ -461,8 +460,7 @@ templ nav(user models.User, section string) {
 			</div>
 			<div class="min-w-0 flex items-center justify-end gap-2">
 				if user.CurrentQuestID != "" {
-					<!-- Filled by questLockScript on editor pages only. -->
-					<span id="quest-unlock-slot" class="contents"></span>
+					@publishSlot()
 				}
 				<div id="quest-switcher" class="contents">
 					@questSwitcher(user, section)

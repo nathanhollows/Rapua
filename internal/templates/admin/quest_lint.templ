@@ -246,7 +246,7 @@ templ zoneLintList(style, iconName, heading string, lines []lintLine) {
 				for _, line := range lines {
 					<li>
 						if line.Block > 0 {
-							<button type="button" class="lint-go" data-ignore-lock data-lint-goto={ fmt.Sprint(line.Block) }>Block { fmt.Sprint(line.Block) }</button>{ ": " + line.Message }
+							<button type="button" class="lint-go" data-lint-goto={ fmt.Sprint(line.Block) }>Block { fmt.Sprint(line.Block) }</button>{ ": " + line.Message }
 						} else {
 							{ line.Message }
 						}

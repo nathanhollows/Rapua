@@ -11,7 +11,6 @@ import (
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/internal/history"
-	"github.com/nathanhollows/Rapua/v8/internal/middlewares"
 	templates "github.com/nathanhollows/Rapua/v8/internal/templates/admin"
 	"github.com/nathanhollows/Rapua/v8/models"
 )
@@ -129,20 +128,6 @@ func (h *Handler) ImportInstanceUpdate(w http.ResponseWriter, r *http.Request) {
 	ok, err := h.accessService.CanAdminAccessQuest(r.Context(), user.ID, questID)
 	if err != nil || !ok {
 		_ = templates.ImportErrorResult("You do not have permission to update this game.").Render(r.Context(), w)
-		return
-	}
-
-	// An import rewrites the whole tree, which is the largest edit there is, so
-	// it is refused while the game is running like every other one. The quest
-	// comes from the URL rather than the session, so the route middleware
-	// cannot make this check.
-	quest, err := h.questService.GetByID(r.Context(), questID)
-	if err != nil {
-		_ = templates.ImportErrorResult("Could not load this game.").Render(r.Context(), w)
-		return
-	}
-	if !middlewares.QuestEditable(quest, r) {
-		_ = templates.ImportErrorResult(middlewares.QuestRunningMessage).Render(r.Context(), w)
 		return
 	}
 

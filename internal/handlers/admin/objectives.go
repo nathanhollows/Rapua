@@ -144,7 +144,7 @@ func (h *Handler) ObjectiveEdit(w http.ResponseWriter, r *http.Request) {
 		Lint:           lintResult,
 	}
 
-	c := templates.LockedEditor(user.CurrentQuest, templates.EditObjective(data))
+	c := templates.EditObjective(data)
 	err = templates.Layout(c, *user, "Quest", "Edit Objective").Render(r.Context(), w)
 	if err != nil {
 		h.handleError(w, r, "ObjectiveEdit: rendering template", "Error rendering template", "error", err)

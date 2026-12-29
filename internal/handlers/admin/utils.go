@@ -10,7 +10,6 @@ import (
 	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/internal/contextkeys"
 	"github.com/nathanhollows/Rapua/v8/internal/flash"
-	"github.com/nathanhollows/Rapua/v8/internal/middlewares"
 	"github.com/nathanhollows/Rapua/v8/internal/services"
 	"github.com/nathanhollows/Rapua/v8/internal/sessions"
 	templates "github.com/nathanhollows/Rapua/v8/internal/templates/admin"
@@ -224,6 +223,7 @@ type RunService interface {
 	GetRunLog(ctx context.Context, quest *models.Quest, team *models.Run) (services.RunLog, error)
 	PlayedObjectives(ctx context.Context, questID string) ([]models.Objective, error)
 	PlayedSettings(ctx context.Context, questID string) (models.QuestSettings, error)
+	PlayingNow(ctx context.Context, questID string) (int, error)
 	RecentActivity(ctx context.Context, quest *models.Quest, within time.Duration, limit int) ([]services.ActivityEntry, error)
 	GetRunProgress(ctx context.Context, questID, runCode string) (services.RunProgress, error)
 	GetQuestRunSummaries(ctx context.Context, questID string) (map[string]services.RunSummary, error)
@@ -291,6 +291,7 @@ type Handler struct {
 	exportService           *services.ExportService
 	importService           *services.ImportService
 	historyService          HistoryService
+	publishService          PublishService
 	facilitatorService      FacilitatorService
 	gameScheduleService     GameScheduleService
 	questLoader             QuestLoader
@@ -323,6 +324,7 @@ func NewAdminHandler(
 	exportService *services.ExportService,
 	importService *services.ImportService,
 	historyService HistoryService,
+	publishService PublishService,
 	facilitatorService FacilitatorService,
 	gameScheduleService GameScheduleService,
 	questLoader QuestLoader,
@@ -354,6 +356,7 @@ func NewAdminHandler(
 		exportService:           exportService,
 		importService:           importService,
 		historyService:          historyService,
+		publishService:          publishService,
 		facilitatorService:      facilitatorService,
 		gameScheduleService:     gameScheduleService,
 		questLoader:             questLoader,
@@ -413,13 +416,6 @@ func (h *Handler) handleErrorWithStatus(
 ) {
 	w.WriteHeader(status)
 	h.handleError(w, r, logMsg, flashMsg, params...)
-}
-
-// QuestRunningToast reports an edit refused because the game is running, in the
-// same out-of-band toast every other refusal uses. Exported because the
-// middleware that makes the decision sits below the templates.
-func (h *Handler) QuestRunningToast(w http.ResponseWriter, r *http.Request) error {
-	return templates.Toast(*flash.NewError(middlewares.QuestRunningMessage)).Render(r.Context(), w)
 }
 
 func (h *Handler) handleSuccess(w http.ResponseWriter, r *http.Request, flashMsg string) {

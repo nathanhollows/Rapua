@@ -26,7 +26,6 @@
 	const idsIn = (zone) => (rail(zone) ? qa('.rl-item', rail(zone)).map((item) => item.dataset.id) : []);
 	const zoneOfItem = (item) => item.closest('[data-rail]').dataset.rail;
 	const pointsEnabled = () => q('[data-objective-editor]')?.dataset.pointsEnabled === 'true';
-	const locked = () => document.body.dataset.questLocked === 'true';
 	const phoneList = (zone) => q('[data-block-list]', q(`[data-preview="${zone}"]`) || document.createElement('div'));
 
 	function pointsInput(id) {
@@ -274,7 +273,6 @@
 			fallbackOnBody: true,
 			fallbackTolerance: 3,
 			scrollSensitivity: 80,
-			disabled: locked(),
 			onEnd: onDrop,
 		};
 	}
@@ -341,7 +339,6 @@
 				ghostClass: 'sortable-ghost',
 				forceFallback: true,
 				fallbackTolerance: 3,
-				disabled: locked(),
 				onEnd: () => { tidyRows(list); changed(list); },
 			});
 		});
@@ -607,12 +604,6 @@
 
 		stacked.addEventListener('change', () => {
 			qa('[data-rail]').forEach((el) => el._sortable?.option('disabled', railDisabled()));
-		});
-
-		document.body.addEventListener('quest-lock-change', (evt) => {
-			qa('[data-rail]').forEach((el) => el._sortable?.option('disabled', evt.detail.locked || stacked.matches));
-			qa('[data-block-list]').forEach((el) => el._sortable?.option('disabled', evt.detail.locked));
-			qa('[data-rows]').forEach((el) => el._sortable?.option('disabled', evt.detail.locked));
 		});
 	}
 

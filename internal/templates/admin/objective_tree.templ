@@ -500,13 +500,11 @@ templ ObjectiveTree(lint services.QuestLint, root models.Objective, nodes []*Obj
 						class="grow"
 						placeholder="Search objectives"
 						autocomplete="off"
-						data-ignore-lock
 					/>
 					<button
 						id="clear-search-objectives"
 						type="button"
 						class="btn btn-xs btn-circle invisible -mr-2"
-						data-ignore-lock
 					>
 						@icon("x", templ.Attributes{"class": "w-4 h-4 opacity-80"})
 					</button>
@@ -1367,8 +1365,7 @@ templ objectiveSortableScript() {
 
 	// syncBandMenu redraws the band's column from the hidden bounds and returns
 	// the state it drew. Under guided routing the count is locked at all, and
-	// the sum says why. Buttons stay disabled while the quest is locked,
-	// whatever the band would allow.
+	// the sum says why.
 	function syncBandMenu(rule, n) {
 		var min = rule.querySelector('.settings-min');
 		var max = rule.querySelector('.settings-max');
@@ -1376,7 +1373,6 @@ templ objectiveSortableScript() {
 		if (!min || !max || !fields) return null;
 		var trigger = rule.querySelector('.settings-routing-trigger');
 		var guided = trigger && trigger.dataset.routing === 'ordered';
-		var locked = document.body.dataset.questLocked === 'true';
 		var state = bandState(n, min.value, max.value);
 		var all = state.count >= n;
 		var capAt = state.cap || n;
@@ -1384,8 +1380,8 @@ templ objectiveSortableScript() {
 			return fields.querySelector('.band-step[data-kind="' + kind + '"][data-step="' + dir + '"]');
 		};
 		fields.querySelector('.band-value[data-kind="need"]').textContent = bandCountWords(n, state.count);
-		step('need', -1).disabled = locked || guided || state.count <= 0;
-		step('need', 1).disabled = locked || guided || all;
+		step('need', -1).disabled = guided || state.count <= 0;
+		step('need', 1).disabled = guided || all;
 		fields.querySelector('.band-then').classList.toggle('hidden', all || state.count === 0);
 		fields.querySelector('.band-then-lead').textContent = bandThenLead(state.count);
 		fields.querySelector('.band-rest').textContent = bandRestWords(n - state.count);
@@ -1397,24 +1393,24 @@ templ objectiveSortableScript() {
 		fields.querySelector('.band-carry-lead').classList.toggle('hidden', state.count > 0);
 		fields.querySelector('.band-cap-row').classList.toggle('hidden', state.count >= n - 1);
 		fields.querySelector('.band-value[data-kind="cap"]').textContent = bandCapWords(n, state.cap);
-		step('cap', -1).disabled = locked || capAt <= state.count + 1;
-		step('cap', 1).disabled = locked || !state.cap;
+		step('cap', -1).disabled = capAt <= state.count + 1;
+		step('cap', 1).disabled = !state.cap;
 		fields.querySelector('.settings-band-explainer').textContent = guided
 			? 'A guided path takes every step, in order, and the section finishes with the last.'
 			: bandSentence(n, state, finishLabelOf(rule));
-		syncPassThrough(rule, n, state, locked);
+		syncPassThrough(rule, n, state);
 		return state;
 	}
 
 	// syncPassThrough is passThroughBlocked for a band being edited: a section
 	// that needs a finish button can't pass through, so the switch is off
 	// limits until the band finishes on its own. One already on stays usable.
-	function syncPassThrough(rule, n, state, locked) {
+	function syncPassThrough(rule, n, state) {
 		var toggle = rule.querySelector('.objective-passthrough-toggle');
 		if (!toggle) return;
 		var ranged = n > 0 && state.count < n && (state.carry || state.count === 0);
 		var blocked = ranged && toggle.dataset.passThrough !== 'true';
-		toggle.disabled = locked || blocked;
+		toggle.disabled = blocked;
 		toggle.closest('.objective-passthrough-row').classList.toggle('passthrough-blocked', blocked);
 	}
 
@@ -1787,10 +1783,6 @@ templ objectiveSortableScript() {
 				list._objectiveSortable.destroy();
 			}
 			list._objectiveSortable = new Sortable(list, {
-				// Read at creation: these instances are rebuilt after every
-				// tree refresh, so a lock applied earlier would otherwise be
-				// undone by the rebuild.
-				disabled: document.body.dataset.questLocked === 'true',
 				// A visible row dropped in a footer would only be sent back up:
 				// the footer holds secrets, and secrecy is the gem's job.
 				group: {
@@ -1930,18 +1922,6 @@ templ objectiveSortableScript() {
 		}
 		['dragover', 'dragenter', 'pointermove'].forEach(function(type) {
 			document.addEventListener(type, steerNesting, true);
-		});
-
-		document.body.addEventListener('quest-lock-change', function(evt) {
-			document.querySelectorAll('#objective-tree .objective-children').forEach(function(list) {
-				if (list._objectiveSortable) list._objectiveSortable.option('disabled', evt.detail.locked);
-			});
-			// Unlocking enables every control at once, the switch a band rules
-			// out included, so each menu settles its own again.
-			document.querySelectorAll('#objective-tree .settings-rule').forEach(function(rule) {
-				var scope = settingsScope(rule);
-				if (scope) syncSettings(scope);
-			});
 		});
 
 		// Capture phase, before the handler below: closes any open picker

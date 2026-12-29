@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -15,6 +18,18 @@ import (
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
 	"github.com/nathanhollows/Rapua/v8/models"
 )
+
+// ErrChangedSince means the quest changed after the owner read what was waiting.
+var ErrChangedSince = errors.New("the quest changed after it was reviewed")
+
+// Waiting is what has not reached players yet.
+type Waiting struct {
+	Groups []ReviewGroup
+	// Count is of objectives and blocks, not of lines.
+	Count int
+	// Seen identifies this exact list, to be handed back when publishing it.
+	Seen string
+}
 
 // PublishService decides when players get to see a quest's edits.
 type PublishService struct {
@@ -50,6 +65,49 @@ func (s *PublishService) Publish(ctx context.Context, questID, userID, reason st
 		return fmt.Errorf("publishing: %w", err)
 	}
 	return s.publish(ctx, quest, userID, reason)
+}
+
+// Waiting words what is pending for the owner to read.
+func (s *PublishService) Waiting(ctx context.Context, questID string) (Waiting, error) {
+	changes, err := s.Pending(ctx, questID)
+	if err != nil {
+		return Waiting{}, err
+	}
+	seen, err := fingerprint(changes)
+	if err != nil {
+		return Waiting{}, err
+	}
+	return Waiting{Groups: ReviewChanges(changes), Count: thingsChanged(changes), Seen: seen}, nil
+}
+
+// PublishSeen publishes only if what is waiting is still what the owner read.
+func (s *PublishService) PublishSeen(ctx context.Context, questID, userID, reason, seen string) error {
+	defer s.lock(questID)()
+	quest, err := s.quests.GetByID(ctx, questID)
+	if err != nil {
+		return fmt.Errorf("publishing: %w", err)
+	}
+	_, changes, err := s.compare(ctx, quest)
+	if err != nil {
+		return err
+	}
+	now, err := fingerprint(changes)
+	if err != nil {
+		return err
+	}
+	if now != seen {
+		return ErrChangedSince
+	}
+	return s.publish(ctx, quest, userID, reason)
+}
+
+func fingerprint(changes []game.Change) (string, error) {
+	encoded, err := json.Marshal(changes)
+	if err != nil {
+		return "", fmt.Errorf("identifying what is waiting: %w", err)
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // AfterEdit publishes an edit to a quest teams cannot play. The caller holds the

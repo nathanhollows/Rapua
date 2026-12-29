@@ -170,6 +170,28 @@ func TestPublish_AFailedPublishLeavesTheQuestShut(t *testing.T) {
 	assert.True(t, rig.quest(t).StartTime.IsZero())
 }
 
+// The list an owner read is the only thing their click may publish.
+func TestPublish_RefusesEditsTheOwnerHasNotRead(t *testing.T) {
+	rig := newPublishRig(t)
+	ctx := context.Background()
+	require.NoError(t, rig.schedule.Start(ctx, rig.quest(t)))
+	rig.rename(t, "Seen")
+	waiting, err := rig.svc.Waiting(ctx, rig.questID)
+	require.NoError(t, err)
+	require.Equal(t, 1, waiting.Count)
+	rig.rename(t, "Not seen")
+
+	err = rig.svc.PublishSeen(ctx, rig.questID, "owner", "", waiting.Seen)
+
+	require.ErrorIs(t, err, services.ErrChangedSince)
+	assert.Equal(t, "Harbour", rig.publishedName(t))
+
+	waiting, err = rig.svc.Waiting(ctx, rig.questID)
+	require.NoError(t, err)
+	require.NoError(t, rig.svc.PublishSeen(ctx, rig.questID, "owner", "", waiting.Seen))
+	assert.Equal(t, "Not seen", rig.publishedName(t))
+}
+
 // An entry says what teams saw, so later edits must not rewrite it.
 func TestPublish_EditsFoldTogetherUntilATeamPlays(t *testing.T) {
 	rig := newPublishRig(t)

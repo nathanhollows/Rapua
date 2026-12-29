@@ -16,6 +16,7 @@ import (
 // edit through it is credited to whoever edits next.
 var unrecorded = map[string]string{
 	"POST /admin/history/undo":                    "records itself under the same lock",
+	"POST /admin/publish":                         "releases edits already recorded",
 	"POST /admin/runs/add":                        "runs are not part of the quest",
 	"DELETE /admin/runs/{runCode}":                "runs are not part of the quest",
 	"POST /admin/quests/new":                      "a new quest records its creation",

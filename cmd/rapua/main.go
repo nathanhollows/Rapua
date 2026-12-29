@@ -235,7 +235,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	adminHandler := admin.NewAdminHandler(
 		logger, accessService, assetGenerator, identityService, blockService, lintService,
 		variableService, creditService, creditPurchaseRepo, deleteService, duplicationService,
-		exportService, importService, historyService, facilitatorService, gameScheduleService,
+		exportService, importService, historyService, publishService, facilitatorService, gameScheduleService,
 		instanceRepo, questService, instanceSettingsService,
 		objectiveService, notificationService,
 		runService, templateService, uploadService, userService,

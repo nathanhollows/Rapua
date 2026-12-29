@@ -53,7 +53,6 @@ func historyURL(objectiveID string) string {
 	return "/admin/history?objective=" + url.QueryEscape(objectiveID)
 }
 
-// History is a read, so the button ignores the editing lock.
 templ historyOpenButton() {
 	<button
 		type="button"
@@ -61,7 +60,6 @@ templ historyOpenButton() {
 		aria-controls="history-drawer"
 		aria-expanded="false"
 		data-history-open
-		data-ignore-lock
 	>
 		@icon("history", templ.Attributes{"class": "w-4 h-4"})
 		History
@@ -86,7 +84,7 @@ templ HistoryDrawer(objectiveID string) {
 				}
 			</div>
 			<span class="grow"></span>
-			<button type="button" class="btn btn-sm btn-square" aria-label="Close history" data-history-close data-ignore-lock>
+			<button type="button" class="btn btn-sm btn-square" aria-label="Close history" data-history-close>
 				@icon("x", templ.Attributes{"class": "w-4 h-4"})
 			</button>
 		</div>
@@ -163,7 +161,6 @@ templ historyRow(entry HistoryRow) {
 				if !entry.BlockedAt.IsZero() {
 					data-blocked-at={ entry.BlockedAt.UTC().Format(time.RFC3339) }
 				}
-				data-ignore-lock
 			>
 				<span class="history-tile" aria-hidden="true">
 					@icon(historyIcon(entry), templ.Attributes{"class": "w-4 h-4"})
@@ -191,7 +188,7 @@ templ historyRow(entry HistoryRow) {
 						@icon("lock", templ.Attributes{"class": "w-3.5 h-3.5"})
 						@historyTime(entry.At)
 					</span>
-					<button type="button" class="history-pill history-jump" title="Go to the later change that is in the way" data-show-blocker data-ignore-lock hidden>
+					<button type="button" class="history-pill history-jump" title="Go to the later change that is in the way" data-show-blocker hidden>
 						@icon("arrow-up", templ.Attributes{"class": "w-3.5 h-3.5"})
 						Jump
 					</button>
@@ -199,7 +196,6 @@ templ historyRow(entry HistoryRow) {
 					<span class="history-when">
 						@historyTime(entry.At)
 					</span>
-					<!-- Undo is an edit, so the editing lock applies to it. -->
 					<button type="submit" form="history-undo" class="history-pill" data-history-do data-entry={ fmt.Sprint(entry.Entry) }>
 						@icon(historyVerbIcon(entry), templ.Attributes{"class": "w-3.5 h-3.5"})
 						{ historyVerb(entry) }
@@ -227,7 +223,7 @@ templ historyRow(entry HistoryRow) {
 			} else {
 				<p class="history-reason" data-reason aria-live="polite"></p>
 				<div class="flex justify-end">
-					<button type="button" class="btn btn-sm" data-show-blocker data-ignore-lock hidden>
+					<button type="button" class="btn btn-sm" data-show-blocker hidden>
 						@icon("arrow-up", templ.Attributes{"class": "w-4 h-4"})
 						Show the later change
 					</button>

@@ -369,6 +369,15 @@ func (s *RunService) PlayedSettings(ctx context.Context, questID string) (models
 	return run.Quest.Settings, nil
 }
 
+// PlayingNow counts the teams who would see a change to the quest at once.
+func (s *RunService) PlayingNow(ctx context.Context, questID string) (int, error) {
+	tallies, err := s.teamRepo.Tally(ctx, []string{questID}, time.Now().Add(-playingWithin))
+	if err != nil {
+		return 0, fmt.Errorf("counting the teams playing: %w", err)
+	}
+	return tallies[questID].PlayingNow, nil
+}
+
 // LastSeenByRun reports each run's most recent block interaction, keyed by run code.
 func (s *RunService) LastSeenByRun(ctx context.Context, questID string) (map[string]time.Time, error) {
 	return s.blockStateRepo.LastSeenByRun(ctx, questID)

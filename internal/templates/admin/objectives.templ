@@ -245,7 +245,6 @@ templ objectiveLinkRow(data EditObjectiveData) {
 			class="btn btn-sm btn-square tooltip"
 			data-tip="Copy link"
 			data-path={ fmt.Sprint("/objective/", data.Objective.Slug) }
-			data-ignore-lock
 			aria-label="Copy link"
 			_="on click
 				call navigator.clipboard.writeText(window.location.origin + my @data-path)

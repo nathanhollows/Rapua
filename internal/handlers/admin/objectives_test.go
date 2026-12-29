@@ -396,8 +396,8 @@ func TestObjectiveEditPost_BlankTitleIsRefused(t *testing.T) {
 }
 
 // A rename must not change the slug or redirect: the redirect reloads the page,
-// which re-ran questLock.set(true) and relocked a quest the author had just
-// unlocked. Both are asserted because either alone passes the wrong way.
+// throwing away whatever the author was typing elsewhere on it. Both are asserted
+// because either alone passes the wrong way.
 func TestObjectiveEditPost_RenamingDoesNotMoveTheObjective(t *testing.T) {
 	dbc, cleanup := setupObjectiveTestDB(t)
 	defer cleanup()

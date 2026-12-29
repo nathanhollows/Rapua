@@ -456,13 +456,12 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 
 		r.Get("/", adminHandler.Activity)
 		r.Get("/history", adminHandler.History)
+		// Not wrapped in editRecording: publishing takes the quest's lock itself.
+		r.Get("/publish", adminHandler.PublishReview)
+		r.Post("/publish", adminHandler.Publish)
+		r.Get("/publish/button", adminHandler.PublishButton)
 		// Not wrapped in editRecording: undo records itself and takes the same lock.
-		r.Group(func(r chi.Router) {
-			r.Use(func(next http.Handler) http.Handler {
-				return middlewares.QuestEditableMiddleware(logger, adminHandler.QuestRunningToast, next)
-			})
-			r.Post("/history/undo", adminHandler.HistoryUndo)
-		})
+		r.Post("/history/undo", adminHandler.HistoryUndo)
 		r.Route("/activity", func(r chi.Router) {
 			r.Get("/", adminHandler.Activity)
 			r.Get("/runs", adminHandler.ActivityRunsOverview)
@@ -482,20 +481,12 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 			r.Get("/complete", adminHandler.CompletePageEdit)
 
 			r.Group(func(r chi.Router) {
-				r.Use(func(next http.Handler) http.Handler {
-					return middlewares.QuestEditableMiddleware(logger, adminHandler.QuestRunningToast, next)
-				})
 				r.Use(recordOpenQuest)
 				r.Post("/settings", adminHandler.QuestSettingsPost)
 			})
 		})
 
-		// Structure and content are what a running game is made of, so these
-		// are the routes a stopped-game rule has to cover.
 		r.Route("/objective", func(r chi.Router) {
-			r.Use(func(next http.Handler) http.Handler {
-				return middlewares.QuestEditableMiddleware(logger, adminHandler.QuestRunningToast, next)
-			})
 			r.Use(recordOpenQuest)
 			r.Post("/new", adminHandler.ObjectiveNew)
 			r.Post("/reposition", adminHandler.ObjectiveReposition)
@@ -512,9 +503,6 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 
 		// RESTful blocks API
 		r.Route("/blocks", func(r chi.Router) {
-			r.Use(func(next http.Handler) http.Handler {
-				return middlewares.QuestEditableMiddleware(logger, adminHandler.QuestRunningToast, next)
-			})
 			r.Use(recordOpenQuest)
 			// Primary RESTful endpoints
 			r.Post("/", adminHandler.BlockCreate)             // POST /admin/blocks?owner=uuid&context=ctx&type=type
