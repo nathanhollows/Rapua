@@ -128,6 +128,7 @@ type BlockRepository interface {
 type blockRepository struct {
 	db        *bun.DB
 	stateRepo BlockStateRepository
+	readsPublished
 }
 
 func NewBlockRepository(db *bun.DB, stateRepo BlockStateRepository) BlockRepository {
@@ -137,11 +138,18 @@ func NewBlockRepository(db *bun.DB, stateRepo BlockStateRepository) BlockReposit
 	}
 }
 
+// NewPublishedBlockRepository reads the blocks teams play. Its writes still go
+// to the editor's table, so give it only to code that serves teams.
+func NewPublishedBlockRepository(db *bun.DB, stateRepo BlockStateRepository) BlockRepository {
+	return &blockRepository{db: db, stateRepo: stateRepo, readsPublished: true}
+}
+
 // FindByOwnerID fetches all blocks for an owner (context agnostic).
 func (r *blockRepository) FindByOwnerID(ctx context.Context, ownerID string) (blocks.Blocks, error) {
 	modelBlocks := []models.Block{}
 	err := r.db.NewSelect().
 		Model(&modelBlocks).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id = ?", ownerID).
 		Order("ordering ASC").
 		Scan(ctx)
@@ -159,6 +167,7 @@ func (r *blockRepository) FindModelsByOwnerIDs(ctx context.Context, ownerIDs []s
 	var modelBlocks []models.Block
 	err := r.db.NewSelect().
 		Model(&modelBlocks).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id IN (?)", bun.In(ownerIDs)).
 		Order("owner_id ASC", "ordering ASC").
 		Scan(ctx)
@@ -178,6 +187,7 @@ func (r *blockRepository) FindOwnerIDsWithContext(
 	var owners []string
 	err := r.db.NewSelect().
 		Model((*models.Block)(nil)).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		ColumnExpr("DISTINCT owner_id").
 		Where("owner_id IN (?)", bun.In(ownerIDs)).
 		Where("context = ?", blockContext).
@@ -197,7 +207,7 @@ func (r *blockRepository) FindOwnerIDsWithCompletedBlock(
 	}
 	var owners []string
 	err := r.db.NewSelect().
-		TableExpr("blocks AS b").
+		TableExpr(r.table(ctx, "blocks", "b")).
 		ColumnExpr("DISTINCT b.owner_id").
 		Join("JOIN run_block_states AS s ON s.block_id = b.id AND s.run_code = ?", runCode).
 		Where("b.owner_id IN (?)", bun.In(ownerIDs)).
@@ -220,6 +230,7 @@ func (r *blockRepository) AnyOfType(
 	}
 	return r.db.NewSelect().
 		Model((*models.Block)(nil)).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id IN (?)", bun.In(ownerIDs)).
 		Where("context = ?", blockContext).
 		Where("type IN (?)", bun.In(types)).
@@ -235,6 +246,7 @@ func (r *blockRepository) FindByOwnerIDAndContext(
 	modelBlocks := []models.Block{}
 	err := r.db.NewSelect().
 		Model(&modelBlocks).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id = ? AND context = ?", ownerID, blockContext).
 		Order("ordering ASC").
 		Scan(ctx)
@@ -249,6 +261,7 @@ func (r *blockRepository) GetByID(ctx context.Context, blockID string) (blocks.B
 	modelBlock := &models.Block{}
 	err := r.db.NewSelect().
 		Model(modelBlock).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("id = ?", blockID).
 		Scan(ctx)
 	if err != nil {
@@ -261,6 +274,7 @@ func (r *blockRepository) GetContext(ctx context.Context, blockID string) (block
 	modelBlock := &models.Block{}
 	err := r.db.NewSelect().
 		Model(modelBlock).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Column("context").
 		Where("id = ?", blockID).
 		Scan(ctx)
@@ -574,6 +588,7 @@ func (r *blockRepository) FindBlocksAndStatesByOwnerIDAndRunCode(
 
 	err := r.db.NewSelect().
 		Model(&modelBlocks).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id = ?", ownerID).
 		Order("ordering ASC").
 		Scan(ctx)
@@ -583,7 +598,9 @@ func (r *blockRepository) FindBlocksAndStatesByOwnerIDAndRunCode(
 
 	err = r.db.NewSelect().
 		Model(&states).
-		Where("block_id IN (?)", r.db.NewSelect().Model((*models.Block)(nil)).Column("id").Where("owner_id = ?", ownerID)).
+		Where("block_id IN (?)", r.db.NewSelect().Model((*models.Block)(nil)).
+			ModelTableExpr(r.table(ctx, "blocks", "block")).
+			Column("id").Where("owner_id = ?", ownerID)).
 		Where("run_code = ?", runCode).
 		Scan(ctx)
 	if err != nil {
@@ -620,6 +637,7 @@ func (r *blockRepository) FindBlocksAndStatesByOwnerIDAndRunCodeWithContext(
 
 	err := r.db.NewSelect().
 		Model(&modelBlocks).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id = ? AND context = ?", ownerID, blockContext).
 		Order("ordering ASC").
 		Scan(ctx)
@@ -629,7 +647,9 @@ func (r *blockRepository) FindBlocksAndStatesByOwnerIDAndRunCodeWithContext(
 
 	err = r.db.NewSelect().
 		Model(&states).
-		Where("block_id IN (?)", r.db.NewSelect().Model((*models.Block)(nil)).Column("id").Where("owner_id = ? AND context = ?", ownerID, blockContext)).
+		Where("block_id IN (?)", r.db.NewSelect().Model((*models.Block)(nil)).
+			ModelTableExpr(r.table(ctx, "blocks", "block")).
+			Column("id").Where("owner_id = ? AND context = ?", ownerID, blockContext)).
 		Where("run_code = ?", runCode).
 		Scan(ctx)
 	if err != nil {
@@ -657,6 +677,7 @@ func (r *blockRepository) GetBlockAndStateByBlockIDAndRunCode(
 	modelBlock := models.Block{}
 	err := r.db.NewSelect().
 		Model(&modelBlock).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("id = ?", blockID).
 		Scan(ctx)
 	if err != nil {

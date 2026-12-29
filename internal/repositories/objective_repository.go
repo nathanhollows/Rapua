@@ -97,16 +97,24 @@ type Placement struct {
 
 type objectiveRepository struct {
 	db *bun.DB
+	readsPublished
 }
 
 func NewObjectiveRepository(db *bun.DB) ObjectiveRepository {
 	return &objectiveRepository{db: db}
 }
 
+// NewPublishedObjectiveRepository reads the objectives teams play. Its writes
+// still go to the editor's table, so give it only to code that serves teams.
+func NewPublishedObjectiveRepository(db *bun.DB) ObjectiveRepository {
+	return &objectiveRepository{db: db, readsPublished: true}
+}
+
 func (r *objectiveRepository) GetByID(ctx context.Context, objectiveID string) (*models.Objective, error) {
 	var objective models.Objective
 	err := r.db.NewSelect().
 		Model(&objective).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("id = ?", objectiveID).
 		Scan(ctx)
 	if err != nil {
@@ -122,6 +130,7 @@ func (r *objectiveRepository) GetByQuestIDAndSlug(
 	var objective models.Objective
 	err := r.db.NewSelect().
 		Model(&objective).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("quest_id = ? AND slug = ?", questID, slug).
 		Scan(ctx)
 	if err != nil {
@@ -158,6 +167,7 @@ func (r *objectiveRepository) FindByIDs(
 	var objectives []*models.Objective
 	err := r.db.NewSelect().
 		Model(&objectives).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("quest_id = ?", questID).
 		Where("id IN (?)", bun.In(objectiveIDs)).
 		Scan(ctx)
@@ -174,6 +184,7 @@ func (r *objectiveRepository) FindByQuestID(ctx context.Context, questID string)
 	var objectives []models.Objective
 	err := r.db.NewSelect().
 		Model(&objectives).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("quest_id = ?", questID).
 		Scan(ctx)
 	if err != nil {
@@ -191,6 +202,7 @@ func (r *objectiveRepository) FindTreeByQuestID(
 	var objectives []models.Objective
 	err := r.db.NewSelect().
 		Model(&objectives).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("quest_id = ?", questID).
 		Order("position ASC", "id ASC").
 		Scan(ctx)
@@ -273,6 +285,7 @@ func findUnattached(ctx context.Context, db bun.IDB, questID string) ([]models.O
 func (r *objectiveRepository) FindPublishedChildrenCount(ctx context.Context, parentID string) (int, error) {
 	count, err := r.db.NewSelect().
 		Model((*models.Objective)(nil)).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("parent_id = ?", parentID).
 		Where("draft = ?", false).
 		Count(ctx)
@@ -288,6 +301,7 @@ func (r *objectiveRepository) FindChildren(
 	var objectives []models.Objective
 	err := r.db.NewSelect().
 		Model(&objectives).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("quest_id = ? AND parent_id = ?", questID, parentID).
 		Order("position ASC", "id ASC").
 		Scan(ctx)

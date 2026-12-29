@@ -348,6 +348,16 @@ func (s *RunService) GetCompletedObjectives(ctx context.Context, questID, runCod
 	return result, nil
 }
 
+// PlayedObjectives returns the objectives teams have, which differ from the
+// editor's while edits are waiting to be published.
+func (s *RunService) PlayedObjectives(ctx context.Context, questID string) ([]models.Objective, error) {
+	objectives, err := s.objectiveRepo.FindTreeByQuestID(ctx, questID)
+	if err != nil {
+		return nil, fmt.Errorf("loading the objectives teams have: %w", err)
+	}
+	return objectives, nil
+}
+
 // LastSeenByRun reports each run's most recent block interaction, keyed by run code.
 func (s *RunService) LastSeenByRun(ctx context.Context, questID string) (map[string]time.Time, error) {
 	return s.blockStateRepo.LastSeenByRun(ctx, questID)
@@ -365,7 +375,12 @@ func (s *RunService) GetRunLog(ctx context.Context, quest *models.Quest, team *m
 		return RunLog{}, fmt.Errorf("loading the quest's pace: %w", err)
 	}
 
-	return BuildRunLog(events, quest.Objectives, QuestBaseline(times), time.Now()), nil
+	objectives, err := s.PlayedObjectives(ctx, quest.ID)
+	if err != nil {
+		return RunLog{}, err
+	}
+
+	return BuildRunLog(events, objectives, QuestBaseline(times), time.Now()), nil
 }
 
 // newCode generates an alpha string of easily recognisable characters.

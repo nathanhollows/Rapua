@@ -97,6 +97,9 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	instanceSettingsRepo := repositories.NewQuestSettingsRepository(dbc)
 	notificationRepo := repositories.NewNotificationRepository(dbc)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
+	// Everything about teams reads what has been published.
+	playedObjectiveRepo := repositories.NewPublishedObjectiveRepository(dbc)
+	playedBlockRepo := repositories.NewPublishedBlockRepository(dbc, blockStateRepo)
 	objectiveContextCompletionRepo := repositories.NewObjectiveContextCompletionRepository(dbc)
 	questEditRepo := repositories.NewQuestEditRepository(dbc)
 	runEventRepo := repositories.NewRunEventRepository(dbc)
@@ -126,6 +129,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	assetGenerator := services.NewAssetGenerator()
 	identityService := services.NewAuthService(userRepo)
 	blockService := services.NewBlockService(blockRepo, blockStateRepo)
+	playedBlockService := services.NewBlockService(playedBlockRepo, blockStateRepo)
 	emailService := services.NewEmailService()
 	instanceSettingsService := services.NewQuestSettingsService(instanceSettingsRepo)
 	objectiveService := services.NewObjectiveService(transactor, objectiveRepo)
@@ -133,10 +137,10 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	sectionFinishRepo := repositories.NewSectionFinishRepository(dbc)
 	navigationService := services.NewNavigationService(
 		transactor,
-		objectiveRepo,
+		playedObjectiveRepo,
 		objectiveContextCompletionRepo,
 		sectionFinishRepo,
-		blockRepo,
+		playedBlockRepo,
 		teamRepo,
 		runEventRepo,
 		runVariableRepo,
@@ -144,9 +148,9 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	)
 	checkInService := services.NewCheckInService(
 		transactor,
-		teamRepo, blockService,
-		objectiveRepo, objectiveContextCompletionRepo,
-		sectionFinishRepo, blockRepo,
+		teamRepo, playedBlockService,
+		playedObjectiveRepo, objectiveContextCompletionRepo,
+		sectionFinishRepo, playedBlockRepo,
 		runEventRepo, runVariableRepo,
 	)
 	notificationService := services.NewNotificationService(transactor, notificationRepo, teamRepo, runEventRepo)
@@ -158,8 +162,8 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	stripeService := services.NewStripeService(transactor, creditService, creditPurchaseRepo, userRepo, logger)
 	runService := services.NewRunService(
 		transactor, teamRepo, creditService, blockStateRepo,
-		objectiveRepo, objectiveContextCompletionRepo,
-		sectionFinishRepo, blockRepo,
+		playedObjectiveRepo, objectiveContextCompletionRepo,
+		sectionFinishRepo, playedBlockRepo,
 		runEventRepo, runVariableRepo,
 	)
 	leaderBoardService := services.NewLeaderBoardService()
@@ -218,7 +222,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		&templateService, userService, magicTokenService,
 	)
 	playerHandler := players.NewPlayerHandler(
-		logger, blockService, checkInService, questService, leaderBoardService,
+		logger, playedBlockService, checkInService, questService, leaderBoardService,
 		navigationService, notificationService, runService, uploadService,
 	)
 	variableService := services.NewVariableService(objectiveRepo, blockRepo)

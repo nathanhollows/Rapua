@@ -91,8 +91,15 @@ func (h *Handler) ActivityRunsOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	objectives, err := h.runService.PlayedObjectives(r.Context(), user.CurrentQuestID)
+	if err != nil {
+		h.handleError(w, r, "ActivityRunsOverview: loading objectives",
+			"Error getting leaderboard data", "Could not load data", err)
+		return
+	}
+
 	unusedCodes := len(user.CurrentQuest.Runs) - len(teams)
-	err = templates.ActivityTeamsTable(user.CurrentQuest.Settings, len(user.CurrentQuest.Objectives), leaderboardData, unusedCodes, sortField, sortOrder).
+	err = templates.ActivityTeamsTable(user.CurrentQuest.Settings, len(objectives), leaderboardData, unusedCodes, sortField, sortOrder).
 		Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ActivityRunsOverview: rendering template", "error", err)
@@ -208,7 +215,14 @@ func (h *Handler) RunActivity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	completedObjectives := subtractObjectivesByID(user.CurrentQuest.Objectives, incompleteObjectives)
+	objectives, err := h.runService.PlayedObjectives(r.Context(), user.CurrentQuestID)
+	if err != nil {
+		h.handleError(w, r, "RunActivity: loading objectives",
+			"Error getting objectives", "Could not load data", err)
+		return
+	}
+
+	completedObjectives := subtractObjectivesByID(objectives, incompleteObjectives)
 
 	err = templates.RunActivity(
 		user.CurrentQuest.Settings, *team, notifications, incompleteObjectives, completedObjectives,

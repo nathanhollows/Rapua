@@ -2,12 +2,14 @@ package repositories
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/nathanhollows/Rapua/v8/internal/contextkeys"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/uptrace/bun"
 )
@@ -233,7 +235,36 @@ func (r *teamRepository) LoadQuest(ctx context.Context, team *models.Run) error 
 		query = query.Relation("Settings")
 	}
 
-	return query.Scan(ctx)
+	if err := query.Scan(ctx); err != nil {
+		return err
+	}
+	return r.showPublished(ctx, &team.Quest)
+}
+
+// showPublished replaces what a team sees of the quest itself with what was last
+// published. A quest without a published copy is left as it is.
+func (r *teamRepository) showPublished(ctx context.Context, quest *models.Quest) error {
+	if ctx.Value(contextkeys.PreviewKey) != nil {
+		return nil
+	}
+	var settings models.QuestSettings
+	err := r.db.NewSelect().
+		Model(&settings).
+		ModelTableExpr("published_settings AS quest_settings").
+		Where("quest_id = ?", quest.ID).
+		Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("reading the published settings: %w", err)
+	}
+	if err := r.db.NewSelect().TableExpr("published_settings").Column("name").
+		Where("quest_id = ?", quest.ID).Scan(ctx, &quest.Name); err != nil {
+		return fmt.Errorf("reading the published name: %w", err)
+	}
+	quest.Settings = settings
+	return nil
 }
 
 func (r *teamRepository) LoadMessages(ctx context.Context, team *models.Run) error {
