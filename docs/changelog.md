@@ -15,6 +15,16 @@ tag_until: 2027-01-14
     - Added "Worth a look", which points out objectives teams did not finish, or where several gave the same wrong answer. It is on the Activity page once five teams have started.
     - Renamed the quest checks' "Worth a look" to "Warnings", so the two are not confused.
 - Copies of a quest now remember what they were copied from, and Download data includes it, so copies can be compared.
+- Search in the quest switcher, once you have more than seven quests.
+- Each quest in the switcher has its own coloured initials, and the current one is ticked.
+
+### Changed
+
+- The quest switcher is grouped into Live, Scheduled and Closed, with the most recently edited quests first.
+- Scheduled quests in the switcher now show when they start.
+- Quests that share a name show when they were last edited or created, so you can tell them apart.
+- The switcher's tooltip now reads as a sentence.
+- Renamed "games" to "quests" in the switcher and mobile menu.
 
 ## 8.6.0 (2026-12-29)
 

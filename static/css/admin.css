@@ -4649,6 +4649,9 @@
   .max-h-96 {
     max-height: calc(var(--spacing) * 96);
   }
+  .max-h-\[60vh\] {
+    max-height: 60vh;
+  }
   .min-h-8 {
     min-height: calc(var(--spacing) * 8);
   }
@@ -4746,6 +4749,9 @@
   .w-80 {
     width: calc(var(--spacing) * 80);
   }
+  .w-88 {
+    width: calc(var(--spacing) * 88);
+  }
   .w-\[18px\] {
     width: 18px;
   }
@@ -4772,6 +4778,9 @@
   }
   .max-w-36 {
     max-width: calc(var(--spacing) * 36);
+  }
+  .max-w-\[calc\(100vw-1rem\)\] {
+    max-width: calc(100vw - 1rem);
   }
   .max-w-\[calc\(100vw-2rem\)\] {
     max-width: calc(100vw - 2rem);
@@ -6101,6 +6110,9 @@
     .toggle-sm:is([type="checkbox"]), .toggle-sm:has([type="checkbox"]) {
       --size: calc(var(--size-selector, 0.25rem) * 5);
     }
+  }
+  .not-first\:mt-3:not(:first-child) {
+    margin-top: calc(var(--spacing) * 3);
   }
   .group-focus-within\/header\:opacity-100:is(:where(.group\/header):focus-within *) {
     opacity: 100%;
@@ -10417,6 +10429,46 @@ li.nest-target > .objective-row::after {
 .topnav .menu-title {
   color: var(--nav-ink);
   opacity: 1;
+}
+[data-switcher] .menu {
+  --menu-active-bg: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --menu-active-bg: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  }
+  --menu-active-fg: var(--color-base-content);
+}
+.quest-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: .6rem;
+  font-size: .75rem;
+  font-weight: 800;
+  background: oklch(70% .15 var(--tile-hue) / .24);
+  color: oklch(68% .17 var(--tile-hue));
+  @supports (color: color-mix(in lab, red, red)) {
+    color: color-mix(in oklab, oklch(68% .17 var(--tile-hue)), var(--color-base-content) 45%);
+  }
+}
+.quest-tile-0 {
+  --tile-hue: 25;
+}
+.quest-tile-1 {
+  --tile-hue: 75;
+}
+.quest-tile-2 {
+  --tile-hue: 190;
+}
+.quest-tile-3 {
+  --tile-hue: 260;
+}
+.quest-tile-4 {
+  --tile-hue: 305;
+}
+.quest-tile-5 {
+  --tile-hue: 350;
 }
 .topnav-tab[aria-current="page"] {
   background: var(--line);

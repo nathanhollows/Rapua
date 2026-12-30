@@ -19,6 +19,9 @@ type Quest struct {
 	StartTime  bun.NullTime `bun:"start_time,nullzero"`
 	EndTime    bun.NullTime `bun:"end_time,nullzero"`
 	Status     GameStatus   `bun:"-"`
+	// LastEdited is read from the edit history, and only when a user's quests
+	// are loaded.
+	LastEdited bun.NullTime `bun:"last_edited,scanonly"`
 
 	Runs       []Run         `bun:"rel:has-many,join:id=quest_id"`
 	Objectives []Objective   `bun:"rel:has-many,join:id=quest_id"`

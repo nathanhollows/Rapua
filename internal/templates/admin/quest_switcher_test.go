@@ -87,13 +87,13 @@ func TestQuestSwitch_TitleSaysNameAndState(t *testing.T) {
 	quest.Name = "A very long game name that will not fit"
 	html := renderNav(t, quest)
 
-	assert.Contains(t, html, `data-tip="Select a game. Current: A very long game name that will not fit · Live"`)
+	assert.Contains(t, html, `data-tip="A very long game name that will not fit is live. Click to switch quests."`)
 	assert.Contains(t, html, "truncate")
 }
 
 // The lock sits left of the switcher so the switcher does not shift.
-// The dropdown header names the current game.
-func TestQuestSwitch_ListLeavesOutTheCurrentGame(t *testing.T) {
+// The current quest is listed and marked, with nowhere to switch to.
+func TestQuestSwitch_ListMarksTheCurrentQuest(t *testing.T) {
 	current := running()
 	current.Name = "Current game"
 	other := models.Quest{ID: "other", Name: "Other game"}
@@ -103,18 +103,69 @@ func TestQuestSwitch_ListLeavesOutTheCurrentGame(t *testing.T) {
 	require.NoError(t, nav(user, "Quest").Render(context.Background(), &out))
 	html := out.String()
 
+	assert.Contains(t, html, `aria-current="true"`)
 	assert.NotContains(t, html, "/admin/quests/"+current.ID+"/switch")
 	assert.Contains(t, html, "/admin/quests/other/switch")
-	assert.NotContains(t, html, "lucide-check", "no check mark on a game that is not listed")
+	assert.NotContains(t, html, "data-switcher-search", "a short list needs no search")
 }
 
-// No other games, no list.
-func TestQuestSwitch_NoListWhenOnlyOneGame(t *testing.T) {
+func TestQuestSwitch_ScheduledRowSaysWhenItStarts(t *testing.T) {
 	current := running()
-	user := models.User{CurrentQuestID: current.ID, CurrentQuest: current, Quests: []models.Quest{current}}
+	soon := models.Quest{ID: "soon", Name: "Soon", StartTime: bun.NullTime{Time: time.Now().Add(48 * time.Hour)}}
+	user := models.User{CurrentQuestID: current.ID, CurrentQuest: current, Quests: []models.Quest{current, soon}}
 
 	var out strings.Builder
 	require.NoError(t, nav(user, "Quest").Render(context.Background(), &out))
 
-	assert.NotContains(t, out.String(), "Switch games")
+	assert.Contains(t, out.String(), "data-starts-at>"+startsAt(soon))
+}
+
+func TestInitials(t *testing.T) {
+	for name, want := range map[string]string{
+		"Everton Fire Warden Training":      "EF",
+		"The Committee of Petty Grievances": "CP",
+		"Fragrifert's lost fragrance":       "FL",
+		"Testing":                           "T",
+		"":                                  "",
+	} {
+		assert.Equal(t, want, initials(name), name)
+	}
+}
+
+func TestSwitchGroups_ByStateKeepingOrder(t *testing.T) {
+	live := running()
+	closedA := models.Quest{ID: "a"}
+	closedB := models.Quest{ID: "b"}
+
+	groups := switchGroups([]models.Quest{closedB, live, closedA})
+
+	require.Len(t, groups, 2, "no heading for a state with no quests")
+	assert.Equal(t, "Live", groups[0].title)
+	assert.Equal(t, "Closed", groups[1].title)
+	assert.Equal(t, []models.Quest{closedB, closedA}, groups[1].quests)
+}
+
+func TestQuestSwitch_DatesOnlySharedNames(t *testing.T) {
+	created := time.Date(2026, time.November, 3, 9, 0, 0, 0, time.UTC)
+	current := running()
+	current.Name = "Induction"
+	user := models.User{CurrentQuestID: current.ID, CurrentQuest: current, Quests: []models.Quest{
+		current,
+		{ID: "twin", Name: "Induction", CreatedAt: created},
+		{ID: "edited", Name: "Induction", CreatedAt: created, LastEdited: bun.NullTime{Time: created.AddDate(0, 1, 0)}},
+		{ID: "other", Name: "Zoo", CreatedAt: created},
+	}}
+
+	var out strings.Builder
+	require.NoError(t, nav(user, "Quest").Render(context.Background(), &out))
+
+	assert.Equal(t, 1, strings.Count(out.String(), "Created 3 Nov 2026"))
+	assert.Equal(t, 1, strings.Count(out.String(), "Edited 3 Dec 2026"))
+}
+
+func TestQuestSwitch_TitleReadsAsASentence(t *testing.T) {
+	soon := bun.NullTime{Time: time.Now().Add(48 * time.Hour)}
+
+	assert.Equal(t, "Zoo is closed. Click to switch quests.", questSwitchTitle(models.Quest{Name: "Zoo"}))
+	assert.Contains(t, questSwitchTitle(models.Quest{Name: "Zoo", StartTime: soon}), "Zoo starts ")
 }

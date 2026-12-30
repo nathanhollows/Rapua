@@ -91,6 +91,16 @@
 .topnav-tab:hover { color: var(--color-base-content); background: color-mix(in oklab, var(--color-base-content) 6%, transparent); }
 .nav-menu { background: color-mix(in oklab, var(--color-base-100), white 6%); }
 .topnav .menu-title { color: var(--nav-ink); opacity: 1; }
+/* aria-current takes the menu's solid active style, which hides the tile. */
+[data-switcher] .menu { --menu-active-bg: color-mix(in oklab, var(--color-base-content) 10%, transparent); --menu-active-fg: var(--color-base-content); }
+/* Identity colours, not state: each quest keeps one in the switcher. */
+.quest-tile { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: .6rem; font-size: .75rem; font-weight: 800; background: oklch(70% .15 var(--tile-hue) / .24); color: color-mix(in oklab, oklch(68% .17 var(--tile-hue)), var(--color-base-content) 45%); }
+.quest-tile-0 { --tile-hue: 25; }
+.quest-tile-1 { --tile-hue: 75; }
+.quest-tile-2 { --tile-hue: 190; }
+.quest-tile-3 { --tile-hue: 260; }
+.quest-tile-4 { --tile-hue: 305; }
+.quest-tile-5 { --tile-hue: 350; }
 /* Not a button's fill: the current page is a place, and primary is for actions. */
 .topnav-tab[aria-current="page"] { background: var(--line); color: var(--color-base-content); }
 .topnav-tab[aria-current="page"] svg { color: color-mix(in oklab, var(--color-primary) 75%, var(--color-base-content)); }

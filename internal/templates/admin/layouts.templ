@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/nathanhollows/Rapua/v8/models"
@@ -27,6 +28,7 @@ templ Layout(contents templ.Component, user models.User, section string, title s
 				</main>
 			</div>
 			@localStartTimes()
+			@switcherSearch()
 			@brand.HopScript()
 		</body>
 	</html>
@@ -240,12 +242,17 @@ templ questStatusIndicator(quest models.Quest) {
 }
 
 // localStartTimes repeats this wording client-side.
-const switchTipPrefix = "Select a game. Current: "
+const switchTipSuffix = ". Click to switch quests."
 
 // The button truncates the name, so the tooltip carries it whole.
 func questSwitchTitle(quest models.Quest) string {
 	_, _, word := questStatusLook(quest)
-	return switchTipPrefix + quest.Name + " · " + word
+	state := "is " + strings.ToLower(word)
+	// A start time already reads as a verb: "starts tomorrow, 9am".
+	if rest, ok := strings.CutPrefix(word, "Starts "); ok {
+		state = "starts " + rest
+	}
+	return quest.Name + " " + state + switchTipSuffix
 }
 
 // localStartTimes rewrites scheduled starts in the reader's timezone. The rules
@@ -289,7 +296,8 @@ templ localStartTimes() {
 			document.querySelectorAll('[data-starts-at-title]').forEach((el) => {
 				const start = new Date(el.dataset.startsAtTime);
 				if (isNaN(start)) return;
-				el.dataset.tip = 'Select a game. Current: ' + el.dataset.startsAtTitle + ' · ' + label(start, new Date());
+				el.dataset.tip = el.dataset.startsAtTitle + ' ' +
+					label(start, new Date()).replace(/^S/, 's') + '. Click to switch quests.';
 			});
 		};
 
@@ -378,7 +386,7 @@ templ nav(user models.User, section string) {
 										}
 									>
 										<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-compass w-6 h-6"><circle cx="12" cy="12" r="10"></circle> <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
-										Manage games and templates
+										All quests and templates
 									</a>
 								</li>
 								<div class="divider my-0"></div>
@@ -488,7 +496,7 @@ templ nav(user models.User, section string) {
 	</div>
 }
 
-// questSwitchButton opens the game switcher.
+// questSwitchButton opens the quest switcher.
 templ questSwitchButton(quest models.Quest, section string) {
 	<button
 		tabindex="0"
@@ -508,7 +516,7 @@ templ questSwitchButton(quest models.Quest, section string) {
 			<span class="sr-only">{ word }</span>
 		} else {
 			@icon("compass", templ.Attributes{"class": "w-6 h-6 shrink-0"})
-			Select a game
+			Select a quest
 		}
 		@icon("chevron-down", templ.Attributes{"class": "w-5 h-5 shrink-0"})
 	</button>
@@ -517,46 +525,100 @@ templ questSwitchButton(quest models.Quest, section string) {
 templ questSwitcher(user models.User, section string) {
 	<div class="dropdown dropdown-end dropdown-bottom min-w-0 max-w-full">
 		@questSwitchButton(user.CurrentQuest, section)
-		<ul
+		<div
 			tabindex="0"
-			class="font-normal menu dropdown-content border border-base-300 nav-menu rounded-box z-[1] top-full mt-2 w-72 p-2 shadow-xl [&_a]:whitespace-normal"
+			class="font-normal dropdown-content border border-base-300 nav-menu rounded-box z-[1] top-full mt-2 w-88 max-w-[calc(100vw-1rem)] shadow-xl"
+			data-switcher
 		>
-			if user.CurrentQuest.ID != "" {
-				<!-- Full name and state, which the button truncates. -->
-				<li class="pointer-events-none">
-					<div class="flex flex-col items-start gap-1">
-						<span class="font-semibold break-words">{ user.CurrentQuest.Name }</span>
-						@questStatusIndicator(user.CurrentQuest)
-					</div>
-				</li>
-				<div class="divider m-1"></div>
+			{{ groups := switchGroups(user.Quests) }}
+			if len(user.Quests) > switchSearchFrom {
+				<div class="p-2 border-b border-base-300">
+					<label class="input input-sm w-full">
+						@icon("search", templ.Attributes{"class": "w-4 h-4 opacity-60"})
+						<input type="search" placeholder="Find a quest" aria-label="Find a quest" autocomplete="off" data-switcher-search/>
+					</label>
+				</div>
 			}
-			{{ others := filter(user.Quests, func(q models.Quest) bool { return q.ID != user.CurrentQuest.ID }) }}
-			if len(others) > 0 {
-				<li>
-					<h2 class="menu-title">Switch games</h2>
-					<ul hx-boost="true">
-						for _, quest := range others {
-							<li>
-								<a href={ templ.URL(fmt.Sprintf("/admin/quests/%s/switch", quest.ID)) } class="items-start">
-									<span class="mt-0.5">
-										@questStatusIcon(quest, "w-4 h-4")
-									</span>
-									{ quest.Name }
-								</a>
+			if len(groups) > 0 {
+				{{ shared := sharedNames(user.Quests) }}
+				<ul class="menu w-full flex-nowrap max-h-[60vh] overflow-y-auto p-2" hx-boost="true">
+					for _, group := range groups {
+						{{ iconName, tone := statusIconLook(group.status) }}
+						<li class="menu-title kicker flex flex-row items-center gap-1.5 not-first:mt-3" data-switcher-heading>
+							@icon(iconName, templ.Attributes{"class": "w-3.5 h-3.5 shrink-0 " + tone})
+							{ group.title }
+						</li>
+						for _, quest := range group.quests {
+							{{ current := quest.ID == user.CurrentQuest.ID }}
+							<li data-switcher-name={ strings.ToLower(quest.Name) }>
+								if current {
+									<div class="flex items-center gap-3 whitespace-normal" aria-current="true">
+										@questRow(quest, shared[quest.Name])
+										@icon("check", templ.Attributes{"class": "w-5 h-5 shrink-0"})
+									</div>
+								} else {
+									<a href={ templ.URL(fmt.Sprintf("/admin/quests/%s/switch", quest.ID)) } class="flex items-center gap-3 whitespace-normal">
+										@questRow(quest, shared[quest.Name])
+									</a>
+								}
 							</li>
 						}
-					</ul>
-				</li>
-				<div class="divider m-1"></div>
+					}
+					<li class="menu-disabled hidden" data-switcher-empty><span>No quests match</span></li>
+				</ul>
 			}
-			<li>
-				<a href="/admin/quests">
-					Manage games and templates
-				</a>
-			</li>
-		</ul>
+			<ul class={ "menu w-full p-2", templ.KV("border-t border-base-300", len(groups) > 0) }>
+				<li>
+					<a href="/admin/quests">All quests and templates</a>
+				</li>
+			</ul>
+		</div>
 	</div>
+}
+
+// questRow is a quest as something to pick: its tile, its name, and whatever
+// else is needed to choose it.
+templ questRow(quest models.Quest, dated bool) {
+	<span class={ "quest-tile", tileColour(quest.ID) } aria-hidden="true">{ initials(quest.Name) }</span>
+	<span class="flex flex-col grow min-w-0">
+		<span class="break-words">{ quest.Name }</span>
+		if quest.GetStatus() == models.Scheduled && !quest.StartTime.IsZero() {
+			<time class="text-xs opacity-60" datetime={ quest.StartTime.Time.UTC().Format(time.RFC3339) } data-starts-at>{ startsAt(quest) }</time>
+		}
+		if dated {
+			<span class="text-xs opacity-60">{ dateLabel(quest) }</span>
+		}
+	</span>
+}
+
+// switcherSearch filters the switcher as the reader types. It is delegated, as
+// the boosted nav replaces the field on every navigation.
+templ switcherSearch() {
+	<script>
+	(() => {
+		if (window.__switcherSearchBound) return;
+		window.__switcherSearchBound = true;
+		document.addEventListener('input', (e) => {
+			if (!e.target.matches('[data-switcher-search]')) return;
+			const menu = e.target.closest('[data-switcher]');
+			const term = e.target.value.trim().toLowerCase();
+			menu.querySelectorAll('[data-switcher-name]').forEach((li) => {
+				li.classList.toggle('hidden', !li.dataset.switcherName.includes(term));
+			});
+			// Headings mean nothing over a filtered list.
+			menu.querySelectorAll('[data-switcher-heading]').forEach((li) => {
+				li.classList.toggle('hidden', term !== '');
+			});
+			menu.querySelector('[data-switcher-empty]')?.classList.toggle(
+				'hidden', !!menu.querySelector('[data-switcher-name]:not(.hidden)'));
+		});
+		document.addEventListener('keydown', (e) => {
+			if (e.key !== 'Enter' || !e.target.matches('[data-switcher-search]')) return;
+			e.preventDefault();
+			e.target.closest('[data-switcher]').querySelector('[data-switcher-name]:not(.hidden) a')?.click();
+		});
+	})();
+	</script>
 }
 
 // QuestSwitcherOOB refreshes the switcher after a start, stop or schedule
