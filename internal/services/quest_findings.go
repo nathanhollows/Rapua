@@ -21,6 +21,13 @@ const (
 	WorthALookMax      = 3
 )
 
+// Block types whose answers are compared.
+const (
+	typePassword = "password"
+	typePincode  = "pincode"
+	typeQuiz     = "quiz"
+)
+
 // FindingKind names what was seen, never why: the events cannot tell.
 type FindingKind string
 
@@ -311,9 +318,9 @@ func wrongValues(block models.Block, submitted json.RawMessage) []string {
 	}
 	var value string
 	switch block.Type {
-	case "password":
+	case typePassword:
 		value = payload.Answer
-	case "pincode":
+	case typePincode:
 		// Some older events hold only the first digit of a longer PIN.
 		var data struct {
 			Pincode string `json:"pincode"`
@@ -324,7 +331,7 @@ func wrongValues(block models.Block, submitted json.RawMessage) []string {
 		value = payload.Pincode
 	case "scan": //nolint:goconst // A block type, not the kit of the same name.
 		value = payload.Scanned
-	case "quiz":
+	case typeQuiz:
 		slices.Sort(payload.Selected)
 		if len(payload.Selected) == 0 {
 			return nil
@@ -424,14 +431,14 @@ func stillWrong(block models.Block, values []string) bool {
 			return true
 		}
 		accepted := data.Answer
-		if block.Type == "pincode" {
+		if block.Type == typePincode {
 			accepted = data.Pincode
 		}
 		return !strings.EqualFold(values[0], strings.TrimSpace(accepted))
 	case "scan":
 		var scan blocks.ScanBlock
 		return json.Unmarshal(block.Data, &scan) != nil || !scan.Matches(values[0])
-	case "quiz":
+	case typeQuiz:
 		return stillWrongChoice(block.Data, values)
 	}
 	return true

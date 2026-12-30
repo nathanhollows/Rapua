@@ -64,12 +64,14 @@ func (h *Handler) renderReview(w http.ResponseWriter, r *http.Request, reason, n
 	user := h.UserFromContext(r.Context())
 	waiting, err := h.publishService.Waiting(r.Context(), user.CurrentQuestID)
 	if err != nil {
+		keepDialog(w, r)
 		h.handleError(w, r, "PublishReview: finding what is waiting", "Could not load your changes",
 			"error", err, "quest_id", user.CurrentQuestID)
 		return
 	}
 	playing, err := h.runService.PlayingNow(r.Context(), user.CurrentQuestID)
 	if err != nil {
+		keepDialog(w, r)
 		h.handleError(w, r, "PublishReview: counting teams", "Could not load your changes",
 			"error", err, "quest_id", user.CurrentQuestID)
 		return
@@ -80,10 +82,18 @@ func (h *Handler) renderReview(w http.ResponseWriter, r *http.Request, reason, n
 	}
 }
 
+// keepDialog stops a failed publish replacing the list and reason with an error.
+func keepDialog(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		w.Header().Set("Hx-Reswap", "none")
+	}
+}
+
 // Publish gives players what the owner has just read.
 func (h *Handler) Publish(w http.ResponseWriter, r *http.Request) {
 	user := h.UserFromContext(r.Context())
 	if err := r.ParseForm(); err != nil {
+		keepDialog(w, r)
 		h.handleError(w, r, "Publish: parsing form", "Could not publish", "error", err)
 		return
 	}
@@ -98,8 +108,9 @@ func (h *Handler) Publish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.handleError(w, r, "Publish: publishing", "Could not publish. Players still have the old version.",
-			"error", err, "quest_id", user.CurrentQuestID)
+		h.logger.ErrorContext(r.Context(), "Publish: publishing", "error", err, "quest_id", user.CurrentQuestID)
+		// Said in the dialog, because a toast would sit behind it.
+		h.renderReview(w, r, reason, "Could not publish. Players still have the old version.")
 		return
 	}
 	// The dialog closes on this, and the button asks again.

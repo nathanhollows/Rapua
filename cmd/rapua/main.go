@@ -235,7 +235,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc), uploadsDir,
 	)
 	findingsService := services.NewFindingsService(
-		runEventRepo, teamRepo, repositories.NewPublishedQuestRepository(dbc),
+		runEventRepo, repositories.NewPublishedQuestRepository(dbc), objectiveRepo,
 	)
 	adminHandler := admin.NewAdminHandler(
 		logger, accessService, assetGenerator, identityService, blockService, lintService,

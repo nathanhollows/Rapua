@@ -142,15 +142,15 @@ func (s *Service) era(releases []time.Time, at time.Time) int {
 	return era
 }
 
-func (s *Service) releaseTimes(ctx context.Context, questID string) []time.Time {
+func (s *Service) releaseTimes(ctx context.Context, questID string) ([]time.Time, error) {
 	if s.releases == nil {
-		return nil
+		return nil, nil
 	}
 	times, err := s.releases(ctx, questID)
 	if err != nil {
-		s.logger.WarnContext(ctx, "history: listing releases", "quest_id", questID, "error", err)
+		return nil, fmt.Errorf("history: listing releases: %w", err)
 	}
-	return times
+	return times, nil
 }
 
 // Lock is separate from EnsureBaseline and Record so one request can hold it

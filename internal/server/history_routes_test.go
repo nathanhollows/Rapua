@@ -154,13 +154,13 @@ func newHistoryRig(t *testing.T) *historyRig {
 		nil,
 		exportService, importService, historyService,
 		publishService,
-		nil, nil,
+		nil, services.NewGameScheduleService(instanceRepo),
 		instanceRepo,
 		services.NewQuestService(transactor, instanceRepo, settingsRepo, blockRepo, objectiveRepo),
 		services.NewQuestSettingsService(settingsRepo),
 		services.NewObjectiveService(transactor, objectiveRepo),
 		nil, runService, templateService, nil, nil, nil, nil, nil, dataExportService,
-		services.NewFindingsService(runEventRepo, teamRepo, repositories.NewPublishedQuestRepository(dbc)),
+		services.NewFindingsService(runEventRepo, repositories.NewPublishedQuestRepository(dbc), objectiveRepo),
 	)
 	router := chi.NewRouter()
 	setupAdminRoutes(router, logger, handler)
@@ -767,6 +767,71 @@ func TestPublishRoutes_AnOpenQuestHoldsEditsUntilPublished(t *testing.T) {
 	assert.Equal(t, "quest-published", rec.Header().Get("Hx-Trigger"))
 	assert.Empty(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String())
 	assert.Contains(t, h.request(http.MethodGet, "/admin/history", nil).Body.String(), "Wrong bird")
+}
+
+func TestPublishRoutes_AFailedPublishKeepsTheListAndReason(t *testing.T) {
+	h := newHistoryRig(t)
+	_, err := h.dbc.NewUpdate().Model((*models.Quest)(nil)).
+		Set("start_time = ?", time.Now().UTC().Add(-time.Hour)).
+		Where("id = ?", h.questID).Exec(context.Background())
+	require.NoError(t, err)
+	h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
+		"title": {"Pick a parrot"}, "published": {"true"},
+	})
+	review := h.request(http.MethodGet, "/admin/publish", nil).Body.String()
+	_, seen, found := strings.Cut(review, `name="seen" value="`)
+	require.True(t, found)
+	seen, _, _ = strings.Cut(seen, `"`)
+	_, err = h.dbc.ExecContext(context.Background(), "DROP TABLE quest_publications")
+	require.NoError(t, err)
+
+	body := h.request(http.MethodPost, "/admin/publish",
+		url.Values{"seen": {seen}, "reason": {"Wrong bird"}}).Body.String()
+
+	assert.Contains(t, body, "Could not publish")
+	assert.Contains(t, body, "<ins>Pick a parrot</ins>")
+	assert.Contains(t, body, "Wrong bird")
+}
+
+// Starting publishes what was waiting from a GET, which the page cannot see.
+func TestPublishRoutes_StartAsksTheButtonToCheckAgain(t *testing.T) {
+	h := newHistoryRig(t)
+
+	rec := h.request(http.MethodGet, "/admin/schedule/start", nil)
+
+	assert.Equal(t, "publish-check", rec.Header().Get("Hx-Trigger"))
+}
+
+// A new objective can take a deleted one's slug. Reverting must bring back the
+// old row, or teams' progress stops counting towards it.
+func TestPublishRoutes_RevertingRestoresTheObjectiveNotItsReplacement(t *testing.T) {
+	h := newHistoryRig(t)
+	ctx := context.Background()
+	_, err := h.dbc.NewUpdate().Model((*models.Quest)(nil)).
+		Set("start_time = ?", time.Now().UTC().Add(-time.Hour)).
+		Where("id = ?", h.questID).Exec(ctx)
+	require.NoError(t, err)
+	bird := func() models.Objective {
+		objectives, findErr := repositories.NewObjectiveRepository(h.dbc).FindByQuestID(ctx, h.questID)
+		require.NoError(t, findErr)
+		for _, objective := range objectives {
+			if objective.Slug == h.birdSlug() {
+				return objective
+			}
+		}
+		return models.Objective{}
+	}
+	original := bird()
+	h.request(http.MethodDelete, "/admin/objective/"+h.birdSlug(), nil)
+	require.Empty(t, bird().ID)
+	replacement := original
+	replacement.ID = "replacement"
+	_, err = h.dbc.NewInsert().Model(&replacement).Exec(ctx)
+	require.NoError(t, err)
+
+	h.request(http.MethodPost, "/admin/history/restore", nil)
+
+	assert.Equal(t, original.ID, bird().ID)
 }
 
 // Going back takes the quest to what players have, and is itself undoable.

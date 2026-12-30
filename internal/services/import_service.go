@@ -443,6 +443,36 @@ func (s *ImportService) createBlockDocs(
 	return len(docs), nil
 }
 
+// freeSlugs parks the slug of every row the document will rename or drop, so a
+// restored row can take it back before that row is written or deleted.
+func (s *ImportService) freeSlugs(
+	ctx context.Context, tx *bun.Tx, root game.ObjectiveDoc, objByID map[string]*models.Objective,
+) error {
+	wanted := map[string]string{}
+	var walk func(game.ObjectiveDoc)
+	walk = func(doc game.ObjectiveDoc) {
+		if doc.ID != "" {
+			wanted[doc.ID] = doc.Slug
+		}
+		for _, child := range doc.Children {
+			walk(child)
+		}
+	}
+	walk(root)
+
+	for id, objective := range objByID {
+		if slug, kept := wanted[id]; kept && slug == objective.Slug {
+			continue
+		}
+		parked := *objective
+		parked.Slug = "~" + id
+		if err := s.objectiveRepo.UpdateTx(ctx, tx, &parked); err != nil {
+			return fmt.Errorf("free slug %q: %w", objective.Slug, err)
+		}
+	}
+	return nil
+}
+
 // --- Internal update implementation ---
 
 func (s *ImportService) importUpdate(
@@ -469,6 +499,12 @@ func (s *ImportService) importUpdate(
 	settings.ProgressFeedback = game.ProgressFeedback(doc.Settings.ProgressFeedback).Normalised()
 	if err := s.instanceSettingsRepo.UpdateTx(ctx, tx, settings); err != nil {
 		return nil, fmt.Errorf("update settings: %w", err)
+	}
+
+	if restoring {
+		if err := s.freeSlugs(ctx, tx, doc.Structure, objByID); err != nil {
+			return nil, err
+		}
 	}
 
 	state := &reconcileState{
@@ -664,7 +700,9 @@ func (s *ImportService) reconcileObjective(
 			return "", fmt.Errorf("%w: objective %q names id %q", ErrObjectiveIDNotInQuest, objDoc.Slug, objDoc.ID)
 		}
 	}
-	if existingObj == nil && objDoc.Slug != "" {
+	// Restoring, an id is the row itself: another now holding its slug is a
+	// different objective, and teams' progress is not filed against it.
+	if existingObj == nil && objDoc.Slug != "" && (!state.restoring || objDoc.ID == "") {
 		existingObj = state.objBySlug[objDoc.Slug]
 	}
 

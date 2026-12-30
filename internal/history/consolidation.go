@@ -88,7 +88,10 @@ func (s *ConsolidationService) ConsolidateQuest(
 	}
 
 	book, rows := readLog(edits)
-	releases := s.history.releaseTimes(ctx, questID)
+	releases, err := s.history.releaseTimes(ctx, questID)
+	if err != nil {
+		return ConsolidationStats{}, err
+	}
 	for i := range rows {
 		rows[i].era = s.history.era(releases, rows[i].At)
 	}

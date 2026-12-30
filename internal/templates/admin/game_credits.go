@@ -56,9 +56,11 @@ func counted(n int, one string) string {
 	return fmt.Sprintf("%d %ss", n, one)
 }
 
+const hoursPerDay = 24
+
 // daysToRefill counts to the first of next month, rounding up so that the last
 // day does not read as none.
 func daysToRefill(now time.Time) int {
 	next := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, now.Location())
-	return int(math.Ceil(next.Sub(now).Hours() / 24))
+	return int(math.Ceil(next.Sub(now).Hours() / hoursPerDay))
 }

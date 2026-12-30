@@ -27,13 +27,14 @@ func (s *Service) Restore(
 	unlock := s.Lock(questID)
 	defer unlock()
 
-	// Unrecorded edits get their own entry, so undoing this one brings them back.
-	if _, err := s.Record(ctx, questID, userID); err != nil {
-		return false, err
-	}
+	// Read first, so that nothing recording sets off can change what is put back.
 	doc, err := load(ctx)
 	if err != nil || doc == nil {
 		return false, err
+	}
+	// Unrecorded edits get their own entry, so undoing this one brings them back.
+	if _, recordErr := s.Record(ctx, questID, userID); recordErr != nil {
+		return false, recordErr
 	}
 
 	// Players already have this document, so its own problems must not refuse it.

@@ -20,6 +20,17 @@ func (h *Handler) StopGame(w http.ResponseWriter, r *http.Request) {
 	h.toggleGameStatus(w, r, "stopping", "Game stopped!", h.gameScheduleService.Stop)
 }
 
+// syncCurrentQuest copies the new schedule into the user's list. Only the times:
+// the list's entry has loaded more than the current quest has.
+func syncCurrentQuest(user *models.User) {
+	for i := range user.Quests {
+		if user.Quests[i].ID == user.CurrentQuest.ID {
+			user.Quests[i].StartTime = user.CurrentQuest.StartTime
+			user.Quests[i].EndTime = user.CurrentQuest.EndTime
+		}
+	}
+}
+
 // toggleGameStatus is a helper for StartGame and StopGame that avoids duplicating
 // the context lookup, error handling, flash message, and template rendering.
 func (h *Handler) toggleGameStatus(
@@ -47,11 +58,14 @@ func (h *Handler) toggleGameStatus(
 	}
 
 	msg := *flash.NewSuccess(successMsg)
+	// Starting publishes what was waiting, and the page cannot tell from a GET.
+	w.Header().Set("Hx-Trigger", "publish-check")
 	err = templates.GameControl(user.CurrentQuest, user.FreeCredits+user.PaidCredits, msg).Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), action+" game: rendering GameControl template", "error", err)
 		return
 	}
+	syncCurrentQuest(user)
 	err = templates.QuestSwitcherOOB(*user, "Activity").Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), action+" game: rendering QuestSwitcherOOB template", "error", err)
@@ -117,6 +131,7 @@ func (h *Handler) ScheduleGame(w http.ResponseWriter, r *http.Request) {
 		h.logger.ErrorContext(r.Context(), "ScheduleGame: rendering GameControl template", "error", err)
 		return
 	}
+	syncCurrentQuest(user)
 	err = templates.QuestSwitcherOOB(*user, "Activity").Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ScheduleGame: rendering QuestSwitcherOOB template", "error", err)

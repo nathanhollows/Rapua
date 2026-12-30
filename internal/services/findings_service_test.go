@@ -22,10 +22,6 @@ func (s stubEvents) ListByQuestSince(context.Context, string, time.Time) ([]mode
 	return s.events, nil
 }
 
-type stubRuns []models.Run
-
-func (s stubRuns) FindAll(context.Context, string) ([]models.Run, error) { return s, nil }
-
 type stubPlayedQuest struct{}
 
 func (stubPlayedQuest) Get(context.Context, string) (*repositories.PublishedQuest, error) {
@@ -36,15 +32,17 @@ func (stubPlayedQuest) Changes(context.Context, string) ([]models.QuestPublicati
 	return nil, nil
 }
 
-func TestFindingsService_LeavesOutDeletedRuns(t *testing.T) {
+type stubEditor []models.Objective
+
+func (s stubEditor) FindByQuestID(context.Context, string) ([]models.Objective, error) { return s, nil }
+
+func TestFindingsService_PointsAtWhereAnObjectiveIsNow(t *testing.T) {
 	svc := services.NewFindingsService(
-		stubEvents{events: []models.RunEvent{viewed("kept", "a", 0), viewed("deleted", "a", 0)}},
-		stubRuns{{Code: "kept"}},
-		stubPlayedQuest{},
+		stubEvents{}, stubPlayedQuest{}, stubEditor{{ID: "a", Slug: "moved-pier"}},
 	)
 
 	got, err := svc.For(context.Background(), "quest", true)
 
 	require.NoError(t, err)
-	assert.Equal(t, 1, got.Started)
+	assert.Equal(t, map[string]string{"a": "moved-pier"}, got.EditorSlugs)
 }

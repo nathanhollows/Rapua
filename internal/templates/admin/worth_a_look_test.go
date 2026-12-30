@@ -26,8 +26,9 @@ func TestWorthALook_SaysWhatWasSeen(t *testing.T) {
 				Also:        &services.Finding{Kind: services.FindingSameWrong, Teams: 4, Tried: 8, Answer: answer},
 			}},
 		},
-		Objectives: map[string]models.Objective{"o": {Slug: "pier", Title: "The pier"}},
-		Blocks:     map[string]models.Block{"b": {Type: "password", Data: json.RawMessage(`{"answer":"harbour"}`)}},
+		Objectives:  map[string]models.Objective{"o": {Slug: "pier", Title: "The pier"}},
+		EditorSlugs: map[string]string{"o": "pier"},
+		Blocks:      map[string]models.Block{"b": {Type: "password", Data: json.RawMessage(`{"answer":"harbour"}`)}},
 	}
 
 	got := render(t, templates.WorthALook(found))
@@ -53,7 +54,8 @@ func TestWorthALook_LinksTheBlockThatDrewTheAnswer(t *testing.T) {
 				},
 			}},
 		},
-		Objectives: map[string]models.Objective{"o": {Slug: "pier", Title: "The pier"}},
+		Objectives:  map[string]models.Objective{"o": {Slug: "pier", Title: "The pier"}},
+		EditorSlugs: map[string]string{"o": "pier"},
 		Blocks: map[string]models.Block{
 			"b": {Type: "quiz", Data: json.RawMessage(`{"options":[{"id":"x","text":"The old one"}]}`)},
 		},
@@ -67,6 +69,13 @@ func TestWorthALook_LinksTheBlockThatDrewTheAnswer(t *testing.T) {
 	} {
 		assert.Contains(t, got, want)
 	}
+}
+
+func TestWorthALook_OffersNoLinkToADeletedObjective(t *testing.T) {
+	got := render(t, templates.WorthALook(sameWrong(time.Time{}, "harbor", "pier")))
+
+	assert.Contains(t, got, "1 trouble spot")
+	assert.NotContains(t, got, "href=")
 }
 
 func TestWorthALook_IsSilentUntilEnoughTeamsStart(t *testing.T) {

@@ -36,7 +36,9 @@ templ WorthALook(found services.QuestFindings) {
 							}
 						</div>
 						<div class="worth-act">
-							<a href={ templ.URL(card.Href) } class="btn btn-sm">{ card.Action }</a>
+							if card.Href != "" {
+								<a href={ templ.URL(card.Href) } class="btn btn-sm">{ card.Action }</a>
+							}
 							<button type="button" class="btn btn-sm btn-ghost" data-dismiss>Dismiss</button>
 						</div>
 					</li>

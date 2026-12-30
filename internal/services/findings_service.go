@@ -14,16 +14,20 @@ type playedQuestReader interface {
 	Changes(ctx context.Context, questID string) ([]models.QuestPublication, error)
 }
 
+type editedObjectiveReader interface {
+	FindByQuestID(ctx context.Context, questID string) ([]models.Objective, error)
+}
+
 type FindingsService struct {
 	events repositories.RunEventRepository
-	runs   runLister
 	quests playedQuestReader
+	editor editedObjectiveReader
 }
 
 func NewFindingsService(
-	events repositories.RunEventRepository, runs runLister, quests playedQuestReader,
+	events repositories.RunEventRepository, quests playedQuestReader, editor editedObjectiveReader,
 ) *FindingsService {
-	return &FindingsService{events: events, runs: runs, quests: quests}
+	return &FindingsService{events: events, quests: quests, editor: editor}
 }
 
 type QuestFindings struct {
@@ -31,6 +35,8 @@ type QuestFindings struct {
 
 	Objectives map[string]models.Objective
 	Blocks     map[string]models.Block
+	// EditorSlugs is where each objective is now, and omits deleted ones.
+	EditorSlugs map[string]string
 }
 
 // For judges the published quest: unpublished edits have reached no team.
@@ -48,25 +54,13 @@ func (s *FindingsService) For(ctx context.Context, questID string, open bool) (Q
 	if err != nil {
 		return found, fmt.Errorf("reading events: %w", err)
 	}
-	runs, err := s.runs.FindAll(ctx, questID)
+	edited, err := s.editor.FindByQuestID(ctx, questID)
 	if err != nil {
-		return found, fmt.Errorf("reading runs: %w", err)
-	}
-
-	// Deleting a run leaves its events behind.
-	exists := make(map[string]bool, len(runs))
-	for _, run := range runs {
-		exists[run.Code] = true
-	}
-	kept := events[:0]
-	for _, event := range events {
-		if exists[event.RunCode] {
-			kept = append(kept, event)
-		}
+		return found, fmt.Errorf("reading objectives: %w", err)
 	}
 
 	found.Findings = BuildFindings(FindingsInput{
-		Events:       kept,
+		Events:       events,
 		Objectives:   quest.Objectives,
 		Blocks:       quest.Blocks,
 		Publications: publications,
@@ -80,6 +74,10 @@ func (s *FindingsService) For(ctx context.Context, questID string, open bool) (Q
 	found.Blocks = make(map[string]models.Block, len(quest.Blocks))
 	for _, block := range quest.Blocks {
 		found.Blocks[block.ID] = block
+	}
+	found.EditorSlugs = make(map[string]string, len(edited))
+	for _, objective := range edited {
+		found.EditorSlugs[objective.ID] = objective.Slug
 	}
 	return found, nil
 }

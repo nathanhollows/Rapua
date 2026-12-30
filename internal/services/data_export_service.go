@@ -28,6 +28,13 @@ import (
 // ErrNothingToExport means no part of the data was asked for.
 var ErrNothingToExport = errors.New("nothing was chosen to download")
 
+const (
+	columnCode    = "code"
+	columnType    = "type"
+	columnQuestID = "quest_id"
+	columnPoints  = "points"
+)
+
 // DataExportParts says what goes into a download.
 type DataExportParts struct {
 	Runs, Events, Quest, Images bool
@@ -192,7 +199,7 @@ func (s *DataExportService) runRows(
 	}
 
 	rows := [][]string{{
-		"code", "name", "started_at", "finished_at", "points", "status", "objectives_done", "objectives_total",
+		columnCode, "name", "started_at", "finished_at", columnPoints, "status", "objectives_done", "objectives_total",
 		"versions",
 	}}
 	for _, run := range runs {
@@ -229,8 +236,8 @@ func (s *DataExportService) eventRows(
 	}
 
 	rows := [][]string{{
-		"time", "run_code", "type", "objective_id", "objective_slug", "objective_title",
-		"block_id", "points", "data",
+		"time", "run_code", columnType, "objective_id", "objective_slug", "objective_title",
+		"block_id", columnPoints, "data",
 	}}
 	for _, event := range events {
 		objective := names[event.ObjectiveID]
@@ -293,7 +300,7 @@ func (s *DataExportService) questJSON(ctx context.Context, questID string) ([]by
 		return nil, fmt.Errorf("exporting quest: %w", err)
 	}
 	for _, warning := range warnings {
-		s.logger.WarnContext(ctx, "data export: "+warning, "quest_id", questID)
+		s.logger.WarnContext(ctx, "data export: "+warning, columnQuestID, questID)
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
@@ -304,7 +311,7 @@ func (s *DataExportService) questJSON(ctx context.Context, questID string) ([]by
 
 // runUploads leaves out the quest's own pictures, which carry no run code.
 func (s *DataExportService) runUploads(ctx context.Context, questID string) ([]*models.Upload, error) {
-	all, err := s.uploads.SearchByCriteria(ctx, map[string]string{"quest_id": questID})
+	all, err := s.uploads.SearchByCriteria(ctx, map[string]string{columnQuestID: questID})
 	if err != nil {
 		return nil, fmt.Errorf("reading uploads: %w", err)
 	}

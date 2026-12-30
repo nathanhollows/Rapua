@@ -48,10 +48,12 @@ func findingCards(found services.QuestFindings) []findingCard {
 		card := findingCard{
 			Key: fmt.Sprintf("%s:%s:%d", concern.ObjectiveID, concern.Headline.Kind,
 				found.Findings.Objectives[concern.ObjectiveID].Since.Unix()),
-			Teams:  concern.Headline.Teams,
-			Title:  objective.Title,
-			Href:   "/admin/objective/" + objective.Slug,
-			Action: "Open the objective",
+			Teams: concern.Headline.Teams,
+			Title: objective.Title,
+		}
+		// One deleted since publishing has nowhere to open.
+		if slug, ok := found.EditorSlugs[concern.ObjectiveID]; ok {
+			card.Href, card.Action = "/admin/objective/"+slug, "Open the objective"
 		}
 		switch concern.Headline.Kind {
 		case services.FindingDidntFinish:
@@ -69,8 +71,10 @@ func findingCards(found services.QuestFindings) []findingCard {
 			answer := concern.Headline.Answer
 			block := found.Blocks[answer.BlockID]
 			card.Key += ":" + answer.BlockID + ":" + strings.ToLower(strings.Join(answer.Values, "|"))
-			card.Href += "?block=" + answer.BlockID
-			card.Action = "Open the " + blockNoun(block.Type)
+			if card.Href != "" {
+				card.Href += "?block=" + answer.BlockID
+				card.Action = "Open the " + blockNoun(block.Type)
+			}
 			count := fmt.Sprintf("%d of %d teams ", concern.Headline.Teams, concern.Headline.Tried)
 			if block.Type == quizType {
 				card.Text = []findingPart{said(count + "picked the same wrong answer.")}

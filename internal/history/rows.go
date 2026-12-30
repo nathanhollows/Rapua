@@ -35,7 +35,11 @@ func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
 		return nil, fmt.Errorf("history: listing: %w", err)
 	}
 
-	releases := s.releaseTimes(ctx, questID)
+	releases, err := s.releaseTimes(ctx, questID)
+	if err != nil {
+		// The list still reads, only stacked across publishes.
+		s.logger.WarnContext(ctx, "history: listing rows", "quest_id", questID, "error", err)
+	}
 	entries := make([]Entry, 0, len(edits))
 	for i := range edits {
 		// Before consolidation the same run shows as a row that changed nothing,
