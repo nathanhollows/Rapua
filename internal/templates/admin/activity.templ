@@ -165,8 +165,8 @@ templ ActivityTracker(quest models.Quest, summaries map[string]services.RunSumma
 	@teamModal()
 }
 
-// JustNowSlot is empty unless the game is live, so the leaderboard keeps the
-// row to itself. Start and Stop swap it out-of-band.
+// JustNowSlot holds no card unless there is something to say, so the
+// leaderboard keeps the row to itself. Start and Stop swap it out-of-band.
 templ JustNowSlot(quest models.Quest, oob bool) {
 	<div
 		id="just-now"
@@ -175,6 +175,7 @@ templ JustNowSlot(quest models.Quest, oob bool) {
 			hx-swap-oob="true"
 		}
 	>
+		<div hx-get="/admin/activity/findings" hx-trigger="load, every 60s" hx-swap="innerHTML"></div>
 		if quest.GetStatus() == models.Active {
 			<section class="card panel feed">
 				<div class="card-body p-5">

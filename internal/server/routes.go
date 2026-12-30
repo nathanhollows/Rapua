@@ -470,6 +470,7 @@ func setupAdminRoutes(router chi.Router, logger *slog.Logger, adminHandler *admi
 			r.Get("/run/{runCode}", adminHandler.RunActivity)
 			r.Get("/stats", adminHandler.ActivityStats)
 			r.Get("/recent", adminHandler.ActivityRecent)
+			r.Get("/findings", adminHandler.ActivityFindings)
 		})
 
 		// Wildcard rather than {code}.{ext} so a code carrying a dot or a slash

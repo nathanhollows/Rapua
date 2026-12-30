@@ -234,6 +234,9 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService, questEditRepo,
 		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc), uploadsDir,
 	)
+	findingsService := services.NewFindingsService(
+		runEventRepo, teamRepo, repositories.NewPublishedQuestRepository(dbc),
+	)
 	adminHandler := admin.NewAdminHandler(
 		logger, accessService, assetGenerator, identityService, blockService, lintService,
 		variableService, creditService, creditPurchaseRepo, deleteService, duplicationService,
@@ -241,7 +244,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		instanceRepo, questService, instanceSettingsService,
 		objectiveService, notificationService,
 		runService, templateService, uploadService, userService,
-		leaderBoardService, stripeService, apiTokenService, dataExportService,
+		leaderBoardService, stripeService, apiTokenService, dataExportService, findingsService,
 	)
 
 	gameAPIService := services.NewGameAPIService(services.GameAPIDeps{

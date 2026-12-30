@@ -12,7 +12,8 @@ tag_until: 2027-01-14
 
 ### Added
 - **Findings:**
-    - Added "Worth a look", which points out objectives teams did not finish, or where several gave the same wrong answer.
+    - Added "Worth a look", which points out objectives teams did not finish, or where several gave the same wrong answer. It is on the Activity page once five teams have started.
+    - Renamed the quest checks' "Worth a look" to "Warnings", so the two are not confused.
 - Copies of a quest now remember what they were copied from, and Download data includes it, so copies can be compared.
 
 ## 8.6.0 (2026-12-29)

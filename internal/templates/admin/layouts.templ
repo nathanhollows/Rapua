@@ -471,7 +471,7 @@ templ nav(user models.User, section string) {
 					</div>
 					<ul
 						tabindex="0"
-						class="menu dropdown-content border border-base-300 bg-base-200 rounded-box z-[1] mt-3 w-52 p-2 shadow-lg"
+						class="menu dropdown-content border border-base-300 nav-menu rounded-box z-[1] mt-3 w-52 p-2 shadow-lg"
 					>
 						<li><a href="/docs/user" hx-boost="false">Read the docs</a></li>
 						<div class="divider my-0"></div>
@@ -519,7 +519,7 @@ templ questSwitcher(user models.User, section string) {
 		@questSwitchButton(user.CurrentQuest, section)
 		<ul
 			tabindex="0"
-			class="font-normal menu dropdown-content border border-base-300 bg-base-200 rounded-box z-[1] top-full mt-2 w-72 p-2 shadow-xl [&_a]:whitespace-normal"
+			class="font-normal menu dropdown-content border border-base-300 nav-menu rounded-box z-[1] top-full mt-2 w-72 p-2 shadow-xl [&_a]:whitespace-normal"
 		>
 			if user.CurrentQuest.ID != "" {
 				<!-- Full name and state, which the button truncates. -->

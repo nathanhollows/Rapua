@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nathanhollows/Rapua/v8/blocks"
 	"github.com/nathanhollows/Rapua/v8/game"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/nathanhollows/Rapua/v8/navigation"
@@ -79,6 +80,10 @@ type Findings struct {
 	Started    int
 	Objectives map[string]ObjectiveFindings
 	Concerns   []Concern
+}
+
+func (f Findings) Enough() bool {
+	return f.Started >= findingsMinStarted
 }
 
 func (f Findings) WorthALook() []Concern {
@@ -282,7 +287,7 @@ func (t *teamTrace) answer(event models.RunEvent, proofs map[string]models.Block
 		return
 	}
 	t.answered[id] = true
-	if values := wrongValues(block, data.Submitted); values != nil {
+	if values := wrongValues(block, data.Submitted); values != nil && stillWrong(block, values) {
 		t.wrong = append(t.wrong, wrongSubmission{objectiveID: id, blockID: block.ID, values: values})
 	}
 }
@@ -402,4 +407,59 @@ func concerns(order []string, objectives map[string]ObjectiveFindings) []Concern
 		return cmp.Compare(b.Headline.Teams*a.Headline.Tried, a.Headline.Teams*b.Headline.Tried)
 	})
 	return found
+}
+
+// stillWrong drops answers that a published fix has since made right, or whose
+// option is gone: kept, they would contradict the quest they are shown beside.
+func stillWrong(block models.Block, values []string) bool {
+	switch block.Type {
+	case "password", "pincode":
+		var data struct {
+			Answer  string `json:"answer"`
+			Pincode string `json:"pincode"`
+		}
+		if json.Unmarshal(block.Data, &data) != nil {
+			return true
+		}
+		accepted := data.Answer
+		if block.Type == "pincode" {
+			accepted = data.Pincode
+		}
+		return !strings.EqualFold(values[0], strings.TrimSpace(accepted))
+	case "scan":
+		var scan blocks.ScanBlock
+		return json.Unmarshal(block.Data, &scan) != nil || !scan.Matches(values[0])
+	case "quiz":
+		return stillWrongChoice(block.Data, values)
+	}
+	return true
+}
+
+func stillWrongChoice(raw json.RawMessage, selected []string) bool {
+	var quiz blocks.QuizBlock
+	if json.Unmarshal(raw, &quiz) != nil {
+		return true
+	}
+	correct := make(map[string]bool, len(quiz.Options))
+	total := 0
+	for _, option := range quiz.Options {
+		correct[option.ID] = option.IsCorrect
+		if option.IsCorrect {
+			total++
+		}
+	}
+	right := 0
+	for _, id := range selected {
+		isCorrect, exists := correct[id]
+		if !exists {
+			return false
+		}
+		if isCorrect {
+			right++
+		}
+	}
+	if quiz.MultipleChoice {
+		return right != total || len(selected) != total
+	}
+	return right != 1 || len(selected) != 1
 }

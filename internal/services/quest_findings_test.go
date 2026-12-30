@@ -190,3 +190,30 @@ func TestBuildFindings_PlayBeforeARestartIsNotOnItNow(t *testing.T) {
 
 	assert.Zero(t, got.Objectives["a"].Tried())
 }
+
+func TestBuildFindings_AnAnswerSinceAcceptedIsNotWrong(t *testing.T) {
+	tests := map[string]struct{ kind, data, submitted string }{
+		"password now matches":  {"password", `{"answer":"Harbor"}`, `{"answer":"harbor"}`},
+		"quiz option deleted":   {"quiz", `{"options":[{"id":"a","correct":true}]}`, `{"selected_options":["gone"]}`},
+		"quiz option now right": {"quiz", `{"options":[{"id":"a","correct":true}]}`, `{"selected_options":["a"]}`},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			event := answered("t", "p", 0, "")
+			event.Data = json.RawMessage(`{"submitted":` + test.submitted + `}`)
+
+			got := services.BuildFindings(services.FindingsInput{
+				Objectives: []models.Objective{{ID: "root"}, {ID: "p", ParentID: "root"}},
+				Blocks: []models.Block{{
+					ID: "p-block", OwnerID: "p", Type: test.kind,
+					Context: game.ContextObjectiveProof, Data: json.RawMessage(test.data),
+				}},
+				Events: []models.RunEvent{event},
+				Now:    minute(1),
+			})
+
+			assert.Empty(t, got.Objectives["p"].Wrong)
+			assert.Equal(t, 1, got.Objectives["p"].Tried())
+		})
+	}
+}

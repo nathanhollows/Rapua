@@ -62,6 +62,15 @@ Delete a team from the run's own page, or several at once from the [Teams](/admi
 
 A run cannot be cleared and reused. Codes are cheap: after a [trial run](/docs/user/phases-of-game-setup#3-testing), delete the test teams and add a fresh set for the live game.
 
+## Worth a look
+
+Once five teams have started, the [Activity](/admin/activity) page points out up to three objectives:
+
+- **Didn't finish:** at least three teams, and a quarter of those that tried, went quiet there or moved on without passing.
+- **Same wrong answer:** at least three teams, and a quarter of those that tried, gave it.
+
+It says what happened, not why. Publishing a change to an objective starts its count again.
+
 ## Downloading data
 
 Choose **Download data** on the [Runs](/admin/runs) page to take your quest's data elsewhere. Tick what you want and it arrives as one zip file.

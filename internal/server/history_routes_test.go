@@ -160,6 +160,7 @@ func newHistoryRig(t *testing.T) *historyRig {
 		services.NewQuestSettingsService(settingsRepo),
 		services.NewObjectiveService(transactor, objectiveRepo),
 		nil, runService, templateService, nil, nil, nil, nil, nil, dataExportService,
+		services.NewFindingsService(runEventRepo, teamRepo, repositories.NewPublishedQuestRepository(dbc)),
 	)
 	router := chi.NewRouter()
 	setupAdminRoutes(router, logger, handler)

@@ -142,6 +142,19 @@ func (r *PublishedQuestRepository) Releases(
 	return entries, nil
 }
 
+// Changes leaves out the documents, which are large and not needed here.
+func (r *PublishedQuestRepository) Changes(
+	ctx context.Context, questID string,
+) ([]models.QuestPublication, error) {
+	var entries []models.QuestPublication
+	err := r.db.NewSelect().Model(&entries).ExcludeColumn("doc").
+		Where("quest_id = ?", questID).Order("id ASC").Scan(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing what was published: %w", err)
+	}
+	return entries, nil
+}
+
 // All lists oldest first, as a publication's position is its version number.
 func (r *PublishedQuestRepository) All(
 	ctx context.Context, questID string,

@@ -89,6 +89,7 @@
 .topnav-tabs { display: flex; gap: .25rem; font-size: .875rem; font-weight: 700; }
 .topnav-tab { display: inline-flex; align-items: center; gap: .5rem; padding: .5rem .875rem; border: 2px solid transparent; border-radius: 999px; color: var(--nav-ink); }
 .topnav-tab:hover { color: var(--color-base-content); background: color-mix(in oklab, var(--color-base-content) 6%, transparent); }
+.nav-menu { background: color-mix(in oklab, var(--color-base-100), white 6%); }
 .topnav .menu-title { color: var(--nav-ink); opacity: 1; }
 /* Not a button's fill: the current page is a place, and primary is for actions. */
 .topnav-tab[aria-current="page"] { background: var(--line); color: var(--color-base-content); }
@@ -224,3 +225,15 @@
 .toast-sticker svg { width: 1.125rem; height: 1.125rem; }
 .toast-undo { padding: .3125rem .8125rem; }
 .toast-close { width: 1.875rem; height: 1.875rem; }
+
+.finding { display: flex; gap: .7rem; padding: .55rem .6rem; margin: 0 -.6rem; border-radius: 12px; line-height: 1.4; }
+.worth { isolation: isolate; }
+.finding { position: relative; }
+.finding:hover { background: color-mix(in oklab, var(--color-base-content) 7%, transparent); }
+.finding svg { margin-top: .1rem; }
+.finding b, .finding small { display: block; }
+.finding small { margin-top: .2rem; font-size: .8125rem; color: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100)); }
+.finding-link::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.finding-term.tooltip:focus::before, .finding-term.tooltip:focus::after { opacity: 1; --tt-pos: 0; }
+.finding-term { z-index: 1; text-decoration: underline dotted; text-underline-offset: .2em; cursor: help; }
+.finding-calm { font-size: .875rem; color: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100)); }

@@ -307,6 +307,7 @@ type Handler struct {
 	stripeService           StripeService
 	apiTokenService         APITokenService
 	dataExportService       *services.DataExportService
+	findingsService         *services.FindingsService
 }
 
 func NewAdminHandler(
@@ -340,6 +341,7 @@ func NewAdminHandler(
 	stripeService StripeService,
 	apiTokenService APITokenService,
 	dataExportService *services.DataExportService,
+	findingsService *services.FindingsService,
 ) *Handler {
 	return &Handler{
 		logger:                  logger,
@@ -372,6 +374,7 @@ func NewAdminHandler(
 		stripeService:           stripeService,
 		apiTokenService:         apiTokenService,
 		dataExportService:       dataExportService,
+		findingsService:         findingsService,
 	}
 }
 

@@ -125,7 +125,7 @@ func QuestLint(lint services.QuestLint) templ.Component {
 			}
 		}
 		if len(lint.Quest.Warnings) > 0 {
-			templ_7745c5c3_Err = questLintList("warning", "triangle-alert", "Worth a look", lint.Quest.Warnings).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = questLintList("warning", "triangle-alert", "Warnings", lint.Quest.Warnings).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -277,7 +277,7 @@ func objectiveLintBadge(result game.LintResult) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = lintDiagLines("Worth a look", result.Warnings).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = lintDiagLines("Warnings", result.Warnings).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -492,7 +492,7 @@ func SystemPageLint(lint services.QuestLint, pathPrefix string) templ.Component 
 				return templ_7745c5c3_Err
 			}
 			if len(result.Warnings) > 0 {
-				templ_7745c5c3_Err = questLintList("warning", "triangle-alert", "Worth a look", result.Warnings).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = questLintList("warning", "triangle-alert", "Warnings", result.Warnings).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -638,7 +638,7 @@ func objectiveLintSlot(lint services.QuestLint, objectiveID, zone string, oob bo
 			}
 		}
 		if len(found.Warnings) > 0 {
-			templ_7745c5c3_Err = zoneLintList("warning", "triangle-alert", "Worth a look", found.Warnings).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = zoneLintList("warning", "triangle-alert", "Warnings", found.Warnings).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -89,7 +89,7 @@ templ QuestLint(lint services.QuestLint) {
 			@questLintList("error", "circle-alert", "Needs fixing", lint.Quest.Errors)
 		}
 		if len(lint.Quest.Warnings) > 0 {
-			@questLintList("warning", "triangle-alert", "Worth a look", lint.Quest.Warnings)
+			@questLintList("warning", "triangle-alert", "Warnings", lint.Quest.Warnings)
 		}
 	</div>
 }
@@ -118,7 +118,7 @@ templ objectiveLintBadge(result game.LintResult) {
 		<span class="tooltip tooltip-left shrink-0" tabindex="0">
 			<span class="tooltip-content w-72 p-3 text-left whitespace-normal">
 				@lintDiagLines("Needs fixing", result.Errors)
-				@lintDiagLines("Worth a look", result.Warnings)
+				@lintDiagLines("Warnings", result.Warnings)
 			</span>
 			if len(result.Errors) > 0 {
 				@icon("circle-alert", templ.Attributes{"class": "w-4 h-4 text-error"})
@@ -169,7 +169,7 @@ templ SystemPageLint(lint services.QuestLint, pathPrefix string) {
 			@questLintList("error", "circle-alert", "Needs fixing", result.Errors)
 		}
 		if len(result.Warnings) > 0 {
-			@questLintList("warning", "triangle-alert", "Worth a look", result.Warnings)
+			@questLintList("warning", "triangle-alert", "Warnings", result.Warnings)
 		}
 	}
 }
@@ -230,7 +230,7 @@ templ objectiveLintSlot(lint services.QuestLint, objectiveID, zone string, oob b
 			@zoneLintList("error", "circle-alert", "Needs fixing", found.Errors)
 		}
 		if len(found.Warnings) > 0 {
-			@zoneLintList("warning", "triangle-alert", "Worth a look", found.Warnings)
+			@zoneLintList("warning", "triangle-alert", "Warnings", found.Warnings)
 		}
 	</div>
 }

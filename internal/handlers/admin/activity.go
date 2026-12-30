@@ -185,6 +185,21 @@ func (h *Handler) ActivityRecent(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *Handler) ActivityFindings(w http.ResponseWriter, r *http.Request) {
+	user := h.UserFromContext(r.Context())
+
+	open := user.CurrentQuest.GetStatus() == models.Active
+	found, err := h.findingsService.For(r.Context(), user.CurrentQuestID, open)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "ActivityFindings: working out findings", "error", err)
+		return
+	}
+
+	if err := templates.WorthALook(found).Render(r.Context(), w); err != nil {
+		h.logger.ErrorContext(r.Context(), "ActivityFindings: rendering template", "error", err)
+	}
+}
+
 // RunActivity displays the activity tracker page.
 // It accepts HTMX requests to update the team activity.
 func (h *Handler) RunActivity(w http.ResponseWriter, r *http.Request) {
