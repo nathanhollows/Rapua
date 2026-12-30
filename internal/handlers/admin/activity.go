@@ -157,6 +157,16 @@ func (h *Handler) ActivityStats(w http.ResponseWriter, r *http.Request) {
 	err = templates.ActivityStats(h.playedQuest(r.Context(), user.CurrentQuest), summaries).Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ActivityStats: rendering template", "error", err)
+		return
+	}
+
+	// A closed quest's card has no line to replace.
+	if user.CurrentQuest.GetStatus() == models.Closed {
+		return
+	}
+	line := templates.GameLine(user.CurrentQuest, user.FreeCredits+user.PaidCredits, true)
+	if err := line.Render(r.Context(), w); err != nil {
+		h.logger.ErrorContext(r.Context(), "ActivityStats: rendering game line", "error", err)
 	}
 }
 

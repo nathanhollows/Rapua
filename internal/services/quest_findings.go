@@ -18,7 +18,7 @@ const (
 	findingsMinStarted = 5
 	findingsMinTeams   = 3
 	findingsMinShare   = 4 // A denominator: 4 means a quarter.
-	worthALookMax      = 3
+	WorthALookMax      = 3
 )
 
 // FindingKind names what was seen, never why: the events cannot tell.
@@ -48,11 +48,13 @@ type WrongAnswer struct {
 
 type ObjectiveFindings struct {
 	ObjectiveID string
-	Passed      int
-	OnNow       int
-	WentQuiet   int
-	MovedOn     int
-	Wrong       []WrongAnswer
+	// Since is the publish the counts restarted from, and zero if none has.
+	Since     time.Time
+	Passed    int
+	OnNow     int
+	WentQuiet int
+	MovedOn   int
+	Wrong     []WrongAnswer
 }
 
 func (o ObjectiveFindings) Tried() int {
@@ -87,7 +89,7 @@ func (f Findings) Enough() bool {
 }
 
 func (f Findings) WorthALook() []Concern {
-	return f.Concerns[:min(len(f.Concerns), worthALookMax)]
+	return f.Concerns[:min(len(f.Concerns), WorthALookMax)]
 }
 
 type teamTrace struct {
@@ -166,7 +168,7 @@ func markActive(traces []*teamTrace, open bool, now time.Time) {
 }
 
 func tallyObjective(id string, traces []*teamTrace, since time.Time) ObjectiveFindings {
-	result := ObjectiveFindings{ObjectiveID: id}
+	result := ObjectiveFindings{ObjectiveID: id, Since: since}
 	wrong := newWrongTally()
 	for _, trace := range traces {
 		passedAt, passed := trace.passedAt[id]

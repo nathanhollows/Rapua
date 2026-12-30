@@ -1,42 +1,54 @@
 package templates
 
-import "github.com/nathanhollows/Rapua/v8/internal/services"
+import (
+	"fmt"
 
+	"github.com/nathanhollows/Rapua/v8/internal/services"
+)
+
+// WorthALook is one closed row, and nothing at all when there is nothing to report.
 templ WorthALook(found services.QuestFindings) {
-	if found.Enough() {
-		<section class="card panel feed worth mb-5">
-			<div class="card-body p-5">
-				<h2 class="card-title text-2xl font-extrabold">Worth a look</h2>
-				for _, line := range findingLines(found) {
-					<div class="finding">
-						<span class="text-warning">
-							@icon("triangle-alert", templ.Attributes{"class": "w-5 h-5"})
-						</span>
-						<span>
-							<b>
-								@findingParts(line.Headline)
-							</b>
-							if len(line.Detail) > 0 {
-								<small>
-									@findingParts(line.Detail)
-								</small>
+	if cards := findingCards(found); found.Enough() && len(cards) > 0 {
+		<details class="panel worth mb-5" data-worth data-limit={ fmt.Sprint(services.WorthALookMax) }>
+			<summary>
+				<span class="text-warning">
+					@icon("triangle-alert", templ.Attributes{"class": "w-5 h-5"})
+				</span>
+				<span class="worth-head" data-worth-head>{ findingsHeading(shownCards(cards)) }</span>
+				<span class="worth-titles" data-worth-titles>{ findingTitles(shownCards(cards)) }</span>
+				@icon("chevron-down", templ.Attributes{"class": "worth-chevron w-5 h-5"})
+			</summary>
+			<ul>
+				for i, card := range cards {
+					<li
+						data-finding={ card.Key }
+						data-teams={ fmt.Sprint(card.Teams) }
+						data-title={ card.Title }
+						hidden?={ i >= services.WorthALookMax }
+					>
+						<div class="worth-text">
+							<h3>{ card.Title }</h3>
+							<p>
+								@findingParts(card.Text)
+							</p>
+							if card.Quote != "" {
+								<p class="worth-quote" title={ card.Quote }>{ card.Quote }</p>
 							}
-						</span>
-					</div>
+						</div>
+						<div class="worth-act">
+							<a href={ templ.URL(card.Href) } class="btn btn-sm">{ card.Action }</a>
+							<button type="button" class="btn btn-sm btn-ghost" data-dismiss>Dismiss</button>
+						</div>
+					</li>
 				}
-				if len(found.Concerns) == 0 {
-					<p class="finding-calm">Nothing stands out so far.</p>
-				}
-			</div>
-		</section>
+			</ul>
+		</details>
 	}
 }
 
 templ findingParts(parts []findingPart) {
 	for _, part := range parts {
-		if part.Href != "" {
-			<a href={ templ.URL(part.Href) } class="finding-link">{ part.Text }</a>
-		} else if part.Means != "" {
+		if part.Means != "" {
 			<span class="finding-term tooltip" data-tip={ part.Means } tabindex="0">{ part.Text }</span>
 		} else {
 			{ part.Text }

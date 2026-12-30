@@ -12,8 +12,8 @@ tag_until: 2027-01-14
 
 ### Added
 - **Findings:**
-    - Added "Worth a look", which points out objectives teams did not finish, or where several gave the same wrong answer. It is on the Activity page once five teams have started.
-    - Renamed the quest checks' "Worth a look" to "Warnings", so the two are not confused.
+    - Added "Trouble spots", which points out objectives teams did not finish, or where several gave the same wrong answer. It is on the Activity page once five teams have started, links to the block teams tripped on, and can be dismissed until more teams do the same.
+    - Renamed the quest checks' "Worth a look" to "Warnings".
 - Copies of a quest now remember what they were copied from, and Download data includes it, so copies can be compared.
 - Search in the quest switcher, once you have more than seven quests.
 - Each quest in the switcher has its own coloured initials, and the current one is ticked.

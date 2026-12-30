@@ -236,14 +236,21 @@
 .toast-undo { padding: .3125rem .8125rem; }
 .toast-close { width: 1.875rem; height: 1.875rem; }
 
-.finding { display: flex; gap: .7rem; padding: .55rem .6rem; margin: 0 -.6rem; border-radius: 12px; line-height: 1.4; }
 .worth { isolation: isolate; }
-.finding { position: relative; }
-.finding:hover { background: color-mix(in oklab, var(--color-base-content) 7%, transparent); }
-.finding svg { margin-top: .1rem; }
-.finding b, .finding small { display: block; }
-.finding small { margin-top: .2rem; font-size: .8125rem; color: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100)); }
-.finding-link::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.worth summary { display: flex; align-items: center; gap: .7rem; padding: .8rem 1.25rem; cursor: pointer; list-style: none; }
+.worth summary::-webkit-details-marker { display: none; }
+.worth-head { flex: none; font-weight: 800; }
+.worth-titles { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100)); }
+.worth-chevron { flex: none; margin-left: auto; transition: rotate .15s; }
+.worth[open] .worth-chevron { rotate: 180deg; }
+.worth[open] .worth-titles { visibility: hidden; }
+.worth ul { margin: 0; padding: 0 1.25rem .5rem; list-style: none; }
+.worth li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding: .85rem 0; border-top: 1px solid var(--line); }
+.worth li[hidden] { display: none; }
+.worth-text { flex: 1 1 20rem; min-width: 0; }
+.worth h3 { margin: 0 0 .15rem; font-weight: 800; }
+.worth p { margin: 0; }
+.worth-quote { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100)); }
+.worth-act { display: flex; gap: .5rem; }
 .finding-term.tooltip:focus::before, .finding-term.tooltip:focus::after { opacity: 1; --tt-pos: 0; }
-.finding-term { z-index: 1; text-decoration: underline dotted; text-underline-offset: .2em; cursor: help; }
-.finding-calm { font-size: .875rem; color: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100)); }
+.finding-term { text-decoration: underline dotted; text-underline-offset: .2em; cursor: help; }

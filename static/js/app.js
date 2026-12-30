@@ -338,3 +338,49 @@ document.addEventListener('htmx:beforeSwap', function(event) {
 		link.after(replacement);
 	});
 });
+
+// Trouble spots on the Activity page. The row is fetched afresh every minute, so
+// whether it is open and what was dismissed are kept in the browser.
+(() => {
+	const OPEN_KEY = 'worth.open';
+	const DISMISSED_KEY = 'worth.dismissed';
+	const read = () => {
+		try { return JSON.parse(localStorage.getItem(DISMISSED_KEY)) || {}; } catch (err) { return {}; }
+	};
+	const write = (key, value) => {
+		try { localStorage.setItem(key, value); } catch (err) { /* not saved */ }
+	};
+
+	// A dismissal lasts until more teams have done the same thing.
+	function apply(row) {
+		const dismissed = read();
+		const titles = [];
+		row.querySelectorAll('[data-finding]').forEach((item) => {
+			const gone = Number(item.dataset.teams) <= (dismissed[item.dataset.finding] || 0);
+			item.hidden = gone || titles.length >= Number(row.dataset.limit);
+			if (!item.hidden) titles.push(item.dataset.title);
+		});
+		row.hidden = titles.length === 0;
+		row.querySelector('[data-worth-head]').textContent =
+			titles.length === 1 ? '1 trouble spot' : `${titles.length} trouble spots`;
+		row.querySelector('[data-worth-titles]').textContent = titles.join(' · ');
+	}
+
+	document.addEventListener('htmx:afterSwap', (evt) => {
+		const row = evt.detail.target?.querySelector?.('[data-worth]');
+		if (!row) return;
+		try { row.open = localStorage.getItem(OPEN_KEY) === 'on'; } catch (err) { /* stays closed */ }
+		apply(row);
+	});
+	// toggle does not bubble, so it is caught on the way down.
+	document.addEventListener('toggle', (evt) => {
+		if (evt.target.matches?.('[data-worth]')) write(OPEN_KEY, evt.target.open ? 'on' : 'off');
+	}, true);
+	document.addEventListener('click', (evt) => {
+		const button = evt.target.closest?.('[data-worth] [data-dismiss]');
+		if (!button) return;
+		const item = button.closest('[data-finding]');
+		write(DISMISSED_KEY, JSON.stringify({ ...read(), [item.dataset.finding]: Number(item.dataset.teams) }));
+		apply(item.closest('[data-worth]'));
+	});
+})();

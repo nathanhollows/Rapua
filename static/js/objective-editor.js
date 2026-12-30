@@ -626,6 +626,18 @@
 		totals();
 		railMarkers();
 		zones().forEach((zone) => select(zone, idsIn(zone)[0]));
+		// Late enough that a boosted navigation has set the address and finished scrolling to the top.
+		setTimeout(showLinkedBlock, 100);
+	}
+
+	// A link can name a block, so whoever follows it lands on the thing it was about.
+	function showLinkedBlock() {
+		const id = new URLSearchParams(window.location.search).get('block');
+		const item = id && railItem(CSS.escape(id));
+		if (!item) return;
+		const zone = zoneOfItem(item);
+		select(zone, id);
+		section(zone).scrollIntoView({ block: 'start' });
 	}
 
 	init();

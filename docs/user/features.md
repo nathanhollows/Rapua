@@ -64,6 +64,9 @@ Rapua includes a point system that can be used to:
 - Track progress and performance.
 - Encourage racing against the clock and other teams.
 
+## 7. Fix problems while teams play
+
+[Trouble spots](/docs/user/trouble-spots) shows where several teams are tripping up. Change the objective, publish, and the game carries on with the fix.
 
 ---
 
