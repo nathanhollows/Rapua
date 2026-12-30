@@ -18,5 +18,5 @@ func URL(path string) string {
 	if err != nil {
 		return path
 	}
-	return fmt.Sprintf("%s?v=%d", path, stat.ModTime().UnixNano())
+	return fmt.Sprintf("%s?v=%d", path, stat.ModTime().Unix())
 }

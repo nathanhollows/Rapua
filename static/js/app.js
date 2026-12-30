@@ -319,26 +319,6 @@ document.addEventListener("DOMContentLoaded", function() {
 
 })();
 
-// Boosted navigation swaps the body and leaves the head alone, so an open tab
-// would draw newer markup with the stylesheet it first loaded.
-document.addEventListener('htmx:beforeSwap', function(event) {
-	const response = event.detail.serverResponse;
-	if (!response || !response.includes('<head')) return;
-	const next = new DOMParser().parseFromString(response, 'text/html');
-	document.querySelectorAll('link[rel="stylesheet"][href^="/static/css/"]:not([data-replaced])').forEach(function(link) {
-		const href = link.getAttribute('href');
-		const fresh = next.querySelector('link[rel="stylesheet"][href^="' + href.split('?')[0] + '?"]');
-		if (!fresh || fresh.getAttribute('href') === href) return;
-		// The old sheet stays until the new one loads, or the page would flash unstyled.
-		const replacement = link.cloneNode();
-		replacement.setAttribute('href', fresh.getAttribute('href'));
-		link.dataset.replaced = '';
-		replacement.onload = function() { link.remove(); };
-		replacement.onerror = function() { replacement.remove(); delete link.dataset.replaced; };
-		link.after(replacement);
-	});
-});
-
 // Trouble spots on the Activity page. The row is fetched afresh every minute, so
 // whether it is open and what was dismissed are kept in the browser.
 (() => {

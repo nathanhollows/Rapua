@@ -8,7 +8,7 @@ tag_until: 2027-01-14
 
 # Changelog
 
-## 8.7.0 (2026-12-29)
+## 8.7.0 (2026-12-31)
 
 ### Added
 - **Findings:**
@@ -25,9 +25,6 @@ tag_until: 2027-01-14
 - Quests that share a name show when they were last edited or created, so you can tell them apart.
 - The switcher's tooltip now reads as a sentence.
 - Renamed "games" to "quests" in the switcher and mobile menu.
-
-### Fixed
-- An open admin page now picks up new styles after an update, without a hard reload.
 
 ## 8.6.0 (2026-12-29)
 
