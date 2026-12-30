@@ -43,24 +43,3 @@ func TestWorthALook_IsSilentUntilEnoughTeamsStart(t *testing.T) {
 	enough := services.QuestFindings{Findings: services.Findings{Started: 5}}
 	assert.Contains(t, render(t, templates.WorthALook(enough)), "Nothing stands out so far.")
 }
-
-func TestFindingMarks_MarkOnlyWhatStandsOut(t *testing.T) {
-	found := services.QuestFindings{
-		Findings: services.Findings{
-			Started:    8,
-			Objectives: map[string]services.ObjectiveFindings{"o": {Passed: 5, WentQuiet: 2, MovedOn: 1}},
-			Concerns: []services.Concern{{
-				ObjectiveID: "o",
-				Headline:    services.Finding{Kind: services.FindingDidntFinish, Teams: 3, Tried: 8},
-			}},
-		},
-	}
-
-	marks := templates.FindingMarks(found)
-
-	assert.Len(t, marks, 1)
-	assert.Equal(t, templates.FindingMark{
-		Text: "3 didn’t finish",
-		Tip:  "Of 8 teams that tried, 2 went quiet here and 1 moved on.",
-	}, marks["o"])
-}

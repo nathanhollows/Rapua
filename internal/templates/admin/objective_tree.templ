@@ -25,8 +25,6 @@ type ObjectiveTreeNode struct {
 	// It rides on the node so the tree refresh brings the badges with it,
 	// rather than needing a second pass to put them back.
 	Lint game.LintResult
-	// Found is what play has shown about this objective, if it stands out.
-	Found *FindingMark
 	// Kind is how the player's screen treats this node if it is a section:
 	// drawn, passed through by the author, or flattened by the depth cap. It
 	// is meaningless on a node with no children, which is never a place.
@@ -1137,15 +1135,6 @@ templ objectiveRailMark(node *ObjectiveTreeNode) {
 	</span>
 }
 
-templ objectiveFoundMark(mark *FindingMark) {
-	if mark != nil {
-		<span class="found tooltip tooltip-right" data-tip={ mark.Tip } tabindex="0">
-			@icon("triangle-alert", templ.Attributes{"class": "w-3.5 h-3.5 shrink-0"})
-			<span class="found-text">{ mark.Text }</span>
-		</span>
-	}
-}
-
 // objectiveDraftTag says in a word what the dashed row and the orange eye only
 // imply. A row under a drafted parent gets none: the parent carries it.
 templ objectiveDraftTag(node *ObjectiveTreeNode) {
@@ -1223,7 +1212,6 @@ templ objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) {
 						@objectiveLockBadge(node)
 						@objectiveVarsBadges(node)
 						@objectiveLintBadge(node.Lint)
-						@objectiveFoundMark(node.Found)
 						<div class="flex-grow"></div>
 						@objectivePointsColumn(node.Points, enablePoints)
 						<!-- The rule sits past the title: the title is what you scan a
@@ -1264,7 +1252,6 @@ templ objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) {
 				@objectiveLockBadge(node)
 				@objectiveVarsBadges(node)
 				@objectiveLintBadge(node.Lint)
-				@objectiveFoundMark(node.Found)
 				<div class="flex-grow"></div>
 				@objectivePointsColumn(node.Points, enablePoints)
 				@objectiveSecretToggle(node)

@@ -69,7 +69,7 @@ Once five teams have started, the [Activity](/admin/activity) page points out up
 - **Didn't finish:** at least three teams, and a quarter of those that tried, went quiet there or moved on without passing.
 - **Same wrong answer:** at least three teams, and a quarter of those that tried, gave it.
 
-The same objectives are marked on the Quest page. It says what happened, not why. Publishing a change to an objective starts its count again.
+It says what happened, not why. Publishing a change to an objective starts its count again.
 
 ## Downloading data
 

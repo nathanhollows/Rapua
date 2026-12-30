@@ -71,7 +71,7 @@ func leftDetail(result services.ObjectiveFindings) []findingPart {
 	default:
 		return []findingPart{
 			said(fmt.Sprintf("%d ", result.WentQuiet)), quiet,
-			said(fmt.Sprintf(", %d ", result.MovedOn)), moved, said("."),
+			said(fmt.Sprintf(" and %d ", result.MovedOn)), moved, said("."),
 		}
 	}
 }
@@ -128,45 +128,4 @@ func acceptedAnswer(block models.Block) string {
 		return data.Pincode
 	}
 	return ""
-}
-
-// FindingMark is the short form of a finding, for an objective's row.
-type FindingMark struct {
-	Text string
-	Tip  string
-}
-
-// FindingMarks marks only the rows "Worth a look" lists, so the two agree.
-func FindingMarks(found services.QuestFindings) map[string]FindingMark {
-	concerns := found.WorthALook()
-	marks := make(map[string]FindingMark, len(concerns))
-	for _, concern := range concerns {
-		var mark FindingMark
-		switch concern.Headline.Kind {
-		case services.FindingDidntFinish:
-			mark.Text = fmt.Sprintf("%d didn’t finish", concern.Headline.Teams)
-			mark.Tip = fmt.Sprintf("Of %d teams that tried, %s.",
-				concern.Headline.Tried, howTheyLeft(found.Findings.Objectives[concern.ObjectiveID]))
-		case services.FindingSameWrong:
-			mark.Text = fmt.Sprintf("%d %s", concern.Headline.Teams, gaveAnswer(found, concern.Headline.Answer))
-			// The row may cut the answer short, so the tip says it in full.
-			mark.Tip = fmt.Sprintf("%s, of %d teams that tried.", mark.Text, concern.Headline.Tried)
-			if accepted := acceptedAnswer(found.Blocks[concern.Headline.Answer.BlockID]); accepted != "" {
-				mark.Tip += " It only accepts “" + accepted + "”."
-			}
-		}
-		marks[concern.ObjectiveID] = mark
-	}
-	return marks
-}
-
-func howTheyLeft(result services.ObjectiveFindings) string {
-	switch {
-	case result.MovedOn == 0:
-		return fmt.Sprintf("%d went quiet here", result.WentQuiet)
-	case result.WentQuiet == 0:
-		return fmt.Sprintf("%d moved on", result.MovedOn)
-	default:
-		return fmt.Sprintf("%d went quiet here and %d moved on", result.WentQuiet, result.MovedOn)
-	}
 }
