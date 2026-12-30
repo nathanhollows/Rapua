@@ -12,7 +12,7 @@ tag_until: 2027-01-14
 
 ### Added
 - **Findings:**
-    - Added "Worth a look", which points out objectives teams did not finish, or where several gave the same wrong answer. It is on the Activity page once five teams have started.
+    - Added "Worth a look", which points out objectives teams did not finish, or where several gave the same wrong answer. It is on the Activity page once five teams have started, and those objectives are marked on the Quest page.
     - Renamed the quest checks' "Worth a look" to "Warnings", so the two are not confused.
 - Copies of a quest now remember what they were copied from, and Download data includes it, so copies can be compared.
 - Search in the quest switcher, once you have more than seven quests.
@@ -25,6 +25,9 @@ tag_until: 2027-01-14
 - Quests that share a name show when they were last edited or created, so you can tell them apart.
 - The switcher's tooltip now reads as a sentence.
 - Renamed "games" to "quests" in the switcher and mobile menu.
+
+### Fixed
+- An open admin page now picks up new styles after an update, without a hard reload.
 
 ## 8.6.0 (2026-12-29)
 

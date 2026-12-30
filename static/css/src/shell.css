@@ -247,3 +247,9 @@
 .finding-term.tooltip:focus::before, .finding-term.tooltip:focus::after { opacity: 1; --tt-pos: 0; }
 .finding-term { z-index: 1; text-decoration: underline dotted; text-underline-offset: .2em; cursor: help; }
 .finding-calm { font-size: .875rem; color: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100)); }
+
+.found { display: inline-flex; align-items: center; gap: .35rem; flex: none; height: 1.4rem; padding: 0 .6rem; border-radius: 99px; font-size: .75rem; font-weight: 700; color: var(--color-warning); background: color-mix(in oklab, var(--color-warning) 14%, transparent); white-space: nowrap; }
+[data-theme=cupcake] .found { color: #7a4700; }
+.found-text { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
+.found.tooltip:focus::before, .found.tooltip:focus::after { opacity: 1; --tt-pos: 0; }
+@media (max-width: 640px) { .found { padding: 0 .4rem; } .found-text { display: none; } }

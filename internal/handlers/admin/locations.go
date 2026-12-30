@@ -62,10 +62,28 @@ func (h *Handler) Locations(w http.ResponseWriter, r *http.Request) {
 	}
 	attachBlockVars(nodes, usage)
 
+	// Marks only, like the badges: a failure must not cost the author the tree.
+	open := user.CurrentQuest.GetStatus() == models.Active
+	found, err := h.findingsService.For(r.Context(), user.CurrentQuestID, open)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "Locations: working out findings",
+			"error", err, "quest_id", user.CurrentQuestID)
+	}
+	attachFindings(nodes, templates.FindingMarks(found))
+
 	c := templates.QuestBuilder(lintResult, root, nodes, user.CurrentQuest.Settings)
 	err = templates.Layout(c, *user, "Quest", "Quest").Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "Locations: rendering template", "error", err)
+	}
+}
+
+func attachFindings(nodes []*templates.ObjectiveTreeNode, marks map[string]templates.FindingMark) {
+	for _, node := range nodes {
+		if mark, ok := marks[node.Objective.ID]; ok {
+			node.Found = &mark
+		}
+		attachFindings(node.Children, marks)
 	}
 }
 
