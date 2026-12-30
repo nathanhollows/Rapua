@@ -30,7 +30,7 @@ func setupDataExport(t *testing.T) (*services.DataExportService, *bun.DB, string
 	blockStateRepo := repositories.NewBlockStateRepository(dbc)
 	blockRepo := repositories.NewBlockRepository(dbc, blockStateRepo)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
-	runRepo := repositories.NewRunRepository(dbc)
+	runRepo := repositories.NewRunRepository(dbc, nil)
 	eventRepo := repositories.NewRunEventRepository(dbc)
 	uploadRepo := repositories.NewUploadRepository(dbc)
 	exporter := services.NewExportService(

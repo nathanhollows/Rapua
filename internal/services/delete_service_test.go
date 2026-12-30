@@ -23,7 +23,7 @@ func setupDeleteService(t *testing.T) (*services.DeleteService, *bun.DB, func())
 
 	// Initialize required repositories
 	instanceRepo := repositories.NewQuestRepository(dbc)
-	teamRepo := repositories.NewRunRepository(dbc)
+	teamRepo := repositories.NewRunRepository(dbc, nil)
 	uploadRepo := repositories.NewUploadRepository(dbc)
 
 	// Create temp uploads directory for testing

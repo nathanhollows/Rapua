@@ -1,19 +1,21 @@
 package repositories
 
-import (
-	"context"
+import "context"
 
-	"github.com/nathanhollows/Rapua/v8/internal/contextkeys"
-)
+// ShowsEdits reports whether a request may see edits not yet published, as an
+// owner's preview does.
+type ShowsEdits func(context.Context) bool
 
-// readsPublished marks a repository as serving teams. Previews are exempt so
-// that an owner can try edits before publishing them.
-type readsPublished bool
+// reading says which copy of a quest a repository reads.
+type reading struct {
+	published  bool
+	showsEdits ShowsEdits
+}
 
 // table keeps the caller's alias so that the rest of the query works against
 // either copy.
-func (published readsPublished) table(ctx context.Context, name, alias string) string {
-	if bool(published) && ctx.Value(contextkeys.PreviewKey) == nil {
+func (r reading) table(ctx context.Context, name, alias string) string {
+	if r.published && (r.showsEdits == nil || !r.showsEdits(ctx)) {
 		name = "published_" + name
 	}
 	return name + " AS " + alias

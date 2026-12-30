@@ -19,29 +19,29 @@ var (
 	ErrStartAfterEnd     = errors.New("start time cannot be after end time")
 )
 
-type GameScheduleService struct {
-	instanceRepo repositories.QuestRepository
-	publish      func(ctx context.Context, questID, userID string) error
+type questPublisher interface {
+	Publish(ctx context.Context, questID, userID, reason string) error
 }
 
-// PublishWith sets how waiting edits reach players before a quest opens to them.
-func (s *GameScheduleService) PublishWith(publish func(ctx context.Context, questID, userID string) error) {
-	s.publish = publish
+type GameScheduleService struct {
+	instanceRepo repositories.QuestRepository
+	publisher    questPublisher
 }
 
 func (s *GameScheduleService) publishWaiting(ctx context.Context, instance *models.Quest) error {
-	if s.publish == nil {
-		return nil
-	}
-	if err := s.publish(ctx, instance.ID, instance.UserID); err != nil {
+	if err := s.publisher.Publish(ctx, instance.ID, instance.UserID, ""); err != nil {
 		return fmt.Errorf("publishing waiting edits: %w", err)
 	}
 	return nil
 }
 
-func NewGameScheduleService(instanceRepo repositories.QuestRepository) *GameScheduleService {
+// NewGameScheduleService takes the publisher that runs before a quest opens.
+func NewGameScheduleService(
+	instanceRepo repositories.QuestRepository, publisher questPublisher,
+) *GameScheduleService {
 	return &GameScheduleService{
 		instanceRepo: instanceRepo,
+		publisher:    publisher,
 	}
 }
 

@@ -46,6 +46,7 @@ func newHistoryHarness(t *testing.T) (*historyHarness, func()) {
 	imports := services.NewImportService(
 		slog.New(slog.DiscardHandler), db.NewTransactor(dbc), instanceRepo, settingsRepo, objectiveRepo, blockRepo,
 		repositories.NewTrashedStateRepository(),
+		repositories.NewPublishedQuestRepository(dbc),
 	)
 
 	userID := gofakeit.UUID()

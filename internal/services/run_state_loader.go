@@ -19,10 +19,10 @@ import (
 // drawn from the completion log alone disagree with it, because a section
 // completes through its children and never earns a row of its own.
 type runStateLoader struct {
-	objectiveRepo                  repositories.ObjectiveRepository
+	objectiveRepo                  repositories.ObjectiveReader
 	objectiveContextCompletionRepo repositories.ObjectiveContextCompletionRepository
 	sectionFinishRepo              repositories.SectionFinishRepository
-	blockRepo                      repositories.BlockRepository
+	blockRepo                      repositories.BlockReader
 	runVariableRepo                repositories.RunVariableRepository
 }
 

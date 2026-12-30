@@ -39,6 +39,7 @@ func setupImportService(t *testing.T) (
 	svc := services.NewImportService(
 		slog.Default(), transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo,
 		repositories.NewTrashedStateRepository(),
+		repositories.NewPublishedQuestRepository(dbc),
 	)
 	return svc, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo, dbc, cleanup
 }

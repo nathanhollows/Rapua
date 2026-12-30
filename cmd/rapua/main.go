@@ -10,6 +10,7 @@ import (
 	"github.com/nathanhollows/Rapua/v8/blocks"
 
 	"github.com/joho/godotenv"
+	"github.com/nathanhollows/Rapua/v8/internal/contextkeys"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
 	admin "github.com/nathanhollows/Rapua/v8/internal/handlers/admin"
 	"github.com/nathanhollows/Rapua/v8/internal/handlers/api"
@@ -98,15 +99,15 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	notificationRepo := repositories.NewNotificationRepository(dbc)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
 	// Separate from the editor's repos so that waiting edits stay hidden from teams.
-	playedObjectiveRepo := repositories.NewPublishedObjectiveRepository(dbc)
-	playedBlockRepo := repositories.NewPublishedBlockRepository(dbc, blockStateRepo)
+	playedObjectiveRepo := repositories.NewPublishedObjectiveRepository(dbc, contextkeys.IsPreview)
+	playedBlockRepo := repositories.NewPublishedBlockRepository(dbc, blockStateRepo, contextkeys.IsPreview)
 	objectiveContextCompletionRepo := repositories.NewObjectiveContextCompletionRepository(dbc)
 	questEditRepo := repositories.NewQuestEditRepository(dbc)
 	runEventRepo := repositories.NewRunEventRepository(dbc)
 	runVariableRepo := repositories.NewRunVariableRepository(dbc)
 
 	shareLinkRepo := repositories.NewShareLinkRepository(dbc)
-	teamRepo := repositories.NewRunRepository(dbc)
+	teamRepo := repositories.NewRunRepository(dbc, contextkeys.IsPreview)
 	runStartLogRepo := repositories.NewRunStartLogRepository(dbc)
 	userRepo := repositories.NewUserRepository(dbc)
 	uploadRepo := repositories.NewUploadRepository(dbc)
@@ -115,8 +116,10 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	transactor := db.NewTransactor(dbc)
 	localStorage := storage.NewLocalStorage("static/uploads/")
 
+	publishedQuestRepo := repositories.NewPublishedQuestRepository(dbc)
+	copyOriginRepo := repositories.NewCopyOriginRepository(dbc)
+
 	accessService := services.NewAccessService(blockRepo, instanceRepo, objectiveRepo)
-	gameScheduleService := services.NewGameScheduleService(instanceRepo)
 	uploadService := services.NewUploadService(transactor, uploadRepo, runEventRepo, localStorage)
 	deleteService := services.NewDeleteService(
 		transactor, instanceRepo,
@@ -124,12 +127,13 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	)
 	duplicationService := services.NewDuplicationService(
 		logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo,
+		publishedQuestRepo, copyOriginRepo,
 	)
 	facilitatorService := services.NewFacilitatorService(facilitatorRepo)
 	assetGenerator := services.NewAssetGenerator()
 	identityService := services.NewAuthService(userRepo)
 	blockService := services.NewBlockService(blockRepo, blockStateRepo)
-	playedBlockService := services.NewBlockService(playedBlockRepo, blockStateRepo)
+	playedBlockService := services.NewBlockReadService(playedBlockRepo, blockStateRepo)
 	emailService := services.NewEmailService()
 	instanceSettingsService := services.NewQuestSettingsService(instanceSettingsRepo)
 	objectiveService := services.NewObjectiveService(transactor, objectiveRepo)
@@ -167,7 +171,14 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		runEventRepo, runVariableRepo,
 	)
 	leaderBoardService := services.NewLeaderBoardService()
-	questService := services.NewQuestService(transactor, instanceRepo, instanceSettingsRepo, blockRepo, objectiveRepo)
+	questService := services.NewQuestService(
+		transactor,
+		instanceRepo,
+		instanceSettingsRepo,
+		blockRepo,
+		objectiveRepo,
+		publishedQuestRepo,
+	)
 	templateService := services.NewTemplateService(
 		duplicationService, instanceRepo, instanceSettingsRepo, shareLinkRepo,
 	)
@@ -177,17 +188,16 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	exportService := services.NewExportService(instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo)
 	importService := services.NewImportService(
 		logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo, trashedStateRepo,
+		publishedQuestRepo,
 	)
 	historyService := history.NewService(questEditRepo, exportService, importService, transactor, logger)
 	publishService := services.NewPublishService(
-		repositories.NewPublishedQuestRepository(dbc), instanceRepo, exportService,
+		publishedQuestRepo, instanceRepo, exportService,
 		transactor, historyService.Lock, logger,
 	)
 	historyService.OnRecorded(publishService.AfterEdit)
 	historyService.SplitAt(publishService.ReleaseTimes)
-	gameScheduleService.PublishWith(func(ctx context.Context, questID, userID string) error {
-		return publishService.Publish(ctx, questID, userID, "")
-	})
+	gameScheduleService := services.NewGameScheduleService(instanceRepo, publishService)
 
 	historyConsolidationService := history.NewConsolidationService(
 		questEditRepo, runEventRepo, transactor, historyService, logger,
@@ -232,10 +242,10 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	)
 	dataExportService := services.NewDataExportService(
 		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService, questEditRepo,
-		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc), uploadsDir,
+		publishedQuestRepo, copyOriginRepo, uploadsDir,
 	)
 	findingsService := services.NewFindingsService(
-		runEventRepo, repositories.NewPublishedQuestRepository(dbc), objectiveRepo,
+		runEventRepo, publishedQuestRepo, objectiveRepo,
 	)
 	adminHandler := admin.NewAdminHandler(
 		logger, accessService, assetGenerator, identityService, blockService, lintService,

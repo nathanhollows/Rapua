@@ -33,7 +33,7 @@ func setupNavigationService(t *testing.T) (
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
 	objectiveContextCompletionRepo := repositories.NewObjectiveContextCompletionRepository(dbc)
 	sectionFinishRepo := repositories.NewSectionFinishRepository(dbc)
-	teamRepo := repositories.NewRunRepository(dbc)
+	teamRepo := repositories.NewRunRepository(dbc, nil)
 	instanceRepo := repositories.NewQuestRepository(dbc)
 	blockStateRepo := repositories.NewBlockStateRepository(dbc)
 	blockRepo := repositories.NewBlockRepository(dbc, blockStateRepo)

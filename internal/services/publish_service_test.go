@@ -25,6 +25,12 @@ type publishRig struct {
 	quests    repositories.QuestRepository
 	published *repositories.PublishedQuestRepository
 	questID   string
+	publish   func(ctx context.Context, questID, userID, reason string) error
+}
+
+// Publish stands between the schedule and the publisher, so a test can break it.
+func (r *publishRig) Publish(ctx context.Context, questID, userID, reason string) error {
+	return r.publish(ctx, questID, userID, reason)
 }
 
 func newPublishRig(t *testing.T) *publishRig {
@@ -46,16 +52,14 @@ func newPublishRig(t *testing.T) *publishRig {
 	rig := &publishRig{
 		dbc: dbc, quests: quests, questID: created.QuestID,
 		published: repositories.NewPublishedQuestRepository(dbc),
-		schedule:  services.NewGameScheduleService(quests),
 	}
 	rig.svc = services.NewPublishService(
 		rig.published, quests,
 		services.NewExportService(quests, settings, objectives, blockRepo),
 		db.NewTransactor(dbc), func(string) func() { return func() {} }, slog.Default(),
 	)
-	rig.schedule.PublishWith(func(ctx context.Context, questID, userID string) error {
-		return rig.svc.Publish(ctx, questID, userID, "")
-	})
+	rig.publish = rig.svc.Publish
+	rig.schedule = services.NewGameScheduleService(quests, rig)
 	return rig
 }
 
@@ -160,9 +164,9 @@ func TestPublish_MovingAnOpenQuestToLaterPublishesWhatWasWaiting(t *testing.T) {
 func TestPublish_AFailedPublishLeavesTheQuestShut(t *testing.T) {
 	rig := newPublishRig(t)
 	ctx := context.Background()
-	rig.schedule.PublishWith(func(context.Context, string, string) error {
+	rig.publish = func(context.Context, string, string, string) error {
 		return errors.New("disk full")
-	})
+	}
 
 	require.Error(t, rig.schedule.Start(ctx, rig.quest(t)))
 	require.Error(t, rig.schedule.ScheduleGame(ctx, rig.quest(t), time.Now().Add(time.Hour), time.Time{}))

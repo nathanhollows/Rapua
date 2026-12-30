@@ -134,7 +134,7 @@ func TestPlayerHandler_ValidateBlock_PreviewSubmissionWritesNothing(t *testing.T
 func runServiceFor(dbc *bun.DB) *services.RunService {
 	blockStateRepo := repositories.NewBlockStateRepository(dbc)
 	blockRepo := repositories.NewBlockRepository(dbc, blockStateRepo)
-	runRepo := repositories.NewRunRepository(dbc)
+	runRepo := repositories.NewRunRepository(dbc, nil)
 	transactor := db.NewTransactor(dbc)
 
 	creditService := services.NewCreditService(

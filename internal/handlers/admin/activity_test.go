@@ -23,7 +23,7 @@ func TestActivityStats_RefreshesTheGameLineUnlessClosed(t *testing.T) {
 	states := repositories.NewBlockStateRepository(dbc)
 	h.runService = services.NewRunService(
 		transactor,
-		repositories.NewRunRepository(dbc),
+		repositories.NewRunRepository(dbc, nil),
 		nil,
 		states,
 		repositories.NewObjectiveRepository(dbc),

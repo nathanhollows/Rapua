@@ -50,3 +50,8 @@ func WithUserStatus(ctx context.Context, status UserStatus) context.Context {
 	}
 	return context.WithValue(ctx, StatusKey, status)
 }
+
+// IsPreview reports whether a request is an owner trying out their quest.
+func IsPreview(ctx context.Context) bool {
+	return ctx.Value(PreviewKey) != nil
+}

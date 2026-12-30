@@ -41,8 +41,8 @@ func columns(db bun.IDB, model any) string {
 	return strings.Join(names, ", ")
 }
 
-// CopyToPublishedTx replaces a quest's published copy with the quest as it is.
-func CopyToPublishedTx(ctx context.Context, tx *bun.Tx, questID string) error {
+// CopyTx replaces a quest's published copy with the quest as it is.
+func (r *PublishedQuestRepository) CopyTx(ctx context.Context, tx *bun.Tx, questID string) error {
 	objective := columns(tx, models.Objective{})
 	block := columns(tx, models.Block{})
 	settings := columns(tx, models.QuestSettings{})

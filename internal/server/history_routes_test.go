@@ -76,7 +76,7 @@ func newHistoryRig(t *testing.T) *historyRig {
 	instanceRepo := repositories.NewQuestRepository(dbc)
 	settingsRepo := repositories.NewQuestSettingsRepository(dbc)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
-	teamRepo := repositories.NewRunRepository(dbc)
+	teamRepo := repositories.NewRunRepository(dbc, nil)
 	uploadRepo := repositories.NewUploadRepository(dbc)
 	runEventRepo := repositories.NewRunEventRepository(dbc)
 
@@ -84,6 +84,7 @@ func newHistoryRig(t *testing.T) *historyRig {
 	trashedRepo := repositories.NewTrashedStateRepository()
 	importService := services.NewImportService(
 		logger, transactor, instanceRepo, settingsRepo, objectiveRepo, blockRepo, trashedRepo,
+		repositories.NewPublishedQuestRepository(dbc),
 	)
 	historyService := history.NewService(
 		repositories.NewQuestEditRepository(dbc), exportService, importService, transactor, logger,
@@ -111,6 +112,7 @@ func newHistoryRig(t *testing.T) *historyRig {
 
 	duplicationService := services.NewDuplicationService(
 		logger, transactor, instanceRepo, settingsRepo, objectiveRepo, blockRepo,
+		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc),
 	)
 	templateService := services.NewTemplateService(
 		duplicationService, instanceRepo, settingsRepo, repositories.NewShareLinkRepository(dbc),
@@ -146,20 +148,39 @@ func newHistoryRig(t *testing.T) *historyRig {
 		services.NewBlockService(blockRepo, blockStateRepo),
 		services.NewLintService(instanceRepo, settingsRepo, objectiveRepo, blockRepo, game.BlockRegistry(nil)),
 		services.NewVariableService(objectiveRepo, blockRepo),
-		nil, nil,
+		nil,
+		nil,
 		services.NewDeleteService(
 			transactor, instanceRepo, teamRepo, uploadRepo, objectiveRepo, runEventRepo, trashedRepo,
 			dbc, t.TempDir(), logger,
 		),
 		nil,
-		exportService, importService, historyService,
+		exportService,
+		importService,
+		historyService,
 		publishService,
-		nil, services.NewGameScheduleService(instanceRepo),
+		nil,
+		services.NewGameScheduleService(instanceRepo, publishService),
 		instanceRepo,
-		services.NewQuestService(transactor, instanceRepo, settingsRepo, blockRepo, objectiveRepo),
+		services.NewQuestService(
+			transactor,
+			instanceRepo,
+			settingsRepo,
+			blockRepo,
+			objectiveRepo,
+			repositories.NewPublishedQuestRepository(dbc),
+		),
 		services.NewQuestSettingsService(settingsRepo),
 		services.NewObjectiveService(transactor, objectiveRepo),
-		nil, runService, templateService, nil, nil, nil, nil, nil, dataExportService,
+		nil,
+		runService,
+		templateService,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		dataExportService,
 		services.NewFindingsService(runEventRepo, repositories.NewPublishedQuestRepository(dbc), objectiveRepo),
 	)
 	router := chi.NewRouter()

@@ -45,6 +45,7 @@ func setupDuplicationService(t *testing.T) (
 		instanceSettingsRepo,
 		objectiveRepo,
 		blockRepo,
+		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc),
 	)
 
 	return duplicationService, transactor, instanceRepo, instanceSettingsRepo,

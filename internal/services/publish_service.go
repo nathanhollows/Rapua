@@ -177,7 +177,7 @@ func (s *PublishService) publish(ctx context.Context, quest *models.Quest, userI
 	defer func() { _ = tx.Rollback() }()
 
 	// Copied even when the documents match, as not every column is exported.
-	if err := repositories.CopyToPublishedTx(ctx, tx, quest.ID); err != nil {
+	if err := s.published.CopyTx(ctx, tx, quest.ID); err != nil {
 		return err
 	}
 	if entry != nil {

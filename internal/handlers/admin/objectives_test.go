@@ -54,7 +54,7 @@ func newObjectiveTestHandler(t *testing.T, dbc *bun.DB) *Handler {
 	transactor := db.NewTransactor(dbc)
 	instanceRepo := repositories.NewQuestRepository(dbc)
 	instanceSettingsRepo := repositories.NewQuestSettingsRepository(dbc)
-	teamRepo := repositories.NewRunRepository(dbc)
+	teamRepo := repositories.NewRunRepository(dbc, nil)
 	uploadsRepo := repositories.NewUploadRepository(dbc)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
 	blockStateRepo := repositories.NewBlockStateRepository(dbc)
@@ -83,6 +83,7 @@ func newObjectiveTestHandler(t *testing.T, dbc *bun.DB) *Handler {
 			instanceSettingsRepo,
 			blockRepo,
 			objectiveRepo,
+			repositories.NewPublishedQuestRepository(dbc),
 		),
 		lintService: services.NewLintService(
 			instanceRepo,
@@ -98,6 +99,7 @@ func newObjectiveTestHandler(t *testing.T, dbc *bun.DB) *Handler {
 			services.NewImportService(
 				logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo,
 				repositories.NewTrashedStateRepository(),
+				repositories.NewPublishedQuestRepository(dbc),
 			),
 			transactor,
 			logger,

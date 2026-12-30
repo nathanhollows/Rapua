@@ -44,6 +44,7 @@ type ImportService struct {
 	objectiveRepo        repositories.ObjectiveRepository
 	blockRepo            repositories.BlockRepository
 	trashedRepo          repositories.TrashedStateRepository
+	published            publishedCopier
 }
 
 // NewImportService creates a new ImportService with the provided dependencies.
@@ -55,6 +56,7 @@ func NewImportService(
 	objectiveRepo repositories.ObjectiveRepository,
 	blockRepo repositories.BlockRepository,
 	trashedRepo repositories.TrashedStateRepository,
+	published publishedCopier,
 ) *ImportService {
 	return &ImportService{
 		logger:               logger,
@@ -64,6 +66,7 @@ func NewImportService(
 		objectiveRepo:        objectiveRepo,
 		blockRepo:            blockRepo,
 		trashedRepo:          trashedRepo,
+		published:            published,
 	}
 }
 
@@ -335,7 +338,7 @@ func (s *ImportService) importCreate(
 	}
 	stats.Blocks += startCount + finishCount
 
-	if err := repositories.CopyToPublishedTx(ctx, tx, newInstance.ID); err != nil {
+	if err := s.published.CopyTx(ctx, tx, newInstance.ID); err != nil {
 		return nil, err
 	}
 

@@ -28,7 +28,7 @@ func TestGetRunProgress_StreamFailureSurfaces(t *testing.T) {
 	transactor := db.NewTransactor(dbc)
 	svc := services.NewRunService(
 		transactor,
-		repositories.NewRunRepository(dbc),
+		repositories.NewRunRepository(dbc, nil),
 		services.NewCreditService(
 			transactor,
 			repositories.NewCreditRepository(dbc),

@@ -40,7 +40,7 @@ type RunService struct {
 	teamRepo                       repositories.RunRepository
 	creditService                  RunCreditService
 	blockStateRepo                 repositories.BlockStateRepository
-	objectiveRepo                  repositories.ObjectiveRepository
+	objectiveRepo                  repositories.ObjectiveReader
 	objectiveContextCompletionRepo repositories.ObjectiveContextCompletionRepository
 	sectionFinishRepo              repositories.SectionFinishRepository
 	runEventRepo                   repositories.RunEventRepository
@@ -55,10 +55,10 @@ func NewRunService(
 	tr repositories.RunRepository,
 	creditService RunCreditService,
 	bsr repositories.BlockStateRepository,
-	objectiveRepo repositories.ObjectiveRepository,
+	objectiveRepo repositories.ObjectiveReader,
 	objectiveContextCompletionRepo repositories.ObjectiveContextCompletionRepository,
 	sectionFinishRepo repositories.SectionFinishRepository,
-	blockRepo repositories.BlockRepository,
+	blockRepo repositories.BlockReader,
 	runEventRepo repositories.RunEventRepository,
 	runVariableRepo repositories.RunVariableRepository,
 ) *RunService {

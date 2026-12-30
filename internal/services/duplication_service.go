@@ -23,6 +23,8 @@ type DuplicationService struct {
 	instanceSettingsRepo repositories.QuestSettingsRepository
 	objectiveRepo        repositories.ObjectiveRepository
 	blockRepo            repositories.BlockRepository
+	published            publishedCopier
+	origins              copyRecorder
 }
 
 // NewDuplicationService creates a new DuplicationService with the provided dependencies.
@@ -33,6 +35,8 @@ func NewDuplicationService(
 	instanceSettingsRepo repositories.QuestSettingsRepository,
 	objectiveRepo repositories.ObjectiveRepository,
 	blockRepo repositories.BlockRepository,
+	published publishedCopier,
+	origins copyRecorder,
 ) *DuplicationService {
 	return &DuplicationService{
 		logger:               logger,
@@ -41,6 +45,8 @@ func NewDuplicationService(
 		instanceSettingsRepo: instanceSettingsRepo,
 		objectiveRepo:        objectiveRepo,
 		blockRepo:            blockRepo,
+		published:            published,
+		origins:              origins,
 	}
 }
 
@@ -291,7 +297,7 @@ func (s *DuplicationService) duplicateInstance(
 		{models.CopyOfObjective, objectiveCopies},
 		{models.CopyOfBlock, blockCopies},
 	} {
-		if err := repositories.RecordCopiesTx(ctx, tx, newInstance.ID, copied.kind, copied.ids); err != nil {
+		if err := s.origins.RecordTx(ctx, tx, newInstance.ID, copied.kind, copied.ids); err != nil {
 			return nil, err
 		}
 	}
@@ -300,7 +306,7 @@ func (s *DuplicationService) duplicateInstance(
 		return nil, err
 	}
 
-	if err := repositories.CopyToPublishedTx(ctx, tx, newInstance.ID); err != nil {
+	if err := s.published.CopyTx(ctx, tx, newInstance.ID); err != nil {
 		return nil, err
 	}
 

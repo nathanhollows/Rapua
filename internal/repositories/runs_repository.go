@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/nathanhollows/Rapua/v8/internal/contextkeys"
 	"github.com/nathanhollows/Rapua/v8/models"
 	"github.com/uptrace/bun"
 )
@@ -59,13 +58,16 @@ type RunRepository interface {
 }
 
 type teamRepository struct {
-	db *bun.DB
+	showsEdits ShowsEdits
+	db         *bun.DB
 }
 
-// NewRunRepository creates a new RunRepository.
-func NewRunRepository(db *bun.DB) RunRepository {
+// NewRunRepository takes showsEdits so that a preview keeps the editor's name
+// and settings. With nil, every request sees what was published.
+func NewRunRepository(db *bun.DB, showsEdits ShowsEdits) RunRepository {
 	return &teamRepository{
-		db: db,
+		showsEdits: showsEdits,
+		db:         db,
 	}
 }
 
@@ -244,7 +246,7 @@ func (r *teamRepository) LoadQuest(ctx context.Context, team *models.Run) error 
 // showPublished hides a waiting rename or settings change from teams. Previews,
 // and quests with no published copy, keep the editor's.
 func (r *teamRepository) showPublished(ctx context.Context, quest *models.Quest) error {
-	if ctx.Value(contextkeys.PreviewKey) != nil {
+	if r.showsEdits != nil && r.showsEdits(ctx) {
 		return nil
 	}
 	var settings models.QuestSettings

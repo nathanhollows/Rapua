@@ -100,7 +100,7 @@ func setupFacilitatorPage(t *testing.T) facilitatorPage {
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
 	h.facilitatorService = services.NewFacilitatorService(repositories.NewFacilitatorTokenRepo(dbc))
 	h.runService = services.NewRunService(
-		transactor, repositories.NewRunRepository(dbc), nil, blockStateRepo, objectiveRepo,
+		transactor, repositories.NewRunRepository(dbc, nil), nil, blockStateRepo, objectiveRepo,
 		repositories.NewObjectiveContextCompletionRepository(dbc), repositories.NewSectionFinishRepository(dbc),
 		repositories.NewBlockRepository(dbc, blockStateRepo), repositories.NewRunEventRepository(dbc),
 		repositories.NewRunVariableRepository(dbc),

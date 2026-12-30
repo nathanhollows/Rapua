@@ -12,15 +12,8 @@ import (
 	"github.com/uptrace/bun"
 )
 
-type BlockRepository interface {
-	// Create creates a new block for an owner with specific context
-	Create(
-		ctx context.Context,
-		block blocks.Block,
-		ownerID string,
-		blockContext blocks.BlockContext,
-	) (blocks.Block, error)
-
+// BlockReader is all that serving teams needs, and all the published copy offers.
+type BlockReader interface {
 	// GetByID fetches a block by its ID
 	GetByID(ctx context.Context, blockID string) (blocks.Block, error)
 	GetContext(ctx context.Context, blockID string) (blocks.BlockContext, error)
@@ -28,8 +21,6 @@ type BlockRepository interface {
 	GetBlockAndStateByBlockIDAndRunCode(
 		ctx context.Context, blockID, runCode, questID string,
 	) (blocks.Block, blocks.PlayerState, error)
-	// UserOwnsBlock checks if a user owns a block
-	UserOwnsBlock(ctx context.Context, userID, blockID string) (bool, error)
 	// FindByOwnerID fetches all blocks for an owner (context agnostic)
 	FindByOwnerID(ctx context.Context, ownerID string) (blocks.Blocks, error)
 	// FindByOwnerIDAndContext fetches all blocks for an owner with specific context
@@ -51,29 +42,56 @@ type BlockRepository interface {
 		runCode string,
 		blockContext blocks.BlockContext,
 	) ([]blocks.Block, []blocks.PlayerState, error)
+	// FindModelsByOwnerIDs fetches raw model blocks for a list of owner IDs.
+	// Unlike FindByOwnerID, the returned records preserve the Context field needed for export.
+	FindModelsByOwnerIDs(ctx context.Context, ownerIDs []string) ([]models.Block, error)
+	// FindOwnerIDsWithContext returns which of the given owners have at least
+	// one block in a context. It answers a yes/no question, so it projects the
+	// owner column rather than hydrating every block to look at one field.
+	FindOwnerIDsWithContext(
+		ctx context.Context, ownerIDs []string, blockContext blocks.BlockContext,
+	) ([]string, error)
+	// FindOwnerIDsWithCompletedBlock returns which of the given owners have a
+	// block of one of the types, in the context, that the run has completed.
+	FindOwnerIDsWithCompletedBlock(
+		ctx context.Context, ownerIDs []string, runCode string, blockContext blocks.BlockContext, types []string,
+	) ([]string, error)
+	// AnyOfType reports whether any of the owners has a block of one of the
+	// types in the context.
+	AnyOfType(
+		ctx context.Context, ownerIDs []string, blockContext blocks.BlockContext, types []string,
+	) (bool, error)
+}
 
+type BlockRepository interface {
+	BlockReader
+
+	// Create creates a new block for an owner with specific context
+	Create(
+		ctx context.Context,
+		block blocks.Block,
+		ownerID string,
+		blockContext blocks.BlockContext,
+	) (blocks.Block, error)
+	// UserOwnsBlock checks if a user owns a block
+	UserOwnsBlock(ctx context.Context, userID, blockID string) (bool, error)
 	// Update updates an existing block
 	Update(ctx context.Context, block blocks.Block) (blocks.Block, error)
-
 	// Delete deletes a block by its ID. Block states and uploads are left in place.
 	Delete(ctx context.Context, tx *bun.Tx, blockID string) error
 	// DeleteByOwnerID deletes all of an owner's blocks, leaving block states and uploads.
 	DeleteByOwnerID(ctx context.Context, tx *bun.Tx, ownerID string) error
-
 	// Reorder reorders the blocks for a specific location
 	Reorder(ctx context.Context, blockIDs []string) error
-
 	// CreateMany adds blocks to the end of a list in one transaction, so a set
 	// that belongs together is all there or not there at all. The blocks come
 	// back in the order given, with their new IDs.
 	CreateMany(
 		ctx context.Context, list []blocks.Block, ownerID string, blockContext blocks.BlockContext,
 	) ([]blocks.Block, error)
-
 	// Move puts a block in another context and orders the list it joins, in one
 	// transaction, so a failure cannot leave it in neither.
 	Move(ctx context.Context, blockID string, blockContext blocks.BlockContext, order []string) error
-
 	// DuplicateBlocksByOwner duplicates all blocks from oldOwnerID to newOwnerID
 	// Preserves all block properties including context, ordering, points, etc.
 	DuplicateBlocksByOwner(ctx context.Context, oldOwnerID, newOwnerID string) error
@@ -81,7 +99,6 @@ type BlockRepository interface {
 	DuplicateBlocksByOwnerTx(
 		ctx context.Context, tx *bun.Tx, oldOwnerID, newOwnerID string,
 	) (map[string]string, error)
-
 	// CreateTx creates a new block within a transaction
 	CreateTx(
 		ctx context.Context,
@@ -90,7 +107,6 @@ type BlockRepository interface {
 		ownerID string,
 		blockContext blocks.BlockContext,
 	) (blocks.Block, error)
-
 	// BulkCreate inserts multiple blocks for an owner with specific context
 	// Blocks should have Order set explicitly; IDs will be generated
 	BulkCreate(ctx context.Context, blockList []blocks.Block, ownerID string, blockContext blocks.BlockContext) error
@@ -102,35 +118,12 @@ type BlockRepository interface {
 		ownerID string,
 		blockContext blocks.BlockContext,
 	) error
-
-	// FindModelsByOwnerIDs fetches raw model blocks for a list of owner IDs.
-	// Unlike FindByOwnerID, the returned records preserve the Context field needed for export.
-	FindModelsByOwnerIDs(ctx context.Context, ownerIDs []string) ([]models.Block, error)
-
-	// FindOwnerIDsWithContext returns which of the given owners have at least
-	// one block in a context. It answers a yes/no question, so it projects the
-	// owner column rather than hydrating every block to look at one field.
-	FindOwnerIDsWithContext(
-		ctx context.Context, ownerIDs []string, blockContext blocks.BlockContext,
-	) ([]string, error)
-
-	// FindOwnerIDsWithCompletedBlock returns which of the given owners have a
-	// block of one of the types, in the context, that the run has completed.
-	FindOwnerIDsWithCompletedBlock(
-		ctx context.Context, ownerIDs []string, runCode string, blockContext blocks.BlockContext, types []string,
-	) ([]string, error)
-
-	// AnyOfType reports whether any of the owners has a block of one of the
-	// types in the context.
-	AnyOfType(
-		ctx context.Context, ownerIDs []string, blockContext blocks.BlockContext, types []string,
-	) (bool, error)
 }
 
 type blockRepository struct {
 	db        *bun.DB
 	stateRepo BlockStateRepository
-	readsPublished
+	reading
 }
 
 func NewBlockRepository(db *bun.DB, stateRepo BlockStateRepository) BlockRepository {
@@ -140,10 +133,9 @@ func NewBlockRepository(db *bun.DB, stateRepo BlockStateRepository) BlockReposit
 	}
 }
 
-// NewPublishedBlockRepository is for code that serves teams only: it reads the
-// published blocks but still writes to the editor's.
-func NewPublishedBlockRepository(db *bun.DB, stateRepo BlockStateRepository) BlockRepository {
-	return &blockRepository{db: db, stateRepo: stateRepo, readsPublished: true}
+// NewPublishedBlockRepository reads what has been published, for serving teams.
+func NewPublishedBlockRepository(db *bun.DB, stateRepo BlockStateRepository, showsEdits ShowsEdits) BlockReader {
+	return &blockRepository{db: db, stateRepo: stateRepo, reading: reading{published: true, showsEdits: showsEdits}}
 }
 
 // FindByOwnerID fetches all blocks for an owner (context agnostic).
