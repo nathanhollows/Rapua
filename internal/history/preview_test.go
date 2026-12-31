@@ -58,8 +58,8 @@ func TestPreview_FieldsAreSaidInTheWordsOfTheAuthor(t *testing.T) {
 			"restored description", game.FieldDescription, "Find one", "x",
 			"The description of “Pick a bird” goes back to “Find one”",
 		},
-		{"published", game.FieldDraft, false, true, "“Pick a bird” is published again"},
-		{"parked", game.FieldDraft, true, false, "“Pick a bird” is parked again"},
+		{"shown", game.FieldDraft, false, true, "“Pick a bird” is shown to players again"},
+		{"hidden", game.FieldDraft, true, false, "“Pick a bird” is hidden again"},
 		{
 			"no gate", game.FieldDepends, []string{}, []string{"met"},
 			"“Pick a bird” no longer waits for anything",

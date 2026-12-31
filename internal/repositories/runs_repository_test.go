@@ -22,7 +22,7 @@ func setupTeamRepo(t *testing.T) (repositories.RunRepository, db.Transactor, *bu
 
 	transactor := db.NewTransactor(dbc)
 
-	teamRepository := repositories.NewRunRepository(dbc)
+	teamRepository := repositories.NewRunRepository(dbc, nil)
 	return teamRepository, transactor, dbc, cleanup
 }
 

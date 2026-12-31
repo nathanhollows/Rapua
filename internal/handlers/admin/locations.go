@@ -62,10 +62,7 @@ func (h *Handler) Locations(w http.ResponseWriter, r *http.Request) {
 	}
 	attachBlockVars(nodes, usage)
 
-	c := templates.LockedEditor(
-		user.CurrentQuest,
-		templates.QuestBuilder(lintResult, root, nodes, user.CurrentQuest.Settings),
-	)
+	c := templates.QuestBuilder(lintResult, root, nodes, user.CurrentQuest.Settings)
 	err = templates.Layout(c, *user, "Quest", "Quest").Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "Locations: rendering template", "error", err)
@@ -311,13 +308,13 @@ func (h *Handler) systemPageEdit(
 		lintResult = services.QuestLint{Unavailable: true}
 	}
 
-	c := templates.LockedEditor(user.CurrentQuest, templates.SystemPageEditor(
+	c := templates.SystemPageEditor(
 		lintResult, systemPageLintPrefix(blockContext), templates.EditPageData{
 			Settings:   user.CurrentQuest.Settings,
 			PageBlocks: pageBlocks,
 			PageTitle:  pageTitle,
 			PageType:   pageType,
-		}))
+		})
 	if err := templates.Layout(c, *user, "Quest", "Edit "+pageTitle+" Page").Render(r.Context(), w); err != nil {
 		h.handleError(w, r, pageType+"PageEdit: rendering template", "Error rendering template", "error", err)
 	}

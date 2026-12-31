@@ -36,6 +36,8 @@ type GameService interface {
 	ApplyUpdate(
 		ctx context.Context, p services.Principal, questID string, change services.GameChange, planToken string,
 	) (*services.Applied, error)
+	GetUnpublished(ctx context.Context, p services.Principal, questID string) (*services.Unpublished, error)
+	Publish(ctx context.Context, p services.Principal, questID, seen, reason string) error
 }
 
 type Handler struct {
@@ -59,6 +61,8 @@ func (h *Handler) Register(r chi.Router) {
 	r.Post("/games", h.withPrincipal(h.createGame))
 	r.Post("/games/{id}/plan", h.withPrincipal(h.planUpdate))
 	r.Post("/games/{id}/apply", h.withPrincipal(h.applyUpdate))
+	r.Get("/games/{id}/unpublished", h.withPrincipal(h.getUnpublished))
+	r.Post("/games/{id}/publish", h.withPrincipal(h.publish))
 	r.Post("/games/{id}/duplicate", h.withPrincipal(h.duplicateGame))
 	r.Post("/games/{id}/template", h.withPrincipal(h.saveAsTemplate))
 }
@@ -339,7 +343,8 @@ var expected = []struct {
 	{services.ErrPlanInvalid, http.StatusConflict, "plan_invalid"},
 	{services.ErrPlanExpired, http.StatusConflict, "plan_expired"},
 	{services.ErrPlanStale, http.StatusConflict, "plan_stale"},
-	{services.ErrAPILiveGame, http.StatusConflict, "live_game"},
+	{services.ErrAPIUnpublished, http.StatusConflict, "unpublished_edits"},
+	{services.ErrChangedSince, http.StatusConflict, "changed_since_review"},
 	{services.ErrPlanNoKey, http.StatusServiceUnavailable, "plans_unavailable"},
 }
 
@@ -403,4 +408,30 @@ func capitalise(err error) string {
 		return msg
 	}
 	return string(unicode.ToUpper(first)) + msg[size:] + "."
+}
+
+func (h *Handler) getUnpublished(w http.ResponseWriter, r *http.Request, p services.Principal) {
+	unpublished, err := h.games.GetUnpublished(r.Context(), p, chi.URLParam(r, "id"))
+	if err != nil {
+		h.serviceError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, unpublished)
+}
+
+type publishRequest struct {
+	Seen   string `json:"seen"`
+	Reason string `json:"reason"`
+}
+
+func (h *Handler) publish(w http.ResponseWriter, r *http.Request, p services.Principal) {
+	var req publishRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := h.games.Publish(r.Context(), p, chi.URLParam(r, "id"), req.Seen, req.Reason); err != nil {
+		h.serviceError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"published": true})
 }

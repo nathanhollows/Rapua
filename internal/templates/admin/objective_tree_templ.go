@@ -150,11 +150,11 @@ func MarkChildren(parent models.Objective, children []*ObjectiveTreeNode) {
 func visibilityTip(node *ObjectiveTreeNode) string {
 	switch {
 	case node.Draft:
-		return "Draft: click to publish"
+		return "Hidden: click to show to players"
 	case node.OutOfPlay:
-		return "Hidden: a parent is a draft"
+		return "Hidden: its section is hidden"
 	default:
-		return "Published: click to park"
+		return "Shown to players: click to hide"
 	}
 }
 
@@ -635,7 +635,7 @@ func ObjectiveTree(lint services.QuestLint, root models.Objective, nodes []*Obje
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<input id=\"search-objectives\" type=\"text\" class=\"grow\" placeholder=\"Search objectives\" autocomplete=\"off\" data-ignore-lock> <button id=\"clear-search-objectives\" type=\"button\" class=\"btn btn-xs btn-circle invisible -mr-2\" data-ignore-lock>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<input id=\"search-objectives\" type=\"text\" class=\"grow\" placeholder=\"Search objectives\" autocomplete=\"off\"> <button id=\"clear-search-objectives\" type=\"button\" class=\"btn btn-xs btn-circle invisible -mr-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -684,7 +684,7 @@ func ObjectiveTree(lint services.QuestLint, root models.Objective, nodes []*Obje
 			var templ_7745c5c3_Var14 string
 			templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.ResolveAttributeValue(root.ID)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 527, Col: 82}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 525, Col: 82}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
 			if templ_7745c5c3_Err != nil {
@@ -697,7 +697,7 @@ func ObjectiveTree(lint services.QuestLint, root models.Objective, nodes []*Obje
 			var templ_7745c5c3_Var15 string
 			templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.ResolveAttributeValue(string(root.Routing))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 527, Col: 120}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 525, Col: 120}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
 			if templ_7745c5c3_Err != nil {
@@ -832,7 +832,7 @@ func objectiveNewButton(nodes []*ObjectiveTreeNode) templ.Component {
 				var templ_7745c5c3_Var20 string
 				templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprintf("/admin/objective/new?parentId=%s", section.ID))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 570, Col: 78}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 568, Col: 78}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
 				if templ_7745c5c3_Err != nil {
@@ -858,7 +858,7 @@ func objectiveNewButton(nodes []*ObjectiveTreeNode) templ.Component {
 				var templ_7745c5c3_Var22 string
 				templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(objectiveTitleOrBlank(section.Title))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 574, Col: 47}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 572, Col: 47}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 				if templ_7745c5c3_Err != nil {
@@ -959,7 +959,7 @@ func objectiveSystemPageLink(label, href string, lint game.LintResult) templ.Com
 		var templ_7745c5c3_Var24 templ.SafeURL
 		templ_7745c5c3_Var24, templ_7745c5c3_Err = templ.JoinURLErrs(templ.URL(href))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 636, Col: 26}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 634, Col: 26}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var24))
 		if templ_7745c5c3_Err != nil {
@@ -972,7 +972,7 @@ func objectiveSystemPageLink(label, href string, lint game.LintResult) templ.Com
 		var templ_7745c5c3_Var25 string
 		templ_7745c5c3_Var25, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 640, Col: 66}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 638, Col: 66}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var25))
 		if templ_7745c5c3_Err != nil {
@@ -1037,7 +1037,7 @@ func objectiveVisibilityToggle(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var27 string
 		templ_7745c5c3_Var27, templ_7745c5c3_Err = templ.ResolveAttributeValue(visibilityTip(node))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 661, Col: 32}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 659, Col: 32}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var27)
 		if templ_7745c5c3_Err != nil {
@@ -1050,7 +1050,7 @@ func objectiveVisibilityToggle(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var28 string
 		templ_7745c5c3_Var28, templ_7745c5c3_Err = templ.ResolveAttributeValue(node.Objective.Slug)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 662, Col: 43}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 660, Col: 43}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var28)
 		if templ_7745c5c3_Err != nil {
@@ -1063,7 +1063,7 @@ func objectiveVisibilityToggle(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var29 string
 		templ_7745c5c3_Var29, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(!node.Draft))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 663, Col: 42}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 661, Col: 42}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var29)
 		if templ_7745c5c3_Err != nil {
@@ -1137,7 +1137,7 @@ func objectiveSecretToggle(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var31 string
 		templ_7745c5c3_Var31, templ_7745c5c3_Err = templ.ResolveAttributeValue(secretTip(node))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 682, Col: 28}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 680, Col: 28}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var31)
 		if templ_7745c5c3_Err != nil {
@@ -1150,7 +1150,7 @@ func objectiveSecretToggle(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var32 string
 		templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.ResolveAttributeValue(node.Objective.Slug)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 683, Col: 43}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 681, Col: 43}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var32)
 		if templ_7745c5c3_Err != nil {
@@ -1163,7 +1163,7 @@ func objectiveSecretToggle(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var33 string
 		templ_7745c5c3_Var33, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(node.Objective.Secret))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 684, Col: 49}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 682, Col: 49}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var33)
 		if templ_7745c5c3_Err != nil {
@@ -1231,7 +1231,7 @@ func objectiveSecretFooter(parentID string, secrets []*ObjectiveTreeNode, enable
 			var templ_7745c5c3_Var35 string
 			templ_7745c5c3_Var35, templ_7745c5c3_Err = templ.ResolveAttributeValue(parentID)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 709, Col: 80}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 707, Col: 80}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var35)
 			if templ_7745c5c3_Err != nil {
@@ -1300,7 +1300,7 @@ func objectivePassThroughMark(node *ObjectiveTreeNode) templ.Component {
 			var templ_7745c5c3_Var37 string
 			templ_7745c5c3_Var37, templ_7745c5c3_Err = templ.ResolveAttributeValue(passThroughTip(node))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 736, Col: 80}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 734, Col: 80}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var37)
 			if templ_7745c5c3_Err != nil {
@@ -1321,7 +1321,7 @@ func objectivePassThroughMark(node *ObjectiveTreeNode) templ.Component {
 			var templ_7745c5c3_Var38 string
 			templ_7745c5c3_Var38, templ_7745c5c3_Err = templ.JoinStringErrs(passThroughTip(node))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 739, Col: 47}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 737, Col: 47}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var38))
 			if templ_7745c5c3_Err != nil {
@@ -1398,7 +1398,7 @@ func objectivePassThroughSwitch(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var42 string
 		templ_7745c5c3_Var42, templ_7745c5c3_Err = templ.ResolveAttributeValue(passThroughBlockedTip)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 763, Col: 34}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 761, Col: 34}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var42)
 		if templ_7745c5c3_Err != nil {
@@ -1411,7 +1411,7 @@ func objectivePassThroughSwitch(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var43 string
 		templ_7745c5c3_Var43, templ_7745c5c3_Err = templ.ResolveAttributeValue(node.Objective.Slug)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 768, Col: 44}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 766, Col: 44}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var43)
 		if templ_7745c5c3_Err != nil {
@@ -1424,7 +1424,7 @@ func objectivePassThroughSwitch(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var44 string
 		templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(node.Objective.PassThrough))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 769, Col: 61}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 767, Col: 61}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var44)
 		if templ_7745c5c3_Err != nil {
@@ -1461,7 +1461,7 @@ func objectivePassThroughSwitch(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var45 string
 		templ_7745c5c3_Var45, templ_7745c5c3_Err = templ.JoinStringErrs(passThroughNote(node))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 780, Col: 81}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 778, Col: 81}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var45))
 		if templ_7745c5c3_Err != nil {
@@ -1547,7 +1547,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 		var templ_7745c5c3_Var47 string
 		templ_7745c5c3_Var47, templ_7745c5c3_Err = templ.ResolveAttributeValue(string(node.Objective.Routing))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 825, Col: 87}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 823, Col: 87}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var47)
 		if templ_7745c5c3_Err != nil {
@@ -1568,7 +1568,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 		var templ_7745c5c3_Var48 string
 		templ_7745c5c3_Var48, templ_7745c5c3_Err = templ.JoinStringErrs(routingLabel(node.Objective.Routing, node.Objective.MaxNext))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 827, Col: 103}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 825, Col: 103}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var48))
 		if templ_7745c5c3_Err != nil {
@@ -1603,7 +1603,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 		var templ_7745c5c3_Var51 string
 		templ_7745c5c3_Var51, templ_7745c5c3_Err = templ.ResolveAttributeValue(summary)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 832, Col: 68}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 830, Col: 68}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var51)
 		if templ_7745c5c3_Err != nil {
@@ -1621,7 +1621,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 			var templ_7745c5c3_Var52 string
 			templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(node.PublishedChildren))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 834, Col: 77}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 832, Col: 77}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var52)
 			if templ_7745c5c3_Err != nil {
@@ -1639,7 +1639,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 				var templ_7745c5c3_Var53 string
 				templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(k))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 836, Col: 55}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 834, Col: 55}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var53)
 				if templ_7745c5c3_Err != nil {
@@ -1652,7 +1652,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 				var templ_7745c5c3_Var54 string
 				templ_7745c5c3_Var54, templ_7745c5c3_Err = templ.ResolveAttributeValue(pipState(k, lo, hi))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 836, Col: 90}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 834, Col: 90}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var54)
 				if templ_7745c5c3_Err != nil {
@@ -1693,7 +1693,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 		var templ_7745c5c3_Var57 string
 		templ_7745c5c3_Var57, templ_7745c5c3_Err = templ.JoinStringErrs(summary)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 840, Col: 81}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 838, Col: 81}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var57))
 		if templ_7745c5c3_Err != nil {
@@ -1728,7 +1728,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 		var templ_7745c5c3_Var60 string
 		templ_7745c5c3_Var60, templ_7745c5c3_Err = templ.JoinStringErrs(finishButtonLabel(node.Objective))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 844, Col: 124}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 842, Col: 124}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var60))
 		if templ_7745c5c3_Err != nil {
@@ -1746,7 +1746,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 			var templ_7745c5c3_Var61 string
 			templ_7745c5c3_Var61, templ_7745c5c3_Err = templ.ResolveAttributeValue(string(rs))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 868, Col: 32}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 866, Col: 32}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var61)
 			if templ_7745c5c3_Err != nil {
@@ -1759,7 +1759,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 			var templ_7745c5c3_Var62 string
 			templ_7745c5c3_Var62, templ_7745c5c3_Err = templ.ResolveAttributeValue(string(rs))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 869, Col: 34}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 867, Col: 34}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var62)
 			if templ_7745c5c3_Err != nil {
@@ -1772,7 +1772,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 			var templ_7745c5c3_Var63 string
 			templ_7745c5c3_Var63, templ_7745c5c3_Err = templ.ResolveAttributeValue("route-" + string(rs))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 870, Col: 43}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 868, Col: 43}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var63)
 			if templ_7745c5c3_Err != nil {
@@ -1803,7 +1803,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 			var templ_7745c5c3_Var64 string
 			templ_7745c5c3_Var64, templ_7745c5c3_Err = templ.JoinStringErrs(routingOptionLabel(rs, node.Objective))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 877, Col: 114}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 875, Col: 114}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var64))
 			if templ_7745c5c3_Err != nil {
@@ -1816,7 +1816,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 			var templ_7745c5c3_Var65 string
 			templ_7745c5c3_Var65, templ_7745c5c3_Err = templ.JoinStringErrs(routingNote(rs))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 880, Col: 83}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 878, Col: 83}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var65))
 			if templ_7745c5c3_Err != nil {
@@ -1856,7 +1856,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 		var templ_7745c5c3_Var68 string
 		templ_7745c5c3_Var68, templ_7745c5c3_Err = templ.ResolveAttributeValue(maxNextValue(node.Objective.MaxNext))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 895, Col: 51}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 893, Col: 51}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var68)
 		if templ_7745c5c3_Err != nil {
@@ -1869,7 +1869,7 @@ func objectiveRulePicker(node *ObjectiveTreeNode, section bool) templ.Component 
 		var templ_7745c5c3_Var69 string
 		templ_7745c5c3_Var69, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(defaultMaxNext))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 896, Col: 48}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 894, Col: 48}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var69)
 		if templ_7745c5c3_Err != nil {
@@ -1958,7 +1958,7 @@ func objectiveBandColumn(node *ObjectiveTreeNode, guided bool) templ.Component {
 		var templ_7745c5c3_Var71 string
 		templ_7745c5c3_Var71, templ_7745c5c3_Err = templ.ResolveAttributeValue(guidedBandValue(node.Objective.ChildrenMin, guided))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 939, Col: 104}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 937, Col: 104}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var71)
 		if templ_7745c5c3_Err != nil {
@@ -1971,7 +1971,7 @@ func objectiveBandColumn(node *ObjectiveTreeNode, guided bool) templ.Component {
 		var templ_7745c5c3_Var72 string
 		templ_7745c5c3_Var72, templ_7745c5c3_Err = templ.ResolveAttributeValue(guidedBandValue(node.Objective.ChildrenMax, guided))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 940, Col: 104}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 938, Col: 104}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var72)
 		if templ_7745c5c3_Err != nil {
@@ -2014,7 +2014,7 @@ func objectiveBandColumn(node *ObjectiveTreeNode, guided bool) templ.Component {
 		var templ_7745c5c3_Var75 string
 		templ_7745c5c3_Var75, templ_7745c5c3_Err = templ.JoinStringErrs(bandThenLead(count))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 948, Col: 69}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 946, Col: 69}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var75))
 		if templ_7745c5c3_Err != nil {
@@ -2027,7 +2027,7 @@ func objectiveBandColumn(node *ObjectiveTreeNode, guided bool) templ.Component {
 		var templ_7745c5c3_Var76 string
 		templ_7745c5c3_Var76, templ_7745c5c3_Err = templ.ResolveAttributeValue("band-then-" + node.Objective.Slug)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 953, Col: 47}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 951, Col: 47}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var76)
 		if templ_7745c5c3_Err != nil {
@@ -2050,7 +2050,7 @@ func objectiveBandColumn(node *ObjectiveTreeNode, guided bool) templ.Component {
 		var templ_7745c5c3_Var77 string
 		templ_7745c5c3_Var77, templ_7745c5c3_Err = templ.JoinStringErrs(bandRestWords(n - count))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 958, Col: 87}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 956, Col: 87}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var77))
 		if templ_7745c5c3_Err != nil {
@@ -2063,7 +2063,7 @@ func objectiveBandColumn(node *ObjectiveTreeNode, guided bool) templ.Component {
 		var templ_7745c5c3_Var78 string
 		templ_7745c5c3_Var78, templ_7745c5c3_Err = templ.ResolveAttributeValue("band-then-" + node.Objective.Slug)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 964, Col: 47}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 962, Col: 47}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var78)
 		if templ_7745c5c3_Err != nil {
@@ -2130,7 +2130,7 @@ func objectiveBandColumn(node *ObjectiveTreeNode, guided bool) templ.Component {
 		var templ_7745c5c3_Var83 string
 		templ_7745c5c3_Var83, templ_7745c5c3_Err = templ.ResolveAttributeValue(node.Objective.FinishLabel)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 982, Col: 40}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 980, Col: 40}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var83)
 		if templ_7745c5c3_Err != nil {
@@ -2205,7 +2205,7 @@ func bandStepper(kind, value string, atLeast, atMost bool) templ.Component {
 		var templ_7745c5c3_Var87 string
 		templ_7745c5c3_Var87, templ_7745c5c3_Err = templ.ResolveAttributeValue(kind)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1006, Col: 19}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1004, Col: 19}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var87)
 		if templ_7745c5c3_Err != nil {
@@ -2218,7 +2218,7 @@ func bandStepper(kind, value string, atLeast, atMost bool) templ.Component {
 		var templ_7745c5c3_Var88 string
 		templ_7745c5c3_Var88, templ_7745c5c3_Err = templ.ResolveAttributeValue(kind + "-fewer")
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1008, Col: 31}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1006, Col: 31}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var88)
 		if templ_7745c5c3_Err != nil {
@@ -2231,7 +2231,7 @@ func bandStepper(kind, value string, atLeast, atMost bool) templ.Component {
 		var templ_7745c5c3_Var89 string
 		templ_7745c5c3_Var89, templ_7745c5c3_Err = templ.ResolveAttributeValue(bandStepLabel(kind, -1))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1009, Col: 39}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1007, Col: 39}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var89)
 		if templ_7745c5c3_Err != nil {
@@ -2262,7 +2262,7 @@ func bandStepper(kind, value string, atLeast, atMost bool) templ.Component {
 		var templ_7745c5c3_Var90 string
 		templ_7745c5c3_Var90, templ_7745c5c3_Err = templ.ResolveAttributeValue(kind)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1014, Col: 53}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1012, Col: 53}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var90)
 		if templ_7745c5c3_Err != nil {
@@ -2275,7 +2275,7 @@ func bandStepper(kind, value string, atLeast, atMost bool) templ.Component {
 		var templ_7745c5c3_Var91 string
 		templ_7745c5c3_Var91, templ_7745c5c3_Err = templ.JoinStringErrs(value)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1014, Col: 82}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1012, Col: 82}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var91))
 		if templ_7745c5c3_Err != nil {
@@ -2288,7 +2288,7 @@ func bandStepper(kind, value string, atLeast, atMost bool) templ.Component {
 		var templ_7745c5c3_Var92 string
 		templ_7745c5c3_Var92, templ_7745c5c3_Err = templ.ResolveAttributeValue(kind)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1018, Col: 19}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1016, Col: 19}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var92)
 		if templ_7745c5c3_Err != nil {
@@ -2301,7 +2301,7 @@ func bandStepper(kind, value string, atLeast, atMost bool) templ.Component {
 		var templ_7745c5c3_Var93 string
 		templ_7745c5c3_Var93, templ_7745c5c3_Err = templ.ResolveAttributeValue(kind + "-more")
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1020, Col: 30}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1018, Col: 30}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var93)
 		if templ_7745c5c3_Err != nil {
@@ -2314,7 +2314,7 @@ func bandStepper(kind, value string, atLeast, atMost bool) templ.Component {
 		var templ_7745c5c3_Var94 string
 		templ_7745c5c3_Var94, templ_7745c5c3_Err = templ.ResolveAttributeValue(bandStepLabel(kind, 1))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1021, Col: 38}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1019, Col: 38}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var94)
 		if templ_7745c5c3_Err != nil {
@@ -2475,7 +2475,7 @@ func objectiveRailMark(node *ObjectiveTreeNode) templ.Component {
 		var templ_7745c5c3_Var96 string
 		templ_7745c5c3_Var96, templ_7745c5c3_Err = templ.ResolveAttributeValue(string(node.Mark))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1131, Col: 59}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1129, Col: 59}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var96)
 		if templ_7745c5c3_Err != nil {
@@ -2489,7 +2489,7 @@ func objectiveRailMark(node *ObjectiveTreeNode) templ.Component {
 			var templ_7745c5c3_Var97 string
 			templ_7745c5c3_Var97, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprint(node.Step))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1133, Col: 26}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1131, Col: 26}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var97))
 			if templ_7745c5c3_Err != nil {
@@ -2533,7 +2533,7 @@ func objectiveDraftTag(node *ObjectiveTreeNode) templ.Component {
 		}
 		ctx = templ.ClearChildren(ctx)
 		if node.Draft {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 164, "<span class=\"badge badge-xs shrink-0 objective-draft-tag\">Draft</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 164, "<span class=\"badge badge-xs shrink-0 objective-draft-tag\">Hidden</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2614,7 +2614,7 @@ func objectivePointsBadge(points int, enablePoints bool) templ.Component {
 			var templ_7745c5c3_Var101 string
 			templ_7745c5c3_Var101, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d pts", points))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1162, Col: 83}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1160, Col: 83}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var101))
 			if templ_7745c5c3_Err != nil {
@@ -2673,7 +2673,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var104 templ.SafeURL
 			templ_7745c5c3_Var104, templ_7745c5c3_Err = templ.JoinURLErrs(templ.URL("/admin/objective/" + node.Objective.Slug))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1176, Col: 66}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1174, Col: 66}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var104))
 			if templ_7745c5c3_Err != nil {
@@ -2699,7 +2699,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var106 string
 			templ_7745c5c3_Var106, templ_7745c5c3_Err = templ.JoinStringErrs(objectiveTitleOrBlank(node.Objective.Title))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1177, Col: 50}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1175, Col: 50}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var106))
 			if templ_7745c5c3_Err != nil {
@@ -2712,7 +2712,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var107 string
 			templ_7745c5c3_Var107, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("nested %d levels deep, past what this view draws", depth))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1180, Col: 77}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1178, Col: 77}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var107))
 			if templ_7745c5c3_Err != nil {
@@ -2730,7 +2730,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var108 string
 			templ_7745c5c3_Var108, templ_7745c5c3_Err = templ.ResolveAttributeValue(node.Objective.ID)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1187, Col: 40}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1185, Col: 40}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var108)
 			if templ_7745c5c3_Err != nil {
@@ -2743,7 +2743,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var109 string
 			templ_7745c5c3_Var109, templ_7745c5c3_Err = templ.ResolveAttributeValue(node.Objective.Slug)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1188, Col: 44}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1186, Col: 44}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var109)
 			if templ_7745c5c3_Err != nil {
@@ -2756,7 +2756,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var110 string
 			templ_7745c5c3_Var110, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(node.PublishedChildren))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1189, Col: 56}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1187, Col: 56}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var110)
 			if templ_7745c5c3_Err != nil {
@@ -2769,7 +2769,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var111 string
 			templ_7745c5c3_Var111, templ_7745c5c3_Err = templ.ResolveAttributeValue(string(node.Mark))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1190, Col: 32}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1188, Col: 32}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var111)
 			if templ_7745c5c3_Err != nil {
@@ -2782,7 +2782,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var112 string
 			templ_7745c5c3_Var112, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(node.Objective.Secret))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1191, Col: 50}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1189, Col: 50}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var112)
 			if templ_7745c5c3_Err != nil {
@@ -2825,7 +2825,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var115 string
 			templ_7745c5c3_Var115, templ_7745c5c3_Err = templ.ResolveAttributeValue(string(node.Objective.Routing))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1201, Col: 49}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1199, Col: 49}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var115)
 			if templ_7745c5c3_Err != nil {
@@ -2855,7 +2855,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var117 templ.SafeURL
 			templ_7745c5c3_Var117, templ_7745c5c3_Err = templ.JoinURLErrs(templ.URL("/admin/objective/" + node.Objective.Slug))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1210, Col: 68}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1208, Col: 68}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var117))
 			if templ_7745c5c3_Err != nil {
@@ -2881,7 +2881,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var119 string
 			templ_7745c5c3_Var119, templ_7745c5c3_Err = templ.JoinStringErrs(objectiveTitleOrBlank(node.Objective.Title))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1211, Col: 52}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1209, Col: 52}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var119))
 			if templ_7745c5c3_Err != nil {
@@ -2938,7 +2938,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var120 string
 			templ_7745c5c3_Var120, templ_7745c5c3_Err = templ.ResolveAttributeValue(node.Objective.ID)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1227, Col: 100}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1225, Col: 100}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var120)
 			if templ_7745c5c3_Err != nil {
@@ -2974,7 +2974,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var121 string
 			templ_7745c5c3_Var121, templ_7745c5c3_Err = templ.ResolveAttributeValue(node.Objective.ID)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1240, Col: 40}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1238, Col: 40}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var121)
 			if templ_7745c5c3_Err != nil {
@@ -2987,7 +2987,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var122 string
 			templ_7745c5c3_Var122, templ_7745c5c3_Err = templ.ResolveAttributeValue(node.Objective.Title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1241, Col: 42}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1239, Col: 42}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var122)
 			if templ_7745c5c3_Err != nil {
@@ -3000,7 +3000,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var123 string
 			templ_7745c5c3_Var123, templ_7745c5c3_Err = templ.ResolveAttributeValue(string(node.Mark))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1242, Col: 32}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1240, Col: 32}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var123)
 			if templ_7745c5c3_Err != nil {
@@ -3013,7 +3013,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var124 string
 			templ_7745c5c3_Var124, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(node.Objective.Secret))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1243, Col: 50}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1241, Col: 50}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var124)
 			if templ_7745c5c3_Err != nil {
@@ -3069,7 +3069,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var128 templ.SafeURL
 			templ_7745c5c3_Var128, templ_7745c5c3_Err = templ.JoinURLErrs(templ.URL("/admin/objective/" + node.Objective.Slug))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1250, Col: 66}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1248, Col: 66}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var128))
 			if templ_7745c5c3_Err != nil {
@@ -3095,7 +3095,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var130 string
 			templ_7745c5c3_Var130, templ_7745c5c3_Err = templ.JoinStringErrs(objectiveTitleOrBlank(node.Objective.Title))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1251, Col: 50}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1249, Col: 50}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var130))
 			if templ_7745c5c3_Err != nil {
@@ -3144,7 +3144,7 @@ func objectiveNode(node *ObjectiveTreeNode, enablePoints bool, depth int) templ.
 			var templ_7745c5c3_Var131 string
 			templ_7745c5c3_Var131, templ_7745c5c3_Err = templ.ResolveAttributeValue(node.Objective.ID)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1262, Col: 68}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/objective_tree.templ`, Line: 1260, Col: 68}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var131)
 			if templ_7745c5c3_Err != nil {
@@ -3187,7 +3187,7 @@ func objectiveSortableScript() templ.Component {
 			templ_7745c5c3_Var132 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 211, "<script>\n\t// postObjectiveUpdate posts, then always re-fetches the tree: a refused\n\t// move must show as it landed, and htmx.ajax (not fetch) is what\n\t// delivers the response's out-of-band toast.\n\t//\n\t// One request: the page render already computes lint.\n\tfunction postObjectiveUpdate(url, values) {\n\t\treturn htmx.ajax('POST', url, { values: values, swap: 'none' }).finally(function() {\n\t\t\thtmx.ajax('GET', '/admin/quest', {\n\t\t\t\tselect: '#quest-builder',\n\t\t\t\ttarget: '#quest-builder',\n\t\t\t\tswap: 'outerHTML',\n\t\t\t}).finally(initObjectiveTree);\n\t\t});\n\t}\n\n\tfunction bandSummaryText(n, minRaw, maxRaw) {\n\t\tvar minV = minRaw === '' ? null : parseInt(minRaw, 10);\n\t\tvar maxV = maxRaw === '' ? null : parseInt(maxRaw, 10);\n\t\tif (minV === null && maxV === null) return 'Complete all';\n\t\tvar lo = minV === null ? 0 : minV;\n\t\tvar hi = Math.min(maxV === null ? n : maxV, n);\n\t\tlo = Math.min(lo, hi);\n\t\tif (lo >= hi) return hi === n ? 'Complete all' : ('Complete ' + hi + ' of ' + n);\n\t\tif (lo === 0 && hi === n) return 'Complete any';\n\t\tif (lo === 0) return 'Complete up to ' + hi;\n\t\tif (hi === n) return 'Complete ' + lo + '+';\n\t\treturn 'Complete ' + lo + '–' + hi;\n\t}\n\n\t// bandState mirrors bandChoice: the two bounds read as the menu's questions.\n\tfunction bandState(n, minRaw, maxRaw) {\n\t\tvar range = bandRangeOf(n, minRaw, maxRaw);\n\t\tif (range[0] >= range[1]) return { count: Math.min(range[1], n), carry: false, cap: null };\n\t\treturn { count: range[0], carry: true, cap: range[1] < n ? range[1] : null };\n\t}\n\n\t// bandFieldsOf writes the menu's answers back as the two bounds the server\n\t// reads. Every one required is the blank band, so it keeps meaning all when\n\t// another child is added; with none required, only the players can finish\n\t// the section, so it carries on whatever was picked.\n\tfunction bandFieldsOf(n, state) {\n\t\tvar count = Math.max(0, Math.min(n, state.count));\n\t\tif (count >= n) return ['', ''];\n\t\tif (!state.carry && count > 0) return [String(count), String(count)];\n\t\tvar cap = state.cap && state.cap > count && state.cap < n ? state.cap : null;\n\t\treturn [String(count), cap ? String(cap) : ''];\n\t}\n\n\t// bandCountWords, bandThenLead, bandRestWords and bandCapWords mirror\n\t// their Go namesakes.\n\tfunction bandCountWords(n, count) {\n\t\tif (count >= n) return n <= 1 ? 'all' : 'all ' + n;\n\t\tif (count === 0) return 'none';\n\t\treturn count + ' of ' + n;\n\t}\n\n\tfunction bandThenLead(count) {\n\t\treturn 'Once they have completed ' + count + ',';\n\t}\n\n\tfunction bandCapWords(n, cap) {\n\t\treturn cap ? String(cap) : 'all ' + n;\n\t}\n\n\tfunction bandRestWords(rest) {\n\t\treturn rest === 1 ? 'the other one closes' : 'the other ' + rest + ' close';\n\t}\n\n\t// bandSentence is the whole band in one sentence, for the menu and for the\n\t// pips' tooltip: what players have to do, and how the section ends.\n\tfunction bandSentence(n, state, label) {\n\t\tvar finish = '“' + (label || 'Finish') + '”';\n\t\tif (state.count >= n) {\n\t\t\treturn n === 1 ? 'Players complete it, and the section finishes.'\n\t\t\t\t: 'Players complete all ' + n + ', and the section finishes with the last.';\n\t\t}\n\t\tif (!state.carry) {\n\t\t\treturn 'Players complete ' + state.count + ' of ' + n + '. The section then finishes, and ' +\n\t\t\t\tbandRestWords(n - state.count) + '.';\n\t\t}\n\t\tvar end = state.cap ? 'It finishes on its own after ' + state.cap + '.'\n\t\t\t: 'It finishes on its own once all ' + n + ' are done.';\n\t\tif (state.count === 0) return 'Nothing is required: players see ' + finish + ' from the start. ' + end;\n\t\treturn 'Players complete at least ' + state.count + ', then see ' + finish + ' and can keep going. ' + end;\n\t}\n\n\t// finishLabelOf is the label the finish button will show, as typed so far.\n\tfunction finishLabelOf(rule) {\n\t\tvar input = rule && rule.querySelector('.settings-finish-label-input');\n\t\treturn input ? input.value.trim() : '';\n\t}\n\n\t// syncBandMenu redraws the band's column from the hidden bounds and returns\n\t// the state it drew. Under guided routing the count is locked at all, and\n\t// the sum says why. Buttons stay disabled while the quest is locked,\n\t// whatever the band would allow.\n\tfunction syncBandMenu(rule, n) {\n\t\tvar min = rule.querySelector('.settings-min');\n\t\tvar max = rule.querySelector('.settings-max');\n\t\tvar fields = rule.querySelector('.settings-band-fields');\n\t\tif (!min || !max || !fields) return null;\n\t\tvar trigger = rule.querySelector('.settings-routing-trigger');\n\t\tvar guided = trigger && trigger.dataset.routing === 'ordered';\n\t\tvar locked = document.body.dataset.questLocked === 'true';\n\t\tvar state = bandState(n, min.value, max.value);\n\t\tvar all = state.count >= n;\n\t\tvar capAt = state.cap || n;\n\t\tvar step = function(kind, dir) {\n\t\t\treturn fields.querySelector('.band-step[data-kind=\"' + kind + '\"][data-step=\"' + dir + '\"]');\n\t\t};\n\t\tfields.querySelector('.band-value[data-kind=\"need\"]').textContent = bandCountWords(n, state.count);\n\t\tstep('need', -1).disabled = locked || guided || state.count <= 0;\n\t\tstep('need', 1).disabled = locked || guided || all;\n\t\tfields.querySelector('.band-then').classList.toggle('hidden', all || state.count === 0);\n\t\tfields.querySelector('.band-then-lead').textContent = bandThenLead(state.count);\n\t\tfields.querySelector('.band-rest').textContent = bandRestWords(n - state.count);\n\t\tfields.querySelector('.band-then input[value=\"closes\"]').checked = !state.carry;\n\t\tfields.querySelector('.band-then input[value=\"carry\"]').checked = state.carry;\n\t\tvar carry = fields.querySelector('.band-carry');\n\t\tcarry.classList.toggle('hidden', all || !state.carry);\n\t\tcarry.classList.toggle('pl-7', state.count > 0);\n\t\tfields.querySelector('.band-carry-lead').classList.toggle('hidden', state.count > 0);\n\t\tfields.querySelector('.band-cap-row').classList.toggle('hidden', state.count >= n - 1);\n\t\tfields.querySelector('.band-value[data-kind=\"cap\"]').textContent = bandCapWords(n, state.cap);\n\t\tstep('cap', -1).disabled = locked || capAt <= state.count + 1;\n\t\tstep('cap', 1).disabled = locked || !state.cap;\n\t\tfields.querySelector('.settings-band-explainer').textContent = guided\n\t\t\t? 'A guided path takes every step, in order, and the section finishes with the last.'\n\t\t\t: bandSentence(n, state, finishLabelOf(rule));\n\t\tsyncPassThrough(rule, n, state, locked);\n\t\treturn state;\n\t}\n\n\t// syncPassThrough is passThroughBlocked for a band being edited: a section\n\t// that needs a finish button can't pass through, so the switch is off\n\t// limits until the band finishes on its own. One already on stays usable.\n\tfunction syncPassThrough(rule, n, state, locked) {\n\t\tvar toggle = rule.querySelector('.objective-passthrough-toggle');\n\t\tif (!toggle) return;\n\t\tvar ranged = n > 0 && state.count < n && (state.carry || state.count === 0);\n\t\tvar blocked = ranged && toggle.dataset.passThrough !== 'true';\n\t\ttoggle.disabled = locked || blocked;\n\t\ttoggle.closest('.objective-passthrough-row').classList.toggle('passthrough-blocked', blocked);\n\t}\n\n\t// editBand applies one answer to the band's questions, redraws at once, and\n\t// saves once the edits stop.\n\tfunction editBand(rule, change) {\n\t\tvar scope = settingsScope(rule);\n\t\tvar min = rule.querySelector('.settings-min');\n\t\tvar max = rule.querySelector('.settings-max');\n\t\tif (!scope || !min || !max) return;\n\t\tvar n = parseInt(scope.dataset.childCount, 10) || 0;\n\t\tvar state = bandState(n, min.value, max.value);\n\t\tchange(state, n);\n\t\tvar next = bandFieldsOf(n, state);\n\t\tif (next[0] === min.value && next[1] === max.value) {\n\t\t\tsyncSettings(scope);\n\t\t\treturn;\n\t\t}\n\t\tmin.value = next[0];\n\t\tmax.value = next[1];\n\t\tsyncSettings(scope);\n\t\tscheduleSettings(scope);\n\t}\n\n\t// scheduleSettings saves a burst of edits as one post: each click redraws at\n\t// once, and the save waits until the clicking stops, so a run of presses on\n\t// the stepper is not a run of refreshes racing each other.\n\tfunction scheduleSettings(scope) {\n\t\tvar timers = window.__settingsTimers || (window.__settingsTimers = {});\n\t\tvar slug = scope.dataset.objectiveSlug;\n\t\tclearTimeout(timers[slug]);\n\t\ttimers[slug] = setTimeout(function() {\n\t\t\tdelete timers[slug];\n\t\t\tsubmitSettings(scope);\n\t\t}, 400);\n\t}\n\n\t// settingsScope finds the nearest element carrying the objective's\n\t// slug/child-count; not restricted to li, since root's picker sits in a\n\t// plain div.\n\tfunction settingsScope(el) {\n\t\treturn el.closest('[data-objective-slug]');\n\t}\n\n\t// bandRangeOf mirrors bandRange: both blank is every one, not \"from none\".\n\tfunction bandRangeOf(n, minRaw, maxRaw) {\n\t\tif (minRaw === '' && maxRaw === '') return [n, n];\n\t\treturn [minRaw === '' ? 0 : parseInt(minRaw, 10), maxRaw === '' ? n : parseInt(maxRaw, 10)];\n\t}\n\n\t// paintPips mirrors pipState.\n\tfunction paintPips(pips, lo, hi) {\n\t\tpips.querySelectorAll('.band-pip').forEach(function(pip) {\n\t\t\tvar k = parseInt(pip.dataset.pip, 10);\n\t\t\tpip.dataset.state = k <= lo ? 'required' : (k <= hi ? 'optional' : 'closed');\n\t\t});\n\t}\n\n\t// syncSettings keeps the picker's summary and the randomised-window field\n\t// honest after any edit, without a round trip.\n\tfunction syncSettings(scope) {\n\t\tvar n = parseInt(scope.dataset.childCount, 10) || 0;\n\t\tvar min = scope.querySelector('.settings-min');\n\t\tvar max = scope.querySelector('.settings-max');\n\t\t// The scope's own rule only: a section's scope also holds every rule\n\t\t// nested inside it.\n\t\tvar rule = scope.querySelector('.settings-rule');\n\t\tif (min && max) {\n\t\t\tvar band = bandRangeOf(n, min.value, max.value);\n\t\t\tvar state = (rule && syncBandMenu(rule, n)) || bandState(n, min.value, max.value);\n\t\t\tvar summary = scope.querySelector('.settings-band-summary');\n\t\t\tif (summary) summary.textContent = bandSummaryText(n, min.value, max.value);\n\t\t\tvar glance = scope.querySelector('.band-glance');\n\t\t\tif (glance) glance.dataset.tip = bandSentence(n, state, finishLabelOf(rule));\n\t\t\tvar pips = scope.querySelector('.band-pips');\n\t\t\tif (pips) paintPips(pips, band[0], band[1]);\n\t\t\tvar chip = scope.querySelector('.band-finish-chip');\n\t\t\tif (chip) {\n\t\t\t\tchip.classList.toggle('hidden', !(band[0] < band[1]));\n\t\t\t\tchip.textContent = finishLabelOf(rule) || 'Finish';\n\t\t\t}\n\t\t}\n\t\tvar routingTrigger = scope.querySelector('.settings-routing-trigger');\n\t\tif (!routingTrigger) return;\n\t\tvar routing = routingTrigger.dataset.routing;\n\t\tif (rule) {\n\t\t\trule.querySelectorAll('.settings-routing-option').forEach(function(option) {\n\t\t\t\tif (option.dataset.value === routing) option.setAttribute('aria-current', 'true');\n\t\t\t\telse option.removeAttribute('aria-current');\n\t\t\t});\n\t\t}\n\t\tvar maxNextField = scope.querySelector('.settings-maxnext');\n\t\tif (maxNextField) {\n\t\t\tmaxNextField.classList.toggle('hidden', routing !== 'randomised');\n\t\t}\n\t\t// Guided play fixes order and count, so the pill has no band to show.\n\t\tif (rule) {\n\t\t\tvar bandPicker = rule.querySelector('.settings-band-picker');\n\t\t\tif (bandPicker) bandPicker.classList.toggle('hidden', routing === 'ordered');\n\t\t}\n\t\t// The card (or the quest's settings group) carries the hue, never the\n\t\t// row: a row's rail answers to its parent's routing.\n\t\tvar hueTarget = scope.querySelector('.objective-group') || scope;\n\t\tif (hueTarget.dataset.routing !== undefined) hueTarget.dataset.routing = routing;\n\t\t// The quest's plane is framed in its top level's hue, but sits outside\n\t\t// the header that scopes the quest's settings.\n\t\tvar plane = scope.id === 'quest-root-settings' && scope.closest('.quest-plane');\n\t\tif (plane) plane.dataset.routing = routing;\n\t\trepaintRoutingTrigger(scope, routing);\n\t}\n\n\t// labelRandomisedOption updates the option, not the trigger, so the window\n\t// wording lives in one place and the trigger copies it. Skipped unless\n\t// randomised: otherwise the option advertises the default window, not what\n\t// the field holds.\n\tfunction labelRandomisedOption(scope, routing) {\n\t\tif (routing !== 'randomised') return;\n\t\tvar label = scope.querySelector('.settings-routing-option[data-value=\"randomised\"] .settings-routing-option-label');\n\t\tvar windowInput = scope.querySelector('.settings-maxnext-input');\n\t\tif (!label || !windowInput) return;\n\t\tvar n = parseInt(windowInput.value, 10);\n\t\tlabel.textContent = n > 0 ? 'Random ' + n : 'Random order';\n\t}\n\n\t// repaintRoutingTrigger shows a pick at once rather than when the refresh\n\t// lands. Copying from the matching option avoids a second list of\n\t// strategies in the script.\n\tfunction repaintRoutingTrigger(scope, routing) {\n\t\tlabelRandomisedOption(scope, routing);\n\t\tvar option = scope.querySelector('.settings-routing-option[data-value=\"' + routing + '\"]');\n\t\tvar label = scope.querySelector('.settings-routing-label');\n\t\tif (!option || !label) return;\n\t\tvar wanted = option.querySelector('.settings-routing-option-label');\n\t\tif (!wanted || label.textContent === wanted.textContent) return;\n\t\tlabel.textContent = wanted.textContent;\n\t\tvar from = option.querySelector('svg');\n\t\tvar to = scope.querySelector('.settings-routing-icon');\n\t\tif (!from || !to) return;\n\t\t// The trigger's class list carries the size difference.\n\t\tvar replacement = from.cloneNode(true);\n\t\treplacement.setAttribute('class', to.getAttribute('class'));\n\t\tto.replaceWith(replacement);\n\t}\n\n\t// currentSettingsValues reads routing from its trigger's data attribute\n\t// rather than a <select>.\n\t//\n\t// A control this scope lacks contributes no key: the server reads a\n\t// present key as \"on screen\", so a blank would wipe the setting.\n\t//\n\t// A hidden control still counts, so the band survives a switch to guided\n\t// routing and back.\n\tfunction currentSettingsValues(scope) {\n\t\tvar values = {};\n\t\tvar routingTrigger = scope.querySelector('.settings-routing-trigger');\n\t\tvar maxNextInput = scope.querySelector('.settings-maxnext-input');\n\t\tvar minInput = scope.querySelector('.settings-min');\n\t\tvar maxInput = scope.querySelector('.settings-max');\n\t\tif (routingTrigger) values.routing = routingTrigger.dataset.routing;\n\t\tif (maxNextInput) values.max_next = maxNextInput.value;\n\t\t// Both bounds or neither: the band is one setting, and half of it is\n\t\t// not a state the server can act on.\n\t\tif (minInput && maxInput) {\n\t\t\tvalues.children_min = minInput.value;\n\t\t\tvalues.children_max = maxInput.value;\n\t\t}\n\t\tvar finishLabel = scope.querySelector('.settings-finish-label-input');\n\t\tif (finishLabel) values.finish_label = finishLabel.value;\n\t\treturn values;\n\t}\n\n\t// submitSettings posts every field together; overrides lets a click pass\n\t// its value before it's written to the DOM.\n\tfunction submitSettings(scope, overrides) {\n\t\tvar values = currentSettingsValues(scope);\n\t\tif (overrides) {\n\t\t\tfor (var key in overrides) values[key] = overrides[key];\n\t\t}\n\t\trememberOpenRule(scope.querySelector('details.settings-rule'));\n\t\tpostObjectiveUpdate('/admin/objective/' + scope.dataset.objectiveSlug + '/settings', values);\n\t}\n\n\t// rememberOpenRule notes which menu was open, and which control in it had\n\t// focus, so the refresh after a save can put both back. The menu is a live\n\t// panel: closing it on every change made each edit a reopen.\n\tfunction rememberOpenRule(details) {\n\t\tif (!details || !details.open) return;\n\t\tvar scope = settingsScope(details);\n\t\tvar active = document.activeElement;\n\t\twindow.__reopenRule = {\n\t\t\tslug: scope.dataset.objectiveSlug,\n\t\t\tfocus: active && details.contains(active) ? active.dataset.focus : null,\n\t\t};\n\t}\n\n\t// reopenRule puts back the menu rememberOpenRule noted, once the refresh has\n\t// replaced it, the quest's own included.\n\tfunction reopenRule() {\n\t\tvar want = window.__reopenRule;\n\t\tif (!want) return;\n\t\twindow.__reopenRule = null;\n\t\tvar scope = document.querySelector('[data-objective-slug=\"' + want.slug + '\"]');\n\t\tvar details = scope && scope.querySelector('details.settings-rule');\n\t\tif (!details) return;\n\t\tdetails.open = true;\n\t\tvar target = want.focus && details.querySelector('[data-focus=\"' + want.focus + '\"]');\n\t\tif (target && !target.disabled) target.focus();\n\t}\n\n\t// normalizeSearchText strips diacritics so accented and unaccented\n\t// spellings both match.\n\tfunction normalizeSearchText(str) {\n\t\treturn str.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n\t}\n\n\t// applyObjectiveSearch hides non-matching leaves only: hiding a section\n\t// could bury a matching leaf nested inside it.\n\tfunction applyObjectiveSearch() {\n\t\tvar input = document.getElementById('search-objectives');\n\t\tif (!input) return;\n\t\tvar term = normalizeSearchText(input.value);\n\t\tdocument.querySelectorAll('#objective-tree .objective-searchable').forEach(function(row) {\n\t\t\tvar text = normalizeSearchText(row.dataset.searchText || '');\n\t\t\trow.classList.toggle('hidden', term !== '' && text.indexOf(term) === -1);\n\t\t});\n\t\tvar clearBtn = document.getElementById('clear-search-objectives');\n\t\tif (clearBtn) clearBtn.classList.toggle('invisible', input.value.length === 0);\n\t}\n\n\t// varTargets is what a pointer or click inside a pill points at: one name,\n\t// one group's names through its icon, or every name in the pill.\n\tfunction varTargets(el) {\n\t\tvar pill = el && el.closest ? el.closest('#objective-tree .objective-vars') : null;\n\t\tif (!pill) return null;\n\t\tvar scope = el.closest('.var-chip') || el.closest('.var-group') || pill;\n\t\tvar chips = scope.matches('.var-chip') ? [scope] : Array.prototype.slice.call(scope.querySelectorAll('.var-chip'));\n\t\treturn { pill: pill, scope: scope, chips: chips, key: chips.map(function(c) { return c.dataset.role + ':' + c.dataset.var; }).join(' ') };\n\t}\n\n\t// showVarLinks lights the pills holding the other end of each name: who\n\t// sets what this waits for, and what waits for what this sets. Everything\n\t// else fades, so the links read without reading every pill.\n\tfunction showVarLinks(targets) {\n\t\tvar tree = document.getElementById('objective-tree');\n\t\tif (!tree) return;\n\t\ttree.querySelectorAll('.var-source, .var-related, .var-chip-match').forEach(function(el) {\n\t\t\tel.classList.remove('var-source', 'var-related', 'var-chip-match');\n\t\t});\n\t\ttree.classList.toggle('var-linking', !!targets);\n\t\tif (!targets) return;\n\t\ttargets.pill.classList.add('var-source');\n\t\ttargets.chips.forEach(function(chip) {\n\t\t\tchip.classList.add('var-chip-match');\n\t\t\tvar other = chip.dataset.role === 'sets' ? 'waits' : 'sets';\n\t\t\ttree.querySelectorAll('.var-chip[data-role=\"' + other + '\"]').forEach(function(match) {\n\t\t\t\tif (match.dataset.var !== chip.dataset.var) return;\n\t\t\t\tmatch.classList.add('var-chip-match');\n\t\t\t\tmatch.closest('.objective-vars').classList.add('var-related');\n\t\t\t});\n\t\t});\n\t}\n\n\t// A click pins a selection, so it stays while the pointer goes to look at\n\t// the pills it lit. A hover shows over it, and leaving puts it back.\n\tfunction trackVarHover(evt) {\n\t\tif (window.__varPinned && !window.__varPinned.scope.isConnected) window.__varPinned = null;\n\t\tvar targets = varTargets(evt.target) || window.__varPinned || null;\n\t\tvar key = targets ? targets.key + (targets === window.__varPinned ? '#pin' : '') : '';\n\t\tif (key === window.__varShown) return;\n\t\twindow.__varShown = key;\n\t\tshowVarLinks(targets);\n\t}\n\n\tfunction pinVarLinks(evt) {\n\t\tvar targets = varTargets(evt.target);\n\t\tvar pinned = window.__varPinned;\n\t\tif (pinned) pinned.scope.classList.remove('var-pinned');\n\t\tvar same = targets && pinned && targets.scope === pinned.scope;\n\t\twindow.__varPinned = targets && !same ? targets : null;\n\t\tif (window.__varPinned) window.__varPinned.scope.classList.add('var-pinned');\n\t\twindow.__varShown = null;\n\t\tshowVarLinks(window.__varPinned || targets);\n\t}\n\n\t// The shuffle shows that a randomised window is a sample, not a fixed set.\n\t// Only the marker's data-mark moves; the row's stays as stored.\n\tvar RAIL_SHUFFLE_MIN_MS = 3000;\n\tvar RAIL_SHUFFLE_MAX_MS = 6000;\n\n\t// railWindows returns lists with both a window and a pool, the only ones\n\t// with anything to swap. Direct children only, so a nested randomised group\n\t// is not shuffled by its ancestor too.\n\tfunction railWindows() {\n\t\tvar lists = [];\n\t\tdocument.querySelectorAll('#objective-tree .objective-children').forEach(function(list) {\n\t\t\tvar windows = [];\n\t\t\tvar pool = [];\n\t\t\tlist.querySelectorAll(':scope > li > .objective-mark').forEach(function(mark) {\n\t\t\t\tif (mark.dataset.mark === 'window') windows.push(mark);\n\t\t\t\telse if (mark.dataset.mark === 'pool') pool.push(mark);\n\t\t\t});\n\t\t\tif (windows.length && pool.length) lists.push({ windows: windows, pool: pool });\n\t\t});\n\t\treturn lists;\n\t}\n\n\tfunction pickOne(items) {\n\t\treturn items[Math.floor(Math.random() * items.length)];\n\t}\n\n\tfunction shuffleRailWindows() {\n\t\t// Read fresh: a refresh replaces every row, detaching held nodes.\n\t\trailWindows().forEach(function(list) {\n\t\t\tvar leaving = pickOne(list.windows);\n\t\t\tvar entering = pickOne(list.pool);\n\t\t\tleaving.dataset.mark = 'pool';\n\t\t\tentering.dataset.mark = 'window';\n\t\t});\n\t}\n\n\tfunction scheduleRailShuffle() {\n\t\tclearTimeout(window.__railShuffle);\n\t\tif (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;\n\t\tvar wait = RAIL_SHUFFLE_MIN_MS + Math.random() * (RAIL_SHUFFLE_MAX_MS - RAIL_SHUFFLE_MIN_MS);\n\t\twindow.__railShuffle = setTimeout(function() {\n\t\t\t// A boosted navigation keeps this page's timers running, so the\n\t\t\t// shuffle ends once the tree is gone. Coming back starts a new one.\n\t\t\tif (!document.getElementById('objective-tree')) return;\n\t\t\t// Hidden tabs still fire timers; animating them is wasted work.\n\t\t\tif (!document.hidden) shuffleRailWindows();\n\t\t\tscheduleRailShuffle();\n\t\t}, wait);\n\t}\n\n\t// Own auto-scroll at the edges: native drags scroll differently per browser.\n\t// Declared on every run, not inside the bind-once block below, because\n\t// initObjectiveTree calls them on each run; the frame lives on window so a\n\t// re-run can still stop one an earlier run started.\n\tvar SCROLL_EDGE = 110;\n\tvar SCROLL_MAX = 26;\n\tfunction dragScrollTick() {\n\t\tvar tree = document.getElementById('objective-tree');\n\t\tif (!tree || !tree.classList.contains('tree-dragging')) { window.__dragScrollFrame = 0; return; }\n\t\tvar y = window.__dragPointerY;\n\t\tif (typeof y === 'number') {\n\t\t\tvar height = window.innerHeight;\n\t\t\tvar step = 0;\n\t\t\tif (y < SCROLL_EDGE) step = -SCROLL_MAX * (1 - Math.max(y, 0) / SCROLL_EDGE);\n\t\t\telse if (y > height - SCROLL_EDGE) step = SCROLL_MAX * (1 - Math.max(height - y, 0) / SCROLL_EDGE);\n\t\t\tif (step) window.scrollBy(0, step);\n\t\t}\n\t\twindow.__dragScrollFrame = requestAnimationFrame(dragScrollTick);\n\t}\n\tfunction startDragScroll() {\n\t\twindow.__dragPointerY = undefined;\n\t\tif (!window.__dragScrollFrame) window.__dragScrollFrame = requestAnimationFrame(dragScrollTick);\n\t}\n\tfunction stopDragScroll() {\n\t\twindow.__dragPointerY = undefined;\n\t\tif (window.__dragScrollFrame) cancelAnimationFrame(window.__dragScrollFrame);\n\t\twindow.__dragScrollFrame = 0;\n\t}\n\tfunction initObjectiveTree() {\n\t\t// A pin holds the pill it was made on, and a rebuilt tree has new ones:\n\t\t// kept, it faded the whole tree around a pill no longer on the page.\n\t\twindow.__varPinned = null;\n\t\twindow.__varShown = null;\n\t\tdocument.querySelectorAll('#objective-tree .objective-children').forEach(function(list) {\n\t\t\tif (list._objectiveSortable) {\n\t\t\t\tlist._objectiveSortable.destroy();\n\t\t\t}\n\t\t\tlist._objectiveSortable = new Sortable(list, {\n\t\t\t\t// Read at creation: these instances are rebuilt after every\n\t\t\t\t// tree refresh, so a lock applied earlier would otherwise be\n\t\t\t\t// undone by the rebuild.\n\t\t\t\tdisabled: document.body.dataset.questLocked === 'true',\n\t\t\t\t// A visible row dropped in a footer would only be sent back up:\n\t\t\t\t// the footer holds secrets, and secrecy is the gem's job.\n\t\t\t\tgroup: {\n\t\t\t\t\tname: 'objectives',\n\t\t\t\t\tput: function(to, from, dragEl) {\n\t\t\t\t\t\treturn to.el.dataset.secretFooter !== 'true' || dragEl.dataset.secret === 'true';\n\t\t\t\t\t},\n\t\t\t\t},\n\t\t\t\thandle: '.objective-drag-handle',\n\t\t\t\t// Scrolled by dragScrollTick: native drags scroll differently per browser.\n\t\t\t\tscroll: false,\n\t\t\t\t// The default drag picture is row-wide and hides the placeholder labels.\n\t\t\t\tsetData: function(dataTransfer, dragEl) {\n\t\t\t\t\tdataTransfer.setData('Text', dragEl.textContent);\n\t\t\t\t\tvar link = dragEl.querySelector('.objective-row a, .objective-group-header a');\n\t\t\t\t\tvar image = document.createElement('div');\n\t\t\t\t\timage.className = 'drag-image';\n\t\t\t\t\timage.textContent = link ? link.textContent.trim() : '';\n\t\t\t\t\tdocument.body.appendChild(image);\n\t\t\t\t\tdataTransfer.setDragImage(image, 16, 20);\n\t\t\t\t\tsetTimeout(function() { image.remove(); }, 0);\n\t\t\t\t},\n\t\t\t\tanimation: 150,\n\t\t\t\tfallbackOnBody: true,\n\t\t\t\tswapThreshold: 0.65,\n\t\t\t\t// A margin around a leaf's empty list covered every row: overlap flickered.\n\t\t\t\temptyInsertThreshold: 0,\n\t\t\t\tghostClass: 'sortable-ghost-preview',\n\t\t\t\tchosenClass: 'sortable-chosen-preview',\n\t\t\t\tdragClass: 'sortable-drag-preview',\n\t\t\t\tonStart: function(evt) {\n\t\t\t\t\tvar tree = document.getElementById('objective-tree');\n\t\t\t\t\tif (!tree) return;\n\t\t\t\t\tevt.item.insertAdjacentHTML('beforeend', '<span class=\"drag-cue drag-cue-left\">Drop here</span><span class=\"drag-cue drag-cue-right\">or nest inside</span>');\n\t\t\t\t\ttree.classList.add('tree-dragging');\n\t\t\t\t\tstartDragScroll();\n\t\t\t\t\ttree.dataset.dragHint = 'Reorder here. Move to the right half of a row to nest inside it';\n\t\t\t\t},\n\t\t\t\tonEnd: function(evt) {\n\t\t\t\t\tvar tree = document.getElementById('objective-tree');\n\t\t\t\t\tvar target = tree && tree.querySelector('.nest-target');\n\t\t\t\t\tif (tree) tree.classList.remove('tree-dragging', 'nesting');\n\t\t\t\t\tstopDragScroll();\n\t\t\t\t\tevt.item.querySelectorAll('.drag-cue').forEach(function(cue) { cue.remove(); });\n\t\t\t\t\tpostObjectiveUpdate('/admin/objective/reposition', {\n\t\t\t\t\t\tobjective_id: evt.item.dataset.objectiveId,\n\t\t\t\t\t\tparent_id: target ? target.dataset.objectiveId : evt.to.dataset.parentId,\n\t\t\t\t\t\tposition: target ? 0 : evt.newIndex,\n\t\t\t\t\t});\n\t\t\t\t},\n\t\t\t});\n\t\t});\n\t\t// The quest's settings are outside #objective-tree, so they are named\n\t\t// explicitly.\n\t\tdocument.querySelectorAll('#objective-tree [data-objective-slug], #quest-root-settings')\n\t\t\t.forEach(syncSettings);\n\t\treopenRule();\n\t\tscheduleRailShuffle();\n\t\t// Re-applied here since #objective-tree's rows are replaced on every\n\t\t// refresh, but the search box outside it isn't.\n\t\tapplyObjectiveSearch();\n\t}\n\t// Bound once: the script re-runs on every hx-boost navigation back into\n\t// this page, and a second registration would stack a second POST on\n\t// every click.\n\tif (!window.__objectiveTreeDelegationBound) {\n\t\twindow.__objectiveTreeDelegationBound = true;\n\n\t\tdocument.body.addEventListener('mouseover', trackVarHover);\n\t\tdocument.body.addEventListener('focusin', trackVarHover);\n\t\tdocument.body.addEventListener('click', function(evt) {\n\t\t\tif (evt.target.closest('#objective-tree .objective-vars')) pinVarLinks(evt);\n\t\t\telse if (window.__varPinned && evt.target.closest('#objective-tree')) pinVarLinks(evt);\n\t\t});\n\t\tdocument.body.addEventListener('keydown', function(evt) {\n\t\t\tif (evt.key === 'Enter' && evt.target.matches && evt.target.matches('#objective-tree .objective-vars')) pinVarLinks(evt);\n\t\t\tif (evt.key === 'Escape' && window.__varPinned) pinVarLinks({ target: document.body });\n\t\t});\n\n\t\t// Left half of a row reorders, right half nests inside it. Only a decision:\n\t\t// Sortable alone moves the placeholder (two movers made it jump), and the\n\t\t// drop posts the target as parent. Nested, the pointer must come a little\n\t\t// back before reordering again, so the edge does not flicker.\n\t\tvar NEST_SLACK = 28;\n\t\tvar NEST_HINT = 'Reorder here. Move to the right half of a row to nest inside it';\n\t\tfunction isLeafItem(el) {\n\t\t\treturn !!el && el.matches('li.objective-rail-item') && !el.querySelector(':scope > .objective-group');\n\t\t}\n\t\tfunction rowMidpoint(item) {\n\t\t\tvar row = item.querySelector(':scope > .objective-row');\n\t\t\tvar box = row && row.getBoundingClientRect();\n\t\t\treturn box && box.width ? box.left + box.width / 2 : null;\n\t\t}\n\t\t// From the neighbouring rows, so the split is stable between rows too.\n\t\tfunction lineHalf(ghost) {\n\t\t\tvar beside = ghost.nextElementSibling || ghost.previousElementSibling;\n\t\t\tvar shape = beside && beside.querySelector(':scope > .objective-row, :scope > .objective-group');\n\t\t\tvar width = shape ? shape.getBoundingClientRect().width : 0;\n\t\t\tif (!width && ghost.parentElement) width = ghost.parentElement.getBoundingClientRect().width - 40;\n\t\t\treturn width / 2;\n\t\t}\n\t\t// Wheel scrolling during a drag; the edge scrolling is startDragScroll's.\n\t\twindow.addEventListener('wheel', function(evt) {\n\t\t\tvar tree = document.getElementById('objective-tree');\n\t\t\tif (!tree || !tree.classList.contains('tree-dragging')) return;\n\t\t\tvar before = window.scrollY;\n\t\t\trequestAnimationFrame(function() {\n\t\t\t\tif (window.scrollY === before) window.scrollBy(0, evt.deltaMode === 1 ? evt.deltaY * 40 : evt.deltaY);\n\t\t\t});\n\t\t}, { passive: true });\n\t\tfunction steerNesting(evt) {\n\t\t\tvar tree = document.getElementById('objective-tree');\n\t\t\tif (!tree || !tree.classList.contains('tree-dragging')) return;\n\t\t\tvar ghost = tree.querySelector('.sortable-ghost-preview');\n\t\t\tif (!ghost) return;\n\t\t\twindow.__dragPointerY = evt.clientY;\n\t\t\tvar current = tree.querySelector('.nest-target');\n\t\t\tvar under = document.elementFromPoint(evt.clientX, evt.clientY);\n\t\t\tvar item = under && under.closest('li.objective-rail-item');\n\t\t\tvar leaf = isLeafItem(item) && !ghost.contains(item) ? item : null;\n\t\t\t// Between rows the target holds.\n\t\t\tvar ref = item ? leaf : current;\n\t\t\tvar mid = ref ? rowMidpoint(ref) : null;\n\t\t\tvar edge = mid === null ? 0 : mid - (ref === current ? NEST_SLACK : 0);\n\t\t\ttree.querySelectorAll('.nest-target').forEach(function(el) { el.classList.remove('nest-target'); });\n\t\t\tif (mid !== null && evt.clientX > edge) {\n\t\t\t\tref.classList.add('nest-target');\n\t\t\t\ttree.classList.add('nesting');\n\t\t\t\tghost.style.removeProperty('--nest-at');\n\t\t\t\tvar title = ref.querySelector(':scope > .objective-row a');\n\t\t\t\ttree.dataset.dragHint = 'Nesting inside \\u201c' + (title ? title.textContent.trim() : 'this row') + '\\u201d. Move to the left half to reorder';\n\t\t\t\treturn;\n\t\t\t}\n\t\t\ttree.classList.remove('nesting');\n\t\t\tghost.style.setProperty('--nest-at', lineHalf(ghost) + 'px');\n\t\t\ttree.dataset.dragHint = NEST_HINT;\n\t\t}\n\t\t['dragover', 'dragenter', 'pointermove'].forEach(function(type) {\n\t\t\tdocument.addEventListener(type, steerNesting, true);\n\t\t});\n\n\t\tdocument.body.addEventListener('quest-lock-change', function(evt) {\n\t\t\tdocument.querySelectorAll('#objective-tree .objective-children').forEach(function(list) {\n\t\t\t\tif (list._objectiveSortable) list._objectiveSortable.option('disabled', evt.detail.locked);\n\t\t\t});\n\t\t\t// Unlocking enables every control at once, the switch a band rules\n\t\t\t// out included, so each menu settles its own again.\n\t\t\tdocument.querySelectorAll('#objective-tree .settings-rule').forEach(function(rule) {\n\t\t\t\tvar scope = settingsScope(rule);\n\t\t\t\tif (scope) syncSettings(scope);\n\t\t\t});\n\t\t});\n\n\t\t// Capture phase, before the handler below: closes any open picker\n\t\t// the click landed outside of. Unscoped so the toolbar's pickers close.\n\t\tdocument.addEventListener('click', function(evt) {\n\t\t\tdocument.querySelectorAll('details.settings-picker[open]').forEach(function(details) {\n\t\t\t\tif (!details.contains(evt.target)) details.open = false;\n\t\t\t});\n\t\t}, true);\n\n\t\t// Delegated on body: #objective-tree itself is replaced on every\n\t\t// refresh.\n\t\tdocument.body.addEventListener('click', function(evt) {\n\t\tif (evt.target.closest('#clear-search-objectives')) {\n\t\t\tvar searchInput = document.getElementById('search-objectives');\n\t\t\tif (searchInput) {\n\t\t\t\tsearchInput.value = '';\n\t\t\t\tapplyObjectiveSearch();\n\t\t\t}\n\t\t\treturn;\n\t\t}\n\t\tvar passThrough = evt.target.closest('.objective-passthrough-toggle');\n\t\tif (passThrough && !passThrough.disabled) {\n\t\t\trememberOpenRule(passThrough.closest('details.settings-rule'));\n\t\t\tpostObjectiveUpdate('/admin/objective/' + passThrough.dataset.objectiveSlug + '/pass-through', {\n\t\t\t\tpass_through: passThrough.dataset.passThrough !== 'true' ? 'true' : 'false',\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\tvar secretToggle = evt.target.closest('.objective-secret-toggle');\n\t\tif (secretToggle) {\n\t\t\tpostObjectiveUpdate('/admin/objective/' + secretToggle.dataset.objectiveSlug + '/secret', {\n\t\t\t\tsecret: secretToggle.dataset.secret !== 'true' ? 'true' : 'false',\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\tvar toggle = evt.target.closest('.objective-visibility-toggle');\n\t\tif (toggle) {\n\t\t\tif (toggle.disabled) return;\n\t\t\tvar nowPublished = toggle.dataset.published !== 'true';\n\t\t\tpostObjectiveUpdate('/admin/objective/' + toggle.dataset.objectiveSlug + '/draft', {\n\t\t\t\tpublished: nowPublished ? 'true' : 'false',\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\tvar routingOption = evt.target.closest('.settings-routing-option');\n\t\tif (routingOption) {\n\t\t\tevt.preventDefault();\n\t\t\tvar routingScope = settingsScope(routingOption);\n\t\t\tif (!routingScope) return;\n\t\t\tvar chosen = routingOption.dataset.value;\n\t\t\tvar routingTrigger = routingScope.querySelector('.settings-routing-trigger');\n\t\t\tif (routingTrigger) routingTrigger.dataset.routing = chosen;\n\t\t\tvar windowInput = routingScope.querySelector('.settings-maxnext-input');\n\t\t\t// An empty window is open exploration, so the pick would do nothing.\n\t\t\tif (chosen === 'randomised' && windowInput && !(parseInt(windowInput.value, 10) > 0)) {\n\t\t\t\twindowInput.value = windowInput.dataset.default;\n\t\t\t}\n\t\t\t// A guided path takes every step, so it stores the band that says\n\t\t\t// so: a band left over from another routing would still end the\n\t\t\t// section early.\n\t\t\tif (chosen === 'ordered') {\n\t\t\t\troutingScope.querySelector('.settings-min').value = '';\n\t\t\t\troutingScope.querySelector('.settings-max').value = '';\n\t\t\t}\n\t\t\tsyncSettings(routingScope);\n\t\t\t// The window field is the next thing a randomised pick needs.\n\t\t\tif (chosen === 'randomised' && windowInput) windowInput.focus();\n\t\t\tsubmitSettings(routingScope, { routing: chosen });\n\t\t\treturn;\n\t\t}\n\t\t// A step on either count: how many players need, or how many they\n\t\t// can complete at most, where the top step is every one.\n\t\tvar bandStep = evt.target.closest('.band-step');\n\t\tif (bandStep && !bandStep.disabled) {\n\t\t\tvar dir = parseInt(bandStep.dataset.step, 10);\n\t\t\teditBand(bandStep.closest('.settings-rule'), function(state, n) {\n\t\t\t\tif (bandStep.dataset.kind === 'cap') {\n\t\t\t\t\tvar cap = Math.max(state.count + 1, Math.min(n, (state.cap || n) + dir));\n\t\t\t\t\tstate.cap = cap < n ? cap : null;\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t\tvar was = state.count;\n\t\t\t\tstate.count = Math.max(0, Math.min(n, was + dir));\n\t\t\t\t// Down from every one, the section closes by default: that is\n\t\t\t\t// what \"1 of 3\" has always meant here.\n\t\t\t\tif (was >= n) state.carry = false;\n\t\t\t});\n\t\t}\n\t});\n\n\tdocument.body.addEventListener('input', function(evt) {\n\t\tif (evt.target.id === 'search-objectives') {\n\t\t\tapplyObjectiveSearch();\n\t\t\treturn;\n\t\t}\n\t\tif (!evt.target.matches('.settings-maxnext-input, .settings-finish-label-input')) return;\n\t\tvar scope = settingsScope(evt.target);\n\t\tif (scope) syncSettings(scope);\n\t});\n\n\tdocument.body.addEventListener('change', function(evt) {\n\t\tif (evt.target.matches('.points-toggle, .leaderboard-toggle, .progress-feedback-select')) {\n\t\t\t// Both are sent every time: an unchecked checkbox is absent from a\n\t\t\t// form rather than false, and the server reads an absent key as\n\t\t\t// \"off\", so sending one alone would switch the other off.\n\t\t\tvar toggles = document.querySelector('#quest-scoring');\n\t\t\tpostObjectiveUpdate('/admin/quest/settings', {\n\t\t\t\tenablePoints: toggles.querySelector('.points-toggle').checked ? 'on' : '',\n\t\t\t\tshowLeaderboard: toggles.querySelector('.leaderboard-toggle').checked ? 'on' : '',\n\t\t\t\tprogressFeedback: document.querySelector('.progress-feedback-select').value,\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\tvar bandRule = evt.target.closest('.settings-band-fields') && evt.target.closest('.settings-rule');\n\t\tif (bandRule && evt.target.matches('.band-then input')) {\n\t\t\teditBand(bandRule, function(state) {\n\t\t\t\tstate.carry = evt.target.value === 'carry';\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\t// The finish label saves on its own change, or a renamed button would\n\t\t// only be sent along with some other setting.\n\t\tif (!evt.target.matches('.settings-maxnext-input, .settings-finish-label-input')) return;\n\t\tvar scope = settingsScope(evt.target);\n\t\tif (!scope) return;\n\t\tsyncSettings(scope);\n\t\tsubmitSettings(scope);\n\t});\n\t}\n\n\tinitObjectiveTree();\n\t</script>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 211, "<script>\n\t// postObjectiveUpdate posts, then always re-fetches the tree: a refused\n\t// move must show as it landed, and htmx.ajax (not fetch) is what\n\t// delivers the response's out-of-band toast.\n\t//\n\t// One request: the page render already computes lint.\n\tfunction postObjectiveUpdate(url, values) {\n\t\treturn htmx.ajax('POST', url, { values: values, swap: 'none' }).finally(function() {\n\t\t\thtmx.ajax('GET', '/admin/quest', {\n\t\t\t\tselect: '#quest-builder',\n\t\t\t\ttarget: '#quest-builder',\n\t\t\t\tswap: 'outerHTML',\n\t\t\t}).finally(initObjectiveTree);\n\t\t});\n\t}\n\n\tfunction bandSummaryText(n, minRaw, maxRaw) {\n\t\tvar minV = minRaw === '' ? null : parseInt(minRaw, 10);\n\t\tvar maxV = maxRaw === '' ? null : parseInt(maxRaw, 10);\n\t\tif (minV === null && maxV === null) return 'Complete all';\n\t\tvar lo = minV === null ? 0 : minV;\n\t\tvar hi = Math.min(maxV === null ? n : maxV, n);\n\t\tlo = Math.min(lo, hi);\n\t\tif (lo >= hi) return hi === n ? 'Complete all' : ('Complete ' + hi + ' of ' + n);\n\t\tif (lo === 0 && hi === n) return 'Complete any';\n\t\tif (lo === 0) return 'Complete up to ' + hi;\n\t\tif (hi === n) return 'Complete ' + lo + '+';\n\t\treturn 'Complete ' + lo + '–' + hi;\n\t}\n\n\t// bandState mirrors bandChoice: the two bounds read as the menu's questions.\n\tfunction bandState(n, minRaw, maxRaw) {\n\t\tvar range = bandRangeOf(n, minRaw, maxRaw);\n\t\tif (range[0] >= range[1]) return { count: Math.min(range[1], n), carry: false, cap: null };\n\t\treturn { count: range[0], carry: true, cap: range[1] < n ? range[1] : null };\n\t}\n\n\t// bandFieldsOf writes the menu's answers back as the two bounds the server\n\t// reads. Every one required is the blank band, so it keeps meaning all when\n\t// another child is added; with none required, only the players can finish\n\t// the section, so it carries on whatever was picked.\n\tfunction bandFieldsOf(n, state) {\n\t\tvar count = Math.max(0, Math.min(n, state.count));\n\t\tif (count >= n) return ['', ''];\n\t\tif (!state.carry && count > 0) return [String(count), String(count)];\n\t\tvar cap = state.cap && state.cap > count && state.cap < n ? state.cap : null;\n\t\treturn [String(count), cap ? String(cap) : ''];\n\t}\n\n\t// bandCountWords, bandThenLead, bandRestWords and bandCapWords mirror\n\t// their Go namesakes.\n\tfunction bandCountWords(n, count) {\n\t\tif (count >= n) return n <= 1 ? 'all' : 'all ' + n;\n\t\tif (count === 0) return 'none';\n\t\treturn count + ' of ' + n;\n\t}\n\n\tfunction bandThenLead(count) {\n\t\treturn 'Once they have completed ' + count + ',';\n\t}\n\n\tfunction bandCapWords(n, cap) {\n\t\treturn cap ? String(cap) : 'all ' + n;\n\t}\n\n\tfunction bandRestWords(rest) {\n\t\treturn rest === 1 ? 'the other one closes' : 'the other ' + rest + ' close';\n\t}\n\n\t// bandSentence is the whole band in one sentence, for the menu and for the\n\t// pips' tooltip: what players have to do, and how the section ends.\n\tfunction bandSentence(n, state, label) {\n\t\tvar finish = '“' + (label || 'Finish') + '”';\n\t\tif (state.count >= n) {\n\t\t\treturn n === 1 ? 'Players complete it, and the section finishes.'\n\t\t\t\t: 'Players complete all ' + n + ', and the section finishes with the last.';\n\t\t}\n\t\tif (!state.carry) {\n\t\t\treturn 'Players complete ' + state.count + ' of ' + n + '. The section then finishes, and ' +\n\t\t\t\tbandRestWords(n - state.count) + '.';\n\t\t}\n\t\tvar end = state.cap ? 'It finishes on its own after ' + state.cap + '.'\n\t\t\t: 'It finishes on its own once all ' + n + ' are done.';\n\t\tif (state.count === 0) return 'Nothing is required: players see ' + finish + ' from the start. ' + end;\n\t\treturn 'Players complete at least ' + state.count + ', then see ' + finish + ' and can keep going. ' + end;\n\t}\n\n\t// finishLabelOf is the label the finish button will show, as typed so far.\n\tfunction finishLabelOf(rule) {\n\t\tvar input = rule && rule.querySelector('.settings-finish-label-input');\n\t\treturn input ? input.value.trim() : '';\n\t}\n\n\t// syncBandMenu redraws the band's column from the hidden bounds and returns\n\t// the state it drew. Under guided routing the count is locked at all, and\n\t// the sum says why.\n\tfunction syncBandMenu(rule, n) {\n\t\tvar min = rule.querySelector('.settings-min');\n\t\tvar max = rule.querySelector('.settings-max');\n\t\tvar fields = rule.querySelector('.settings-band-fields');\n\t\tif (!min || !max || !fields) return null;\n\t\tvar trigger = rule.querySelector('.settings-routing-trigger');\n\t\tvar guided = trigger && trigger.dataset.routing === 'ordered';\n\t\tvar state = bandState(n, min.value, max.value);\n\t\tvar all = state.count >= n;\n\t\tvar capAt = state.cap || n;\n\t\tvar step = function(kind, dir) {\n\t\t\treturn fields.querySelector('.band-step[data-kind=\"' + kind + '\"][data-step=\"' + dir + '\"]');\n\t\t};\n\t\tfields.querySelector('.band-value[data-kind=\"need\"]').textContent = bandCountWords(n, state.count);\n\t\tstep('need', -1).disabled = guided || state.count <= 0;\n\t\tstep('need', 1).disabled = guided || all;\n\t\tfields.querySelector('.band-then').classList.toggle('hidden', all || state.count === 0);\n\t\tfields.querySelector('.band-then-lead').textContent = bandThenLead(state.count);\n\t\tfields.querySelector('.band-rest').textContent = bandRestWords(n - state.count);\n\t\tfields.querySelector('.band-then input[value=\"closes\"]').checked = !state.carry;\n\t\tfields.querySelector('.band-then input[value=\"carry\"]').checked = state.carry;\n\t\tvar carry = fields.querySelector('.band-carry');\n\t\tcarry.classList.toggle('hidden', all || !state.carry);\n\t\tcarry.classList.toggle('pl-7', state.count > 0);\n\t\tfields.querySelector('.band-carry-lead').classList.toggle('hidden', state.count > 0);\n\t\tfields.querySelector('.band-cap-row').classList.toggle('hidden', state.count >= n - 1);\n\t\tfields.querySelector('.band-value[data-kind=\"cap\"]').textContent = bandCapWords(n, state.cap);\n\t\tstep('cap', -1).disabled = capAt <= state.count + 1;\n\t\tstep('cap', 1).disabled = !state.cap;\n\t\tfields.querySelector('.settings-band-explainer').textContent = guided\n\t\t\t? 'A guided path takes every step, in order, and the section finishes with the last.'\n\t\t\t: bandSentence(n, state, finishLabelOf(rule));\n\t\tsyncPassThrough(rule, n, state);\n\t\treturn state;\n\t}\n\n\t// syncPassThrough is passThroughBlocked for a band being edited: a section\n\t// that needs a finish button can't pass through, so the switch is off\n\t// limits until the band finishes on its own. One already on stays usable.\n\tfunction syncPassThrough(rule, n, state) {\n\t\tvar toggle = rule.querySelector('.objective-passthrough-toggle');\n\t\tif (!toggle) return;\n\t\tvar ranged = n > 0 && state.count < n && (state.carry || state.count === 0);\n\t\tvar blocked = ranged && toggle.dataset.passThrough !== 'true';\n\t\ttoggle.disabled = blocked;\n\t\ttoggle.closest('.objective-passthrough-row').classList.toggle('passthrough-blocked', blocked);\n\t}\n\n\t// editBand applies one answer to the band's questions, redraws at once, and\n\t// saves once the edits stop.\n\tfunction editBand(rule, change) {\n\t\tvar scope = settingsScope(rule);\n\t\tvar min = rule.querySelector('.settings-min');\n\t\tvar max = rule.querySelector('.settings-max');\n\t\tif (!scope || !min || !max) return;\n\t\tvar n = parseInt(scope.dataset.childCount, 10) || 0;\n\t\tvar state = bandState(n, min.value, max.value);\n\t\tchange(state, n);\n\t\tvar next = bandFieldsOf(n, state);\n\t\tif (next[0] === min.value && next[1] === max.value) {\n\t\t\tsyncSettings(scope);\n\t\t\treturn;\n\t\t}\n\t\tmin.value = next[0];\n\t\tmax.value = next[1];\n\t\tsyncSettings(scope);\n\t\tscheduleSettings(scope);\n\t}\n\n\t// scheduleSettings saves a burst of edits as one post: each click redraws at\n\t// once, and the save waits until the clicking stops, so a run of presses on\n\t// the stepper is not a run of refreshes racing each other.\n\tfunction scheduleSettings(scope) {\n\t\tvar timers = window.__settingsTimers || (window.__settingsTimers = {});\n\t\tvar slug = scope.dataset.objectiveSlug;\n\t\tclearTimeout(timers[slug]);\n\t\ttimers[slug] = setTimeout(function() {\n\t\t\tdelete timers[slug];\n\t\t\tsubmitSettings(scope);\n\t\t}, 400);\n\t}\n\n\t// settingsScope finds the nearest element carrying the objective's\n\t// slug/child-count; not restricted to li, since root's picker sits in a\n\t// plain div.\n\tfunction settingsScope(el) {\n\t\treturn el.closest('[data-objective-slug]');\n\t}\n\n\t// bandRangeOf mirrors bandRange: both blank is every one, not \"from none\".\n\tfunction bandRangeOf(n, minRaw, maxRaw) {\n\t\tif (minRaw === '' && maxRaw === '') return [n, n];\n\t\treturn [minRaw === '' ? 0 : parseInt(minRaw, 10), maxRaw === '' ? n : parseInt(maxRaw, 10)];\n\t}\n\n\t// paintPips mirrors pipState.\n\tfunction paintPips(pips, lo, hi) {\n\t\tpips.querySelectorAll('.band-pip').forEach(function(pip) {\n\t\t\tvar k = parseInt(pip.dataset.pip, 10);\n\t\t\tpip.dataset.state = k <= lo ? 'required' : (k <= hi ? 'optional' : 'closed');\n\t\t});\n\t}\n\n\t// syncSettings keeps the picker's summary and the randomised-window field\n\t// honest after any edit, without a round trip.\n\tfunction syncSettings(scope) {\n\t\tvar n = parseInt(scope.dataset.childCount, 10) || 0;\n\t\tvar min = scope.querySelector('.settings-min');\n\t\tvar max = scope.querySelector('.settings-max');\n\t\t// The scope's own rule only: a section's scope also holds every rule\n\t\t// nested inside it.\n\t\tvar rule = scope.querySelector('.settings-rule');\n\t\tif (min && max) {\n\t\t\tvar band = bandRangeOf(n, min.value, max.value);\n\t\t\tvar state = (rule && syncBandMenu(rule, n)) || bandState(n, min.value, max.value);\n\t\t\tvar summary = scope.querySelector('.settings-band-summary');\n\t\t\tif (summary) summary.textContent = bandSummaryText(n, min.value, max.value);\n\t\t\tvar glance = scope.querySelector('.band-glance');\n\t\t\tif (glance) glance.dataset.tip = bandSentence(n, state, finishLabelOf(rule));\n\t\t\tvar pips = scope.querySelector('.band-pips');\n\t\t\tif (pips) paintPips(pips, band[0], band[1]);\n\t\t\tvar chip = scope.querySelector('.band-finish-chip');\n\t\t\tif (chip) {\n\t\t\t\tchip.classList.toggle('hidden', !(band[0] < band[1]));\n\t\t\t\tchip.textContent = finishLabelOf(rule) || 'Finish';\n\t\t\t}\n\t\t}\n\t\tvar routingTrigger = scope.querySelector('.settings-routing-trigger');\n\t\tif (!routingTrigger) return;\n\t\tvar routing = routingTrigger.dataset.routing;\n\t\tif (rule) {\n\t\t\trule.querySelectorAll('.settings-routing-option').forEach(function(option) {\n\t\t\t\tif (option.dataset.value === routing) option.setAttribute('aria-current', 'true');\n\t\t\t\telse option.removeAttribute('aria-current');\n\t\t\t});\n\t\t}\n\t\tvar maxNextField = scope.querySelector('.settings-maxnext');\n\t\tif (maxNextField) {\n\t\t\tmaxNextField.classList.toggle('hidden', routing !== 'randomised');\n\t\t}\n\t\t// Guided play fixes order and count, so the pill has no band to show.\n\t\tif (rule) {\n\t\t\tvar bandPicker = rule.querySelector('.settings-band-picker');\n\t\t\tif (bandPicker) bandPicker.classList.toggle('hidden', routing === 'ordered');\n\t\t}\n\t\t// The card (or the quest's settings group) carries the hue, never the\n\t\t// row: a row's rail answers to its parent's routing.\n\t\tvar hueTarget = scope.querySelector('.objective-group') || scope;\n\t\tif (hueTarget.dataset.routing !== undefined) hueTarget.dataset.routing = routing;\n\t\t// The quest's plane is framed in its top level's hue, but sits outside\n\t\t// the header that scopes the quest's settings.\n\t\tvar plane = scope.id === 'quest-root-settings' && scope.closest('.quest-plane');\n\t\tif (plane) plane.dataset.routing = routing;\n\t\trepaintRoutingTrigger(scope, routing);\n\t}\n\n\t// labelRandomisedOption updates the option, not the trigger, so the window\n\t// wording lives in one place and the trigger copies it. Skipped unless\n\t// randomised: otherwise the option advertises the default window, not what\n\t// the field holds.\n\tfunction labelRandomisedOption(scope, routing) {\n\t\tif (routing !== 'randomised') return;\n\t\tvar label = scope.querySelector('.settings-routing-option[data-value=\"randomised\"] .settings-routing-option-label');\n\t\tvar windowInput = scope.querySelector('.settings-maxnext-input');\n\t\tif (!label || !windowInput) return;\n\t\tvar n = parseInt(windowInput.value, 10);\n\t\tlabel.textContent = n > 0 ? 'Random ' + n : 'Random order';\n\t}\n\n\t// repaintRoutingTrigger shows a pick at once rather than when the refresh\n\t// lands. Copying from the matching option avoids a second list of\n\t// strategies in the script.\n\tfunction repaintRoutingTrigger(scope, routing) {\n\t\tlabelRandomisedOption(scope, routing);\n\t\tvar option = scope.querySelector('.settings-routing-option[data-value=\"' + routing + '\"]');\n\t\tvar label = scope.querySelector('.settings-routing-label');\n\t\tif (!option || !label) return;\n\t\tvar wanted = option.querySelector('.settings-routing-option-label');\n\t\tif (!wanted || label.textContent === wanted.textContent) return;\n\t\tlabel.textContent = wanted.textContent;\n\t\tvar from = option.querySelector('svg');\n\t\tvar to = scope.querySelector('.settings-routing-icon');\n\t\tif (!from || !to) return;\n\t\t// The trigger's class list carries the size difference.\n\t\tvar replacement = from.cloneNode(true);\n\t\treplacement.setAttribute('class', to.getAttribute('class'));\n\t\tto.replaceWith(replacement);\n\t}\n\n\t// currentSettingsValues reads routing from its trigger's data attribute\n\t// rather than a <select>.\n\t//\n\t// A control this scope lacks contributes no key: the server reads a\n\t// present key as \"on screen\", so a blank would wipe the setting.\n\t//\n\t// A hidden control still counts, so the band survives a switch to guided\n\t// routing and back.\n\tfunction currentSettingsValues(scope) {\n\t\tvar values = {};\n\t\tvar routingTrigger = scope.querySelector('.settings-routing-trigger');\n\t\tvar maxNextInput = scope.querySelector('.settings-maxnext-input');\n\t\tvar minInput = scope.querySelector('.settings-min');\n\t\tvar maxInput = scope.querySelector('.settings-max');\n\t\tif (routingTrigger) values.routing = routingTrigger.dataset.routing;\n\t\tif (maxNextInput) values.max_next = maxNextInput.value;\n\t\t// Both bounds or neither: the band is one setting, and half of it is\n\t\t// not a state the server can act on.\n\t\tif (minInput && maxInput) {\n\t\t\tvalues.children_min = minInput.value;\n\t\t\tvalues.children_max = maxInput.value;\n\t\t}\n\t\tvar finishLabel = scope.querySelector('.settings-finish-label-input');\n\t\tif (finishLabel) values.finish_label = finishLabel.value;\n\t\treturn values;\n\t}\n\n\t// submitSettings posts every field together; overrides lets a click pass\n\t// its value before it's written to the DOM.\n\tfunction submitSettings(scope, overrides) {\n\t\tvar values = currentSettingsValues(scope);\n\t\tif (overrides) {\n\t\t\tfor (var key in overrides) values[key] = overrides[key];\n\t\t}\n\t\trememberOpenRule(scope.querySelector('details.settings-rule'));\n\t\tpostObjectiveUpdate('/admin/objective/' + scope.dataset.objectiveSlug + '/settings', values);\n\t}\n\n\t// rememberOpenRule notes which menu was open, and which control in it had\n\t// focus, so the refresh after a save can put both back. The menu is a live\n\t// panel: closing it on every change made each edit a reopen.\n\tfunction rememberOpenRule(details) {\n\t\tif (!details || !details.open) return;\n\t\tvar scope = settingsScope(details);\n\t\tvar active = document.activeElement;\n\t\twindow.__reopenRule = {\n\t\t\tslug: scope.dataset.objectiveSlug,\n\t\t\tfocus: active && details.contains(active) ? active.dataset.focus : null,\n\t\t};\n\t}\n\n\t// reopenRule puts back the menu rememberOpenRule noted, once the refresh has\n\t// replaced it, the quest's own included.\n\tfunction reopenRule() {\n\t\tvar want = window.__reopenRule;\n\t\tif (!want) return;\n\t\twindow.__reopenRule = null;\n\t\tvar scope = document.querySelector('[data-objective-slug=\"' + want.slug + '\"]');\n\t\tvar details = scope && scope.querySelector('details.settings-rule');\n\t\tif (!details) return;\n\t\tdetails.open = true;\n\t\tvar target = want.focus && details.querySelector('[data-focus=\"' + want.focus + '\"]');\n\t\tif (target && !target.disabled) target.focus();\n\t}\n\n\t// normalizeSearchText strips diacritics so accented and unaccented\n\t// spellings both match.\n\tfunction normalizeSearchText(str) {\n\t\treturn str.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n\t}\n\n\t// applyObjectiveSearch hides non-matching leaves only: hiding a section\n\t// could bury a matching leaf nested inside it.\n\tfunction applyObjectiveSearch() {\n\t\tvar input = document.getElementById('search-objectives');\n\t\tif (!input) return;\n\t\tvar term = normalizeSearchText(input.value);\n\t\tdocument.querySelectorAll('#objective-tree .objective-searchable').forEach(function(row) {\n\t\t\tvar text = normalizeSearchText(row.dataset.searchText || '');\n\t\t\trow.classList.toggle('hidden', term !== '' && text.indexOf(term) === -1);\n\t\t});\n\t\tvar clearBtn = document.getElementById('clear-search-objectives');\n\t\tif (clearBtn) clearBtn.classList.toggle('invisible', input.value.length === 0);\n\t}\n\n\t// varTargets is what a pointer or click inside a pill points at: one name,\n\t// one group's names through its icon, or every name in the pill.\n\tfunction varTargets(el) {\n\t\tvar pill = el && el.closest ? el.closest('#objective-tree .objective-vars') : null;\n\t\tif (!pill) return null;\n\t\tvar scope = el.closest('.var-chip') || el.closest('.var-group') || pill;\n\t\tvar chips = scope.matches('.var-chip') ? [scope] : Array.prototype.slice.call(scope.querySelectorAll('.var-chip'));\n\t\treturn { pill: pill, scope: scope, chips: chips, key: chips.map(function(c) { return c.dataset.role + ':' + c.dataset.var; }).join(' ') };\n\t}\n\n\t// showVarLinks lights the pills holding the other end of each name: who\n\t// sets what this waits for, and what waits for what this sets. Everything\n\t// else fades, so the links read without reading every pill.\n\tfunction showVarLinks(targets) {\n\t\tvar tree = document.getElementById('objective-tree');\n\t\tif (!tree) return;\n\t\ttree.querySelectorAll('.var-source, .var-related, .var-chip-match').forEach(function(el) {\n\t\t\tel.classList.remove('var-source', 'var-related', 'var-chip-match');\n\t\t});\n\t\ttree.classList.toggle('var-linking', !!targets);\n\t\tif (!targets) return;\n\t\ttargets.pill.classList.add('var-source');\n\t\ttargets.chips.forEach(function(chip) {\n\t\t\tchip.classList.add('var-chip-match');\n\t\t\tvar other = chip.dataset.role === 'sets' ? 'waits' : 'sets';\n\t\t\ttree.querySelectorAll('.var-chip[data-role=\"' + other + '\"]').forEach(function(match) {\n\t\t\t\tif (match.dataset.var !== chip.dataset.var) return;\n\t\t\t\tmatch.classList.add('var-chip-match');\n\t\t\t\tmatch.closest('.objective-vars').classList.add('var-related');\n\t\t\t});\n\t\t});\n\t}\n\n\t// A click pins a selection, so it stays while the pointer goes to look at\n\t// the pills it lit. A hover shows over it, and leaving puts it back.\n\tfunction trackVarHover(evt) {\n\t\tif (window.__varPinned && !window.__varPinned.scope.isConnected) window.__varPinned = null;\n\t\tvar targets = varTargets(evt.target) || window.__varPinned || null;\n\t\tvar key = targets ? targets.key + (targets === window.__varPinned ? '#pin' : '') : '';\n\t\tif (key === window.__varShown) return;\n\t\twindow.__varShown = key;\n\t\tshowVarLinks(targets);\n\t}\n\n\t// A pill stays open for a moment after the pointer leaves it, so that a slip\n\t// past its edge does not shut it on the way to a name.\n\tvar VAR_LINGER_MS = 500;\n\tfunction holdVarPill(evt) {\n\t\tvar pill = evt.target.closest && evt.target.closest('#objective-tree .objective-vars');\n\t\tif (!pill || pill.contains(evt.relatedTarget)) return;\n\t\tif (evt.type === 'mouseover') {\n\t\t\tdocument.querySelectorAll('#objective-tree .var-open').forEach(function(other) {\n\t\t\t\tclearTimeout(other._linger);\n\t\t\t\tif (other !== pill) other.classList.remove('var-open');\n\t\t\t});\n\t\t\tclearTimeout(pill._linger);\n\t\t\tpill.classList.add('var-open');\n\t\t\treturn;\n\t\t}\n\t\tpill._linger = setTimeout(function() { pill.classList.remove('var-open'); }, VAR_LINGER_MS);\n\t}\n\n\tfunction pinVarLinks(evt) {\n\t\tvar targets = varTargets(evt.target);\n\t\tvar pinned = window.__varPinned;\n\t\tif (pinned) pinned.scope.classList.remove('var-pinned');\n\t\tvar same = targets && pinned && targets.scope === pinned.scope;\n\t\twindow.__varPinned = targets && !same ? targets : null;\n\t\tif (window.__varPinned) window.__varPinned.scope.classList.add('var-pinned');\n\t\twindow.__varShown = null;\n\t\tshowVarLinks(window.__varPinned || targets);\n\t}\n\n\t// The shuffle shows that a randomised window is a sample, not a fixed set.\n\t// Only the marker's data-mark moves; the row's stays as stored.\n\tvar RAIL_SHUFFLE_MIN_MS = 3000;\n\tvar RAIL_SHUFFLE_MAX_MS = 6000;\n\n\t// railWindows returns lists with both a window and a pool, the only ones\n\t// with anything to swap. Direct children only, so a nested randomised group\n\t// is not shuffled by its ancestor too.\n\tfunction railWindows() {\n\t\tvar lists = [];\n\t\tdocument.querySelectorAll('#objective-tree .objective-children').forEach(function(list) {\n\t\t\tvar windows = [];\n\t\t\tvar pool = [];\n\t\t\tlist.querySelectorAll(':scope > li > .objective-mark').forEach(function(mark) {\n\t\t\t\tif (mark.dataset.mark === 'window') windows.push(mark);\n\t\t\t\telse if (mark.dataset.mark === 'pool') pool.push(mark);\n\t\t\t});\n\t\t\tif (windows.length && pool.length) lists.push({ windows: windows, pool: pool });\n\t\t});\n\t\treturn lists;\n\t}\n\n\tfunction pickOne(items) {\n\t\treturn items[Math.floor(Math.random() * items.length)];\n\t}\n\n\tfunction shuffleRailWindows() {\n\t\t// Read fresh: a refresh replaces every row, detaching held nodes.\n\t\trailWindows().forEach(function(list) {\n\t\t\tvar leaving = pickOne(list.windows);\n\t\t\tvar entering = pickOne(list.pool);\n\t\t\tleaving.dataset.mark = 'pool';\n\t\t\tentering.dataset.mark = 'window';\n\t\t});\n\t}\n\n\tfunction scheduleRailShuffle() {\n\t\tclearTimeout(window.__railShuffle);\n\t\tif (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;\n\t\tvar wait = RAIL_SHUFFLE_MIN_MS + Math.random() * (RAIL_SHUFFLE_MAX_MS - RAIL_SHUFFLE_MIN_MS);\n\t\twindow.__railShuffle = setTimeout(function() {\n\t\t\t// A boosted navigation keeps this page's timers running, so the\n\t\t\t// shuffle ends once the tree is gone. Coming back starts a new one.\n\t\t\tif (!document.getElementById('objective-tree')) return;\n\t\t\t// Hidden tabs still fire timers; animating them is wasted work.\n\t\t\tif (!document.hidden) shuffleRailWindows();\n\t\t\tscheduleRailShuffle();\n\t\t}, wait);\n\t}\n\n\t// Own auto-scroll at the edges: native drags scroll differently per browser.\n\t// Declared on every run, not inside the bind-once block below, because\n\t// initObjectiveTree calls them on each run; the frame lives on window so a\n\t// re-run can still stop one an earlier run started.\n\tvar SCROLL_EDGE = 110;\n\tvar SCROLL_MAX = 26;\n\tfunction dragScrollTick() {\n\t\tvar tree = document.getElementById('objective-tree');\n\t\tif (!tree || !tree.classList.contains('tree-dragging')) { window.__dragScrollFrame = 0; return; }\n\t\tvar y = window.__dragPointerY;\n\t\tif (typeof y === 'number') {\n\t\t\tvar height = window.innerHeight;\n\t\t\tvar step = 0;\n\t\t\tif (y < SCROLL_EDGE) step = -SCROLL_MAX * (1 - Math.max(y, 0) / SCROLL_EDGE);\n\t\t\telse if (y > height - SCROLL_EDGE) step = SCROLL_MAX * (1 - Math.max(height - y, 0) / SCROLL_EDGE);\n\t\t\tif (step) window.scrollBy(0, step);\n\t\t}\n\t\twindow.__dragScrollFrame = requestAnimationFrame(dragScrollTick);\n\t}\n\tfunction startDragScroll() {\n\t\twindow.__dragPointerY = undefined;\n\t\tif (!window.__dragScrollFrame) window.__dragScrollFrame = requestAnimationFrame(dragScrollTick);\n\t}\n\tfunction stopDragScroll() {\n\t\twindow.__dragPointerY = undefined;\n\t\tif (window.__dragScrollFrame) cancelAnimationFrame(window.__dragScrollFrame);\n\t\twindow.__dragScrollFrame = 0;\n\t}\n\tfunction initObjectiveTree() {\n\t\t// A pin holds the pill it was made on, and a rebuilt tree has new ones:\n\t\t// kept, it faded the whole tree around a pill no longer on the page.\n\t\twindow.__varPinned = null;\n\t\twindow.__varShown = null;\n\t\tdocument.querySelectorAll('#objective-tree .objective-children').forEach(function(list) {\n\t\t\tif (list._objectiveSortable) {\n\t\t\t\tlist._objectiveSortable.destroy();\n\t\t\t}\n\t\t\tlist._objectiveSortable = new Sortable(list, {\n\t\t\t\t// A visible row dropped in a footer would only be sent back up:\n\t\t\t\t// the footer holds secrets, and secrecy is the gem's job.\n\t\t\t\tgroup: {\n\t\t\t\t\tname: 'objectives',\n\t\t\t\t\tput: function(to, from, dragEl) {\n\t\t\t\t\t\treturn to.el.dataset.secretFooter !== 'true' || dragEl.dataset.secret === 'true';\n\t\t\t\t\t},\n\t\t\t\t},\n\t\t\t\thandle: '.objective-drag-handle',\n\t\t\t\t// Scrolled by dragScrollTick: native drags scroll differently per browser.\n\t\t\t\tscroll: false,\n\t\t\t\t// The default drag picture is row-wide and hides the placeholder labels.\n\t\t\t\tsetData: function(dataTransfer, dragEl) {\n\t\t\t\t\tdataTransfer.setData('Text', dragEl.textContent);\n\t\t\t\t\tvar link = dragEl.querySelector('.objective-row a, .objective-group-header a');\n\t\t\t\t\tvar image = document.createElement('div');\n\t\t\t\t\timage.className = 'drag-image';\n\t\t\t\t\timage.textContent = link ? link.textContent.trim() : '';\n\t\t\t\t\tdocument.body.appendChild(image);\n\t\t\t\t\tdataTransfer.setDragImage(image, 16, 20);\n\t\t\t\t\tsetTimeout(function() { image.remove(); }, 0);\n\t\t\t\t},\n\t\t\t\tanimation: 150,\n\t\t\t\tfallbackOnBody: true,\n\t\t\t\tswapThreshold: 0.65,\n\t\t\t\t// A margin around a leaf's empty list covered every row: overlap flickered.\n\t\t\t\temptyInsertThreshold: 0,\n\t\t\t\tghostClass: 'sortable-ghost-preview',\n\t\t\t\tchosenClass: 'sortable-chosen-preview',\n\t\t\t\tdragClass: 'sortable-drag-preview',\n\t\t\t\tonStart: function(evt) {\n\t\t\t\t\tvar tree = document.getElementById('objective-tree');\n\t\t\t\t\tif (!tree) return;\n\t\t\t\t\tevt.item.insertAdjacentHTML('beforeend', '<span class=\"drag-cue drag-cue-left\">Drop here</span><span class=\"drag-cue drag-cue-right\">or nest inside</span>');\n\t\t\t\t\ttree.classList.add('tree-dragging');\n\t\t\t\t\tstartDragScroll();\n\t\t\t\t\ttree.dataset.dragHint = 'Reorder here. Move to the right half of a row to nest inside it';\n\t\t\t\t},\n\t\t\t\tonEnd: function(evt) {\n\t\t\t\t\tvar tree = document.getElementById('objective-tree');\n\t\t\t\t\tvar target = tree && tree.querySelector('.nest-target');\n\t\t\t\t\tif (tree) tree.classList.remove('tree-dragging', 'nesting');\n\t\t\t\t\tstopDragScroll();\n\t\t\t\t\tevt.item.querySelectorAll('.drag-cue').forEach(function(cue) { cue.remove(); });\n\t\t\t\t\tpostObjectiveUpdate('/admin/objective/reposition', {\n\t\t\t\t\t\tobjective_id: evt.item.dataset.objectiveId,\n\t\t\t\t\t\tparent_id: target ? target.dataset.objectiveId : evt.to.dataset.parentId,\n\t\t\t\t\t\tposition: target ? 0 : evt.newIndex,\n\t\t\t\t\t});\n\t\t\t\t},\n\t\t\t});\n\t\t});\n\t\t// The quest's settings are outside #objective-tree, so they are named\n\t\t// explicitly.\n\t\tdocument.querySelectorAll('#objective-tree [data-objective-slug], #quest-root-settings')\n\t\t\t.forEach(syncSettings);\n\t\treopenRule();\n\t\tscheduleRailShuffle();\n\t\t// Re-applied here since #objective-tree's rows are replaced on every\n\t\t// refresh, but the search box outside it isn't.\n\t\tapplyObjectiveSearch();\n\t}\n\t// Bound once: the script re-runs on every hx-boost navigation back into\n\t// this page, and a second registration would stack a second POST on\n\t// every click.\n\tif (!window.__objectiveTreeDelegationBound) {\n\t\twindow.__objectiveTreeDelegationBound = true;\n\n\t\tdocument.body.addEventListener('mouseover', trackVarHover);\n\t\tdocument.body.addEventListener('mouseover', holdVarPill);\n\t\tdocument.body.addEventListener('mouseout', holdVarPill);\n\t\tdocument.body.addEventListener('focusin', trackVarHover);\n\t\tdocument.body.addEventListener('click', function(evt) {\n\t\t\tif (evt.target.closest('#objective-tree .objective-vars')) pinVarLinks(evt);\n\t\t\telse if (window.__varPinned && evt.target.closest('#objective-tree')) pinVarLinks(evt);\n\t\t});\n\t\tdocument.body.addEventListener('keydown', function(evt) {\n\t\t\tif (evt.key === 'Enter' && evt.target.matches && evt.target.matches('#objective-tree .objective-vars')) pinVarLinks(evt);\n\t\t\tif (evt.key === 'Escape' && window.__varPinned) pinVarLinks({ target: document.body });\n\t\t});\n\n\t\t// Left half of a row reorders, right half nests inside it. Only a decision:\n\t\t// Sortable alone moves the placeholder (two movers made it jump), and the\n\t\t// drop posts the target as parent. Nested, the pointer must come a little\n\t\t// back before reordering again, so the edge does not flicker.\n\t\tvar NEST_SLACK = 28;\n\t\tvar NEST_HINT = 'Reorder here. Move to the right half of a row to nest inside it';\n\t\tfunction isLeafItem(el) {\n\t\t\treturn !!el && el.matches('li.objective-rail-item') && !el.querySelector(':scope > .objective-group');\n\t\t}\n\t\tfunction rowMidpoint(item) {\n\t\t\tvar row = item.querySelector(':scope > .objective-row');\n\t\t\tvar box = row && row.getBoundingClientRect();\n\t\t\treturn box && box.width ? box.left + box.width / 2 : null;\n\t\t}\n\t\t// From the neighbouring rows, so the split is stable between rows too.\n\t\tfunction lineHalf(ghost) {\n\t\t\tvar beside = ghost.nextElementSibling || ghost.previousElementSibling;\n\t\t\tvar shape = beside && beside.querySelector(':scope > .objective-row, :scope > .objective-group');\n\t\t\tvar width = shape ? shape.getBoundingClientRect().width : 0;\n\t\t\tif (!width && ghost.parentElement) width = ghost.parentElement.getBoundingClientRect().width - 40;\n\t\t\treturn width / 2;\n\t\t}\n\t\t// Wheel scrolling during a drag; the edge scrolling is startDragScroll's.\n\t\twindow.addEventListener('wheel', function(evt) {\n\t\t\tvar tree = document.getElementById('objective-tree');\n\t\t\tif (!tree || !tree.classList.contains('tree-dragging')) return;\n\t\t\tvar before = window.scrollY;\n\t\t\trequestAnimationFrame(function() {\n\t\t\t\tif (window.scrollY === before) window.scrollBy(0, evt.deltaMode === 1 ? evt.deltaY * 40 : evt.deltaY);\n\t\t\t});\n\t\t}, { passive: true });\n\t\tfunction steerNesting(evt) {\n\t\t\tvar tree = document.getElementById('objective-tree');\n\t\t\tif (!tree || !tree.classList.contains('tree-dragging')) return;\n\t\t\tvar ghost = tree.querySelector('.sortable-ghost-preview');\n\t\t\tif (!ghost) return;\n\t\t\twindow.__dragPointerY = evt.clientY;\n\t\t\tvar current = tree.querySelector('.nest-target');\n\t\t\tvar under = document.elementFromPoint(evt.clientX, evt.clientY);\n\t\t\tvar item = under && under.closest('li.objective-rail-item');\n\t\t\tvar leaf = isLeafItem(item) && !ghost.contains(item) ? item : null;\n\t\t\t// Between rows the target holds.\n\t\t\tvar ref = item ? leaf : current;\n\t\t\tvar mid = ref ? rowMidpoint(ref) : null;\n\t\t\tvar edge = mid === null ? 0 : mid - (ref === current ? NEST_SLACK : 0);\n\t\t\ttree.querySelectorAll('.nest-target').forEach(function(el) { el.classList.remove('nest-target'); });\n\t\t\tif (mid !== null && evt.clientX > edge) {\n\t\t\t\tref.classList.add('nest-target');\n\t\t\t\ttree.classList.add('nesting');\n\t\t\t\tghost.style.removeProperty('--nest-at');\n\t\t\t\tvar title = ref.querySelector(':scope > .objective-row a');\n\t\t\t\ttree.dataset.dragHint = 'Nesting inside \\u201c' + (title ? title.textContent.trim() : 'this row') + '\\u201d. Move to the left half to reorder';\n\t\t\t\treturn;\n\t\t\t}\n\t\t\ttree.classList.remove('nesting');\n\t\t\tghost.style.setProperty('--nest-at', lineHalf(ghost) + 'px');\n\t\t\ttree.dataset.dragHint = NEST_HINT;\n\t\t}\n\t\t['dragover', 'dragenter', 'pointermove'].forEach(function(type) {\n\t\t\tdocument.addEventListener(type, steerNesting, true);\n\t\t});\n\n\t\t// Capture phase, before the handler below: closes any open picker\n\t\t// the click landed outside of. Unscoped so the toolbar's pickers close.\n\t\tdocument.addEventListener('click', function(evt) {\n\t\t\tdocument.querySelectorAll('details.settings-picker[open]').forEach(function(details) {\n\t\t\t\tif (!details.contains(evt.target)) details.open = false;\n\t\t\t});\n\t\t}, true);\n\n\t\t// Delegated on body: #objective-tree itself is replaced on every\n\t\t// refresh.\n\t\tdocument.body.addEventListener('click', function(evt) {\n\t\tif (evt.target.closest('#clear-search-objectives')) {\n\t\t\tvar searchInput = document.getElementById('search-objectives');\n\t\t\tif (searchInput) {\n\t\t\t\tsearchInput.value = '';\n\t\t\t\tapplyObjectiveSearch();\n\t\t\t}\n\t\t\treturn;\n\t\t}\n\t\tvar passThrough = evt.target.closest('.objective-passthrough-toggle');\n\t\tif (passThrough && !passThrough.disabled) {\n\t\t\trememberOpenRule(passThrough.closest('details.settings-rule'));\n\t\t\tpostObjectiveUpdate('/admin/objective/' + passThrough.dataset.objectiveSlug + '/pass-through', {\n\t\t\t\tpass_through: passThrough.dataset.passThrough !== 'true' ? 'true' : 'false',\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\tvar secretToggle = evt.target.closest('.objective-secret-toggle');\n\t\tif (secretToggle) {\n\t\t\tpostObjectiveUpdate('/admin/objective/' + secretToggle.dataset.objectiveSlug + '/secret', {\n\t\t\t\tsecret: secretToggle.dataset.secret !== 'true' ? 'true' : 'false',\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\tvar toggle = evt.target.closest('.objective-visibility-toggle');\n\t\tif (toggle) {\n\t\t\tif (toggle.disabled) return;\n\t\t\tvar nowPublished = toggle.dataset.published !== 'true';\n\t\t\tpostObjectiveUpdate('/admin/objective/' + toggle.dataset.objectiveSlug + '/draft', {\n\t\t\t\tpublished: nowPublished ? 'true' : 'false',\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\tvar routingOption = evt.target.closest('.settings-routing-option');\n\t\tif (routingOption) {\n\t\t\tevt.preventDefault();\n\t\t\tvar routingScope = settingsScope(routingOption);\n\t\t\tif (!routingScope) return;\n\t\t\tvar chosen = routingOption.dataset.value;\n\t\t\tvar routingTrigger = routingScope.querySelector('.settings-routing-trigger');\n\t\t\tif (routingTrigger) routingTrigger.dataset.routing = chosen;\n\t\t\tvar windowInput = routingScope.querySelector('.settings-maxnext-input');\n\t\t\t// An empty window is open exploration, so the pick would do nothing.\n\t\t\tif (chosen === 'randomised' && windowInput && !(parseInt(windowInput.value, 10) > 0)) {\n\t\t\t\twindowInput.value = windowInput.dataset.default;\n\t\t\t}\n\t\t\t// A guided path takes every step, so it stores the band that says\n\t\t\t// so: a band left over from another routing would still end the\n\t\t\t// section early.\n\t\t\tif (chosen === 'ordered') {\n\t\t\t\troutingScope.querySelector('.settings-min').value = '';\n\t\t\t\troutingScope.querySelector('.settings-max').value = '';\n\t\t\t}\n\t\t\tsyncSettings(routingScope);\n\t\t\t// The window field is the next thing a randomised pick needs.\n\t\t\tif (chosen === 'randomised' && windowInput) windowInput.focus();\n\t\t\tsubmitSettings(routingScope, { routing: chosen });\n\t\t\treturn;\n\t\t}\n\t\t// A step on either count: how many players need, or how many they\n\t\t// can complete at most, where the top step is every one.\n\t\tvar bandStep = evt.target.closest('.band-step');\n\t\tif (bandStep && !bandStep.disabled) {\n\t\t\tvar dir = parseInt(bandStep.dataset.step, 10);\n\t\t\teditBand(bandStep.closest('.settings-rule'), function(state, n) {\n\t\t\t\tif (bandStep.dataset.kind === 'cap') {\n\t\t\t\t\tvar cap = Math.max(state.count + 1, Math.min(n, (state.cap || n) + dir));\n\t\t\t\t\tstate.cap = cap < n ? cap : null;\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t\tvar was = state.count;\n\t\t\t\tstate.count = Math.max(0, Math.min(n, was + dir));\n\t\t\t\t// Down from every one, the section closes by default: that is\n\t\t\t\t// what \"1 of 3\" has always meant here.\n\t\t\t\tif (was >= n) state.carry = false;\n\t\t\t});\n\t\t}\n\t});\n\n\tdocument.body.addEventListener('input', function(evt) {\n\t\tif (evt.target.id === 'search-objectives') {\n\t\t\tapplyObjectiveSearch();\n\t\t\treturn;\n\t\t}\n\t\tif (!evt.target.matches('.settings-maxnext-input, .settings-finish-label-input')) return;\n\t\tvar scope = settingsScope(evt.target);\n\t\tif (scope) syncSettings(scope);\n\t});\n\n\tdocument.body.addEventListener('change', function(evt) {\n\t\tif (evt.target.matches('.points-toggle, .leaderboard-toggle, .progress-feedback-select')) {\n\t\t\t// Both are sent every time: an unchecked checkbox is absent from a\n\t\t\t// form rather than false, and the server reads an absent key as\n\t\t\t// \"off\", so sending one alone would switch the other off.\n\t\t\tvar toggles = document.querySelector('#quest-scoring');\n\t\t\tpostObjectiveUpdate('/admin/quest/settings', {\n\t\t\t\tenablePoints: toggles.querySelector('.points-toggle').checked ? 'on' : '',\n\t\t\t\tshowLeaderboard: toggles.querySelector('.leaderboard-toggle').checked ? 'on' : '',\n\t\t\t\tprogressFeedback: document.querySelector('.progress-feedback-select').value,\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\tvar bandRule = evt.target.closest('.settings-band-fields') && evt.target.closest('.settings-rule');\n\t\tif (bandRule && evt.target.matches('.band-then input')) {\n\t\t\teditBand(bandRule, function(state) {\n\t\t\t\tstate.carry = evt.target.value === 'carry';\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\t// The finish label saves on its own change, or a renamed button would\n\t\t// only be sent along with some other setting.\n\t\tif (!evt.target.matches('.settings-maxnext-input, .settings-finish-label-input')) return;\n\t\tvar scope = settingsScope(evt.target);\n\t\tif (!scope) return;\n\t\tsyncSettings(scope);\n\t\tsubmitSettings(scope);\n\t});\n\t}\n\n\tinitObjectiveTree();\n\t</script>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

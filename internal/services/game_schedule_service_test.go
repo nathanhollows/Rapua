@@ -19,7 +19,7 @@ func setupGameScheduleService(t *testing.T) (*services.GameScheduleService, func
 
 	instanceRepo := repositories.NewQuestRepository(dbc)
 
-	gameScheduleService := services.NewGameScheduleService(instanceRepo)
+	gameScheduleService := services.NewGameScheduleService(instanceRepo, noPublish{})
 
 	return gameScheduleService, cleanup
 }
@@ -520,3 +520,7 @@ func TestGameScheduleService_Integration_EdgeCases(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, equalTime.Unix(), instance.EndTime.Time.Unix())
 }
+
+type noPublish struct{}
+
+func (noPublish) Publish(context.Context, string, string, string) error { return nil }

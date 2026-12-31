@@ -31,6 +31,7 @@ func setupQuestService(t *testing.T) (services.QuestService, services.UserServic
 	questService := services.NewQuestService(
 		transactor,
 		instanceRepo, instanceSettingsRepo, blockRepo, objectiveRepo,
+		repositories.NewPublishedQuestRepository(dbc),
 	)
 
 	return *questService, *userService, cleanup
@@ -61,6 +62,7 @@ func setupQuestServiceWithBlockRepo(
 	questService := services.NewQuestService(
 		transactor,
 		instanceRepo, instanceSettingsRepo, blockRepo, objectiveRepo,
+		repositories.NewPublishedQuestRepository(dbc),
 	)
 
 	return *questService, *userService, blockRepo, cleanup

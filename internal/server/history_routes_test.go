@@ -76,7 +76,7 @@ func newHistoryRig(t *testing.T) *historyRig {
 	instanceRepo := repositories.NewQuestRepository(dbc)
 	settingsRepo := repositories.NewQuestSettingsRepository(dbc)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
-	teamRepo := repositories.NewRunRepository(dbc)
+	teamRepo := repositories.NewRunRepository(dbc, nil)
 	uploadRepo := repositories.NewUploadRepository(dbc)
 	runEventRepo := repositories.NewRunEventRepository(dbc)
 
@@ -84,6 +84,7 @@ func newHistoryRig(t *testing.T) *historyRig {
 	trashedRepo := repositories.NewTrashedStateRepository()
 	importService := services.NewImportService(
 		logger, transactor, instanceRepo, settingsRepo, objectiveRepo, blockRepo, trashedRepo,
+		repositories.NewPublishedQuestRepository(dbc),
 	)
 	historyService := history.NewService(
 		repositories.NewQuestEditRepository(dbc), exportService, importService, transactor, logger,
@@ -111,6 +112,7 @@ func newHistoryRig(t *testing.T) *historyRig {
 
 	duplicationService := services.NewDuplicationService(
 		logger, transactor, instanceRepo, settingsRepo, objectiveRepo, blockRepo,
+		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc),
 	)
 	templateService := services.NewTemplateService(
 		duplicationService, instanceRepo, settingsRepo, repositories.NewShareLinkRepository(dbc),
@@ -128,8 +130,15 @@ func newHistoryRig(t *testing.T) *historyRig {
 	uploadsDir := t.TempDir()
 	dataExportService := services.NewDataExportService(
 		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService,
-		repositories.NewQuestEditRepository(dbc), uploadsDir,
+		repositories.NewQuestEditRepository(dbc),
+		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc), uploadsDir,
 	)
+
+	publishService := services.NewPublishService(
+		repositories.NewPublishedQuestRepository(dbc), instanceRepo, exportService,
+		transactor, historyService.Lock, logger,
+	)
+	historyService.SplitAt(publishService.ReleaseTimes)
 
 	handler := admin.NewAdminHandler(
 		logger,
@@ -139,19 +148,40 @@ func newHistoryRig(t *testing.T) *historyRig {
 		services.NewBlockService(blockRepo, blockStateRepo),
 		services.NewLintService(instanceRepo, settingsRepo, objectiveRepo, blockRepo, game.BlockRegistry(nil)),
 		services.NewVariableService(objectiveRepo, blockRepo),
-		nil, nil,
+		nil,
+		nil,
 		services.NewDeleteService(
 			transactor, instanceRepo, teamRepo, uploadRepo, objectiveRepo, runEventRepo, trashedRepo,
 			dbc, t.TempDir(), logger,
 		),
 		nil,
-		exportService, importService, historyService,
-		nil, nil,
+		exportService,
+		importService,
+		historyService,
+		publishService,
+		nil,
+		services.NewGameScheduleService(instanceRepo, publishService),
 		instanceRepo,
-		services.NewQuestService(transactor, instanceRepo, settingsRepo, blockRepo, objectiveRepo),
+		services.NewQuestService(
+			transactor,
+			instanceRepo,
+			settingsRepo,
+			blockRepo,
+			objectiveRepo,
+			repositories.NewPublishedQuestRepository(dbc),
+		),
 		services.NewQuestSettingsService(settingsRepo),
 		services.NewObjectiveService(transactor, objectiveRepo),
-		nil, nil, templateService, nil, nil, nil, nil, nil, dataExportService,
+		nil,
+		runService,
+		templateService,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		dataExportService,
+		services.NewFindingsService(runEventRepo, repositories.NewPublishedQuestRepository(dbc), objectiveRepo),
 	)
 	router := chi.NewRouter()
 	setupAdminRoutes(router, logger, handler)
@@ -320,20 +350,6 @@ func TestHistoryRoutes_ASaveThatChangedNothingRecordsNothing(t *testing.T) {
 	assert.Equal(t, []string{history.NoteStarts}, got)
 }
 
-func TestHistoryRoutes_ARefusedEditRecordsNothing(t *testing.T) {
-	h := newHistoryRig(t)
-	_, err := h.dbc.NewUpdate().Model((*models.Quest)(nil)).
-		Set("start_time = ?", time.Now().UTC().Add(-time.Hour)).
-		Where("id = ?", h.questID).Exec(context.Background())
-	require.NoError(t, err)
-
-	h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
-		"title": {"Pick a parrot"}, "published": {"true"},
-	})
-
-	assert.Empty(t, h.log(h.questID))
-}
-
 func TestHistoryRoutes_TheListIsServedForTheOpenGame(t *testing.T) {
 	h := newHistoryRig(t)
 	h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
@@ -478,7 +494,7 @@ func TestHistoryRoutes_ADeletionComesBackWithAPreview(t *testing.T) {
 	assert.NotContains(t, body, "not available")
 }
 
-// birdRun gives a delete some run progress to cascade away.
+// birdRun gives a delete some run progress to leave behind.
 type birdRun struct {
 	objectiveID string
 	blockIDs    []string
@@ -526,8 +542,6 @@ func (h *historyRig) seedBirdRun() birdRun {
 
 type held struct{ states, completions, finishes int }
 
-func (h held) total() int { return h.states + h.completions + h.finishes }
-
 func (h *historyRig) progress(bird birdRun) held {
 	h.t.Helper()
 	ctx := context.Background()
@@ -557,7 +571,7 @@ func TestHistoryRoutes_UndoingADeletionRestoresIdsAndTheTeamsProgress(t *testing
 	h := newHistoryRig(t)
 	bird := h.seedBirdRun()
 	h.request(http.MethodDelete, "/admin/objective/"+h.birdSlug(), nil)
-	require.Zero(t, h.progress(bird).total(), "the delete cascades it away")
+	assert.Equal(t, held{states: 2, completions: 1, finishes: 1}, h.progress(bird), "the team keeps what it did")
 
 	rec := h.undo(h.newestRow())
 
@@ -571,7 +585,7 @@ func TestHistoryRoutes_UndoingADeletionRestoresIdsAndTheTeamsProgress(t *testing
 	assert.JSONEq(t, `{"answer":"parrot"}`, string(kept.PlayerData))
 	left, err := h.dbc.NewSelect().Model((*models.TrashedState)(nil)).Count(context.Background())
 	require.NoError(t, err)
-	assert.Zero(t, left, "what was set aside is given back and forgotten")
+	assert.Zero(t, left, "nothing is left set aside")
 }
 
 func TestHistoryRoutes_ADeletionCanBeUndoneAndRedoneRepeatedly(t *testing.T) {
@@ -583,7 +597,7 @@ func TestHistoryRoutes_ADeletionCanBeUndoneAndRedoneRepeatedly(t *testing.T) {
 		require.Equal(t, http.StatusNoContent, h.undo(h.newestAct()).Code)
 		require.Equal(t, 2, h.progress(bird).states, "undone")
 		require.Equal(t, http.StatusNoContent, h.undo(h.newestAct()).Code)
-		require.Zero(t, h.progress(bird).states, "redone")
+		require.Equal(t, 2, h.progress(bird).states, "redone")
 	}
 }
 
@@ -599,7 +613,7 @@ func TestHistoryRoutes_AnUndoDoesNotRaiseATeamThatWasRemoved(t *testing.T) {
 
 	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 	assert.Equal(t, bird.blockIDs, h.blockIDsOf(bird.objectiveID))
-	assert.Zero(t, h.progress(bird).total())
+	assert.Equal(t, held{}, h.progress(bird))
 }
 
 func TestHistoryRoutes_UndoingABlockDeletionRestoresItsIdAndAnswers(t *testing.T) {
@@ -748,22 +762,126 @@ func TestHistoryRoutes_UndoNeedsARealEntry(t *testing.T) {
 	assert.Empty(t, rec.Header().Get("Hx-Trigger"))
 }
 
-func TestHistoryRoutes_AnUndoOnARunningGameIsRefused(t *testing.T) {
+// Edits to an open quest wait to be published: they are not refused, players do
+// not get them early, and publishing is what releases them.
+func TestPublishRoutes_AnOpenQuestHoldsEditsUntilPublished(t *testing.T) {
 	h := newHistoryRig(t)
-	h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
-		"title": {"Pick a parrot"}, "published": {"true"},
-	})
-	edit := h.newestRow()
 	_, err := h.dbc.NewUpdate().Model((*models.Quest)(nil)).
 		Set("start_time = ?", time.Now().UTC().Add(-time.Hour)).
 		Where("id = ?", h.questID).Exec(context.Background())
 	require.NoError(t, err)
+	require.Empty(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String())
+	h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
+		"title": {"Pick a parrot"}, "published": {"true"},
+	})
 
-	rec := h.undo(edit)
+	assert.Contains(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String(), "Publish 1 change")
+	review := h.request(http.MethodGet, "/admin/publish", nil).Body.String()
+	assert.Contains(t, review, "<del>Pick a bird</del>")
+	assert.Contains(t, review, "<ins>Pick a parrot</ins>")
+	_, seen, found := strings.Cut(review, `name="seen" value="`)
+	require.True(t, found)
+	seen, _, _ = strings.Cut(seen, `"`)
 
-	assert.Contains(t, rec.Body.String(), "This game is running")
-	assert.Equal(t, "Pick a parrot", h.birdTitle())
-	assert.Empty(t, rec.Header().Get("Hx-Trigger"))
+	rec := h.request(http.MethodPost, "/admin/publish", url.Values{"seen": {seen}, "reason": {"Wrong bird"}})
+
+	assert.Equal(t, "quest-published", rec.Header().Get("Hx-Trigger"))
+	assert.Empty(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String())
+	assert.Contains(t, h.request(http.MethodGet, "/admin/history", nil).Body.String(), "Wrong bird")
+}
+
+func TestPublishRoutes_AFailedPublishKeepsTheListAndReason(t *testing.T) {
+	h := newHistoryRig(t)
+	_, err := h.dbc.NewUpdate().Model((*models.Quest)(nil)).
+		Set("start_time = ?", time.Now().UTC().Add(-time.Hour)).
+		Where("id = ?", h.questID).Exec(context.Background())
+	require.NoError(t, err)
+	h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
+		"title": {"Pick a parrot"}, "published": {"true"},
+	})
+	review := h.request(http.MethodGet, "/admin/publish", nil).Body.String()
+	_, seen, found := strings.Cut(review, `name="seen" value="`)
+	require.True(t, found)
+	seen, _, _ = strings.Cut(seen, `"`)
+	_, err = h.dbc.ExecContext(context.Background(), "DROP TABLE quest_publications")
+	require.NoError(t, err)
+
+	body := h.request(http.MethodPost, "/admin/publish",
+		url.Values{"seen": {seen}, "reason": {"Wrong bird"}}).Body.String()
+
+	assert.Contains(t, body, "Could not publish")
+	assert.Contains(t, body, "<ins>Pick a parrot</ins>")
+	assert.Contains(t, body, "Wrong bird")
+}
+
+// Starting publishes what was waiting from a GET, which the page cannot see.
+func TestPublishRoutes_StartAsksTheButtonToCheckAgain(t *testing.T) {
+	h := newHistoryRig(t)
+
+	rec := h.request(http.MethodGet, "/admin/schedule/start", nil)
+
+	assert.Equal(t, "publish-check", rec.Header().Get("Hx-Trigger"))
+}
+
+// A new objective can take a deleted one's slug. Reverting must bring back the
+// old row, or teams' progress stops counting towards it.
+func TestPublishRoutes_RevertingRestoresTheObjectiveNotItsReplacement(t *testing.T) {
+	h := newHistoryRig(t)
+	ctx := context.Background()
+	_, err := h.dbc.NewUpdate().Model((*models.Quest)(nil)).
+		Set("start_time = ?", time.Now().UTC().Add(-time.Hour)).
+		Where("id = ?", h.questID).Exec(ctx)
+	require.NoError(t, err)
+	bird := func() models.Objective {
+		objectives, findErr := repositories.NewObjectiveRepository(h.dbc).FindByQuestID(ctx, h.questID)
+		require.NoError(t, findErr)
+		for _, objective := range objectives {
+			if objective.Slug == h.birdSlug() {
+				return objective
+			}
+		}
+		return models.Objective{}
+	}
+	original := bird()
+	h.request(http.MethodDelete, "/admin/objective/"+h.birdSlug(), nil)
+	require.Empty(t, bird().ID)
+	replacement := original
+	replacement.ID = "replacement"
+	_, err = h.dbc.NewInsert().Model(&replacement).Exec(ctx)
+	require.NoError(t, err)
+
+	h.request(http.MethodPost, "/admin/history/restore", nil)
+
+	assert.Equal(t, original.ID, bird().ID)
+}
+
+// Going back takes the quest to what players have, and is itself undoable.
+func TestPublishRoutes_GoingBackIsOneUndoableEntry(t *testing.T) {
+	h := newHistoryRig(t)
+	_, err := h.dbc.NewUpdate().Model((*models.Quest)(nil)).
+		Set("start_time = ?", time.Now().UTC().Add(-time.Hour)).
+		Where("id = ?", h.questID).Exec(context.Background())
+	require.NoError(t, err)
+	for _, title := range []string{"Pick a parrot", "Pick a penguin"} {
+		h.request(http.MethodPost, "/admin/objective/"+h.birdSlug(), url.Values{
+			"title": {title}, "published": {"true"},
+		})
+	}
+	h.request(http.MethodPost, "/admin/quest/settings", url.Values{"enablePoints": {"on"}})
+	drawer := h.request(http.MethodGet, "/admin/history", nil).Body.String()
+	assert.Contains(t, drawer, "Revert changes")
+	assert.Contains(t, drawer, `hx-get="/admin/publish"`)
+
+	rec := h.request(http.MethodPost, "/admin/history/restore", nil)
+
+	assert.Equal(t, "true", rec.Header().Get("Hx-Refresh"))
+	assert.Equal(t, "Pick a bird", h.birdTitle())
+	assert.Empty(t, h.request(http.MethodGet, "/admin/publish/button", nil).Body.String())
+	assert.Contains(t, h.log(h.questID)[0].Sentence, "Reverted unpublished changes")
+
+	h.undo(h.newestRow())
+
+	assert.Equal(t, "Pick a penguin", h.birdTitle())
 }
 
 func TestHistoryRoutes_AnUndoIsRecordedOnce(t *testing.T) {

@@ -372,10 +372,10 @@ func fieldUndo(change *game.Change) string {
 		}
 		return "the description of " + who + " goes back to " + then
 	case game.FieldDraft:
-		if parked, _ := change.Before.(bool); parked {
-			return who + " is parked again"
+		if hidden, _ := change.Before.(bool); hidden {
+			return who + " is hidden again"
 		}
-		return who + " is published again"
+		return who + " is shown to players again"
 	case game.FieldPassThrough:
 		if through, _ := change.Before.(bool); through {
 			return who + " becomes a pass-through again"

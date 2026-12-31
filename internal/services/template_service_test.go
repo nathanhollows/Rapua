@@ -37,10 +37,12 @@ func setupTemplateService(t *testing.T) (services.TemplateService, services.Ques
 		instanceSettingsRepo,
 		objectiveRepo,
 		blockRepo,
+		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc),
 	)
 	questService := services.NewQuestService(
 		transactor,
 		instanceRepo, instanceSettingsRepo, blockRepo, objectiveRepo,
+		repositories.NewPublishedQuestRepository(dbc),
 	)
 
 	templateService := services.NewTemplateService(

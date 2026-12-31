@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -27,11 +28,24 @@ func (h *Handler) Activity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c := templates.ActivityTracker(user.CurrentQuest, summaries, user.FreeCredits+user.PaidCredits)
+	quest := h.playedQuest(r.Context(), user.CurrentQuest)
+	c := templates.ActivityTracker(quest, summaries, user.FreeCredits+user.PaidCredits)
 	err = templates.Layout(c, *user, "Activity", "Activity").Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "Activity: rendering template", "error", err)
 	}
+}
+
+// playedQuest is the quest with the settings its teams have, for views that
+// report on them. The settings are the editor's if the others cannot be read.
+func (h *Handler) playedQuest(ctx context.Context, quest models.Quest) models.Quest {
+	settings, err := h.runService.PlayedSettings(ctx, quest.ID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "loading published settings", "quest_id", quest.ID, "error", err)
+		return quest
+	}
+	quest.Settings = settings
+	return quest
 }
 
 // ActivityRunsOverview displays the activity tracker page.
@@ -91,8 +105,15 @@ func (h *Handler) ActivityRunsOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	objectives, err := h.runService.PlayedObjectives(r.Context(), user.CurrentQuestID)
+	if err != nil {
+		h.handleError(w, r, "ActivityRunsOverview: loading objectives",
+			"Error getting leaderboard data", "Could not load data", err)
+		return
+	}
+
 	unusedCodes := len(user.CurrentQuest.Runs) - len(teams)
-	err = templates.ActivityTeamsTable(user.CurrentQuest.Settings, len(user.CurrentQuest.Objectives), leaderboardData, unusedCodes, sortField, sortOrder).
+	err = templates.ActivityTeamsTable(h.playedQuest(r.Context(), user.CurrentQuest).Settings, len(objectives), leaderboardData, unusedCodes, sortField, sortOrder).
 		Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ActivityRunsOverview: rendering template", "error", err)
@@ -133,9 +154,19 @@ func (h *Handler) ActivityStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = templates.ActivityStats(user.CurrentQuest, summaries).Render(r.Context(), w)
+	err = templates.ActivityStats(h.playedQuest(r.Context(), user.CurrentQuest), summaries).Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ActivityStats: rendering template", "error", err)
+		return
+	}
+
+	// A closed quest's card has no line to replace.
+	if user.CurrentQuest.GetStatus() == models.Closed {
+		return
+	}
+	line := templates.GameLine(user.CurrentQuest, user.FreeCredits+user.PaidCredits, true)
+	if err := line.Render(r.Context(), w); err != nil {
+		h.logger.ErrorContext(r.Context(), "ActivityStats: rendering game line", "error", err)
 	}
 }
 
@@ -157,9 +188,25 @@ func (h *Handler) ActivityRecent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = templates.RecentActivity(entries, user.CurrentQuest.Settings.EnablePoints).Render(r.Context(), w)
+	points := h.playedQuest(r.Context(), user.CurrentQuest).Settings.EnablePoints
+	err = templates.RecentActivity(entries, points).Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ActivityRecent: rendering template", "error", err)
+	}
+}
+
+func (h *Handler) ActivityFindings(w http.ResponseWriter, r *http.Request) {
+	user := h.UserFromContext(r.Context())
+
+	open := user.CurrentQuest.GetStatus() == models.Active
+	found, err := h.findingsService.For(r.Context(), user.CurrentQuestID, open)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "ActivityFindings: working out findings", "error", err)
+		return
+	}
+
+	if err := templates.WorthALook(found).Render(r.Context(), w); err != nil {
+		h.logger.ErrorContext(r.Context(), "ActivityFindings: rendering template", "error", err)
 	}
 }
 
@@ -208,10 +255,17 @@ func (h *Handler) RunActivity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	completedObjectives := subtractObjectivesByID(user.CurrentQuest.Objectives, incompleteObjectives)
+	objectives, err := h.runService.PlayedObjectives(r.Context(), user.CurrentQuestID)
+	if err != nil {
+		h.handleError(w, r, "RunActivity: loading objectives",
+			"Error getting objectives", "Could not load data", err)
+		return
+	}
+
+	completedObjectives := subtractObjectivesByID(objectives, incompleteObjectives)
 
 	err = templates.RunActivity(
-		user.CurrentQuest.Settings, *team, notifications, incompleteObjectives, completedObjectives,
+		team.Quest.Settings, *team, notifications, incompleteObjectives, completedObjectives,
 	).Render(r.Context(), w)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "RunActivity: rendering template", "error", err)

@@ -10,6 +10,7 @@ import (
 	"github.com/nathanhollows/Rapua/v8/blocks"
 
 	"github.com/joho/godotenv"
+	"github.com/nathanhollows/Rapua/v8/internal/contextkeys"
 	"github.com/nathanhollows/Rapua/v8/internal/db"
 	admin "github.com/nathanhollows/Rapua/v8/internal/handlers/admin"
 	"github.com/nathanhollows/Rapua/v8/internal/handlers/api"
@@ -97,13 +98,16 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	instanceSettingsRepo := repositories.NewQuestSettingsRepository(dbc)
 	notificationRepo := repositories.NewNotificationRepository(dbc)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
+	// Separate from the editor's repos so that waiting edits stay hidden from teams.
+	playedObjectiveRepo := repositories.NewPublishedObjectiveRepository(dbc, contextkeys.IsPreview)
+	playedBlockRepo := repositories.NewPublishedBlockRepository(dbc, blockStateRepo, contextkeys.IsPreview)
 	objectiveContextCompletionRepo := repositories.NewObjectiveContextCompletionRepository(dbc)
 	questEditRepo := repositories.NewQuestEditRepository(dbc)
 	runEventRepo := repositories.NewRunEventRepository(dbc)
 	runVariableRepo := repositories.NewRunVariableRepository(dbc)
 
 	shareLinkRepo := repositories.NewShareLinkRepository(dbc)
-	teamRepo := repositories.NewRunRepository(dbc)
+	teamRepo := repositories.NewRunRepository(dbc, contextkeys.IsPreview)
 	runStartLogRepo := repositories.NewRunStartLogRepository(dbc)
 	userRepo := repositories.NewUserRepository(dbc)
 	uploadRepo := repositories.NewUploadRepository(dbc)
@@ -112,8 +116,10 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	transactor := db.NewTransactor(dbc)
 	localStorage := storage.NewLocalStorage("static/uploads/")
 
+	publishedQuestRepo := repositories.NewPublishedQuestRepository(dbc)
+	copyOriginRepo := repositories.NewCopyOriginRepository(dbc)
+
 	accessService := services.NewAccessService(blockRepo, instanceRepo, objectiveRepo)
-	gameScheduleService := services.NewGameScheduleService(instanceRepo)
 	uploadService := services.NewUploadService(transactor, uploadRepo, runEventRepo, localStorage)
 	deleteService := services.NewDeleteService(
 		transactor, instanceRepo,
@@ -121,11 +127,13 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	)
 	duplicationService := services.NewDuplicationService(
 		logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo,
+		publishedQuestRepo, copyOriginRepo,
 	)
 	facilitatorService := services.NewFacilitatorService(facilitatorRepo)
 	assetGenerator := services.NewAssetGenerator()
 	identityService := services.NewAuthService(userRepo)
 	blockService := services.NewBlockService(blockRepo, blockStateRepo)
+	playedBlockService := services.NewBlockReadService(playedBlockRepo, blockStateRepo)
 	emailService := services.NewEmailService()
 	instanceSettingsService := services.NewQuestSettingsService(instanceSettingsRepo)
 	objectiveService := services.NewObjectiveService(transactor, objectiveRepo)
@@ -133,10 +141,10 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	sectionFinishRepo := repositories.NewSectionFinishRepository(dbc)
 	navigationService := services.NewNavigationService(
 		transactor,
-		objectiveRepo,
+		playedObjectiveRepo,
 		objectiveContextCompletionRepo,
 		sectionFinishRepo,
-		blockRepo,
+		playedBlockRepo,
 		teamRepo,
 		runEventRepo,
 		runVariableRepo,
@@ -144,9 +152,9 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	)
 	checkInService := services.NewCheckInService(
 		transactor,
-		teamRepo, blockService,
-		objectiveRepo, objectiveContextCompletionRepo,
-		sectionFinishRepo, blockRepo,
+		teamRepo, playedBlockService,
+		playedObjectiveRepo, objectiveContextCompletionRepo,
+		sectionFinishRepo, playedBlockRepo,
 		runEventRepo, runVariableRepo,
 	)
 	notificationService := services.NewNotificationService(transactor, notificationRepo, teamRepo, runEventRepo)
@@ -158,12 +166,19 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	stripeService := services.NewStripeService(transactor, creditService, creditPurchaseRepo, userRepo, logger)
 	runService := services.NewRunService(
 		transactor, teamRepo, creditService, blockStateRepo,
-		objectiveRepo, objectiveContextCompletionRepo,
-		sectionFinishRepo, blockRepo,
+		playedObjectiveRepo, objectiveContextCompletionRepo,
+		sectionFinishRepo, playedBlockRepo,
 		runEventRepo, runVariableRepo,
 	)
 	leaderBoardService := services.NewLeaderBoardService()
-	questService := services.NewQuestService(transactor, instanceRepo, instanceSettingsRepo, blockRepo, objectiveRepo)
+	questService := services.NewQuestService(
+		transactor,
+		instanceRepo,
+		instanceSettingsRepo,
+		blockRepo,
+		objectiveRepo,
+		publishedQuestRepo,
+	)
 	templateService := services.NewTemplateService(
 		duplicationService, instanceRepo, instanceSettingsRepo, shareLinkRepo,
 	)
@@ -173,8 +188,16 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 	exportService := services.NewExportService(instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo)
 	importService := services.NewImportService(
 		logger, transactor, instanceRepo, instanceSettingsRepo, objectiveRepo, blockRepo, trashedStateRepo,
+		publishedQuestRepo,
 	)
 	historyService := history.NewService(questEditRepo, exportService, importService, transactor, logger)
+	publishService := services.NewPublishService(
+		publishedQuestRepo, instanceRepo, exportService,
+		transactor, historyService.Lock, logger,
+	)
+	historyService.OnRecorded(publishService.AfterEdit)
+	historyService.SplitAt(publishService.ReleaseTimes)
+	gameScheduleService := services.NewGameScheduleService(instanceRepo, publishService)
 
 	historyConsolidationService := history.NewConsolidationService(
 		questEditRepo, runEventRepo, transactor, historyService, logger,
@@ -210,7 +233,7 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		&templateService, userService, magicTokenService,
 	)
 	playerHandler := players.NewPlayerHandler(
-		logger, blockService, checkInService, questService, leaderBoardService,
+		logger, playedBlockService, checkInService, questService, leaderBoardService,
 		navigationService, notificationService, runService, uploadService,
 	)
 	variableService := services.NewVariableService(objectiveRepo, blockRepo)
@@ -218,23 +241,27 @@ func runApp(logger *slog.Logger, dbc *bun.DB) { //nolint:funlen // Main setup fu
 		logger, transactor, repositories.NewAPITokenRepository(dbc), userRepo, instanceRepo,
 	)
 	dataExportService := services.NewDataExportService(
-		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService, questEditRepo, uploadsDir,
+		logger, teamRepo, runService, runEventRepo, objectiveRepo, &uploadRepo, exportService, questEditRepo,
+		publishedQuestRepo, copyOriginRepo, uploadsDir,
+	)
+	findingsService := services.NewFindingsService(
+		runEventRepo, publishedQuestRepo, objectiveRepo,
 	)
 	adminHandler := admin.NewAdminHandler(
 		logger, accessService, assetGenerator, identityService, blockService, lintService,
 		variableService, creditService, creditPurchaseRepo, deleteService, duplicationService,
-		exportService, importService, historyService, facilitatorService, gameScheduleService,
+		exportService, importService, historyService, publishService, facilitatorService, gameScheduleService,
 		instanceRepo, questService, instanceSettingsService,
 		objectiveService, notificationService,
 		runService, templateService, uploadService, userService,
-		leaderBoardService, stripeService, apiTokenService, dataExportService,
+		leaderBoardService, stripeService, apiTokenService, dataExportService, findingsService,
 	)
 
 	gameAPIService := services.NewGameAPIService(services.GameAPIDeps{
 		Logger: logger,
 		Tokens: apiTokenService, Quests: instanceRepo, Export: exportService, History: historyService,
 		Importer: importService, Runs: teamRepo, BlockStates: blockStateRepo, Templates: &templateService,
-		Copier: duplicationService,
+		Copier: duplicationService, Publisher: publishService,
 		// Not sessionKey: its development fallback is public, and a plan signed
 		// with it could be forged.
 		Plans: services.NewPlanTokenService([]byte(os.Getenv("SESSION_KEY"))),

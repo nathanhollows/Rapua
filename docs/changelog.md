@@ -8,30 +8,48 @@ tag_until: 2027-01-14
 
 # Changelog
 
-## 8.5.0 (2026-12-29)
+## 8.5.0 (2026-12-31)
+
+Edits to a live quest are now saved as drafts for you to publish, and you can see where players are tripping up and download your data.
 
 ### Added
 
-- **Download data** on the Runs page gives you a quest's runs, events, content and team photos as one zip file.
+- **Publishing:**
+  - Edits to an open quest now [wait until you publish them](/docs/user/game-settings#editing-a-game-that-is-running).
+  - Added a Publish button that shows what changed and who will see it, with room to note why.
+  - History now marks each publish, and you can revert changes you have not published.
+  - API: Introduced listing and publishing of unpublished edits, for both the API and MCP tools.
+- [**Trouble spots**](/docs/user/trouble-spots) on the Activity page point out objectives teams did not finish, or where several gave the same wrong answer. They appear once five teams have started, link to the block teams tripped on, and can be dismissed until more teams do the same.
+- [**Download data**](/docs/user/players-and-teams#downloading-data) on the Runs page gives you a quest's runs, events, content, published versions and team photos as one zip file.
+- Copies of a quest now remember what they were copied from, and Download data includes it, so copies can be compared.
 - The game card on Activity shows how many teams have started and how many credits you have, and warns you when you're running short.
+- Search in the quest switcher, once you have more than seven quests.
+- Each quest in the switcher has its own coloured initials, and the current one is ticked.
 
 ### Changed
 
-- A closing date with no time now closes the game at 11:59pm that day.
+- Teams now keep their points and answers when a block or objective is deleted. Undo the delete and their progress shows up again.
+- API: Changes to an open quest no longer need `allow_live`. Without it, [they wait to be published](/docs/user/api-access#how-changes-are-made).
+- The quest switcher is grouped into Live, Scheduled and Closed, with the most recently edited quests first.
+- Scheduled quests in the switcher now show when they start.
+- Quests that share a name show when they were last edited or created, so you can tell them apart.
+- The switcher's tooltip now reads as a sentence.
+- Renamed "games" to "quests" in the switcher and mobile menu.
+- Renamed published and draft objectives to "Shown to players" and ["Hidden"](/docs/user/sections#hidden-objectives).
+- The quest checks now list problems to review under "Warnings", instead of "Worth a look".
+- Moved the admin pages beside the logo, and made the current page in the navbar less distracting.
+- Improved the lock and key pills in the quest builder, which are now easier to reach.
+- A [closing date](/docs/user/scheduling-games#scheduling) with no time now closes the game at 11:59pm that day.
 - Your credit balance is now shown apart from the next monthly refill, so the two aren't mistaken for each other.
+- Misc code refactors for readability and consistency.
+
+### Removed
+
+- Removed the lock on editing a running quest.
 
 ### Fixed
 
 - The list of runs no longer runs off the side of a phone screen.
-
-## 8.4.1 (2026-12-28)
-
-### Changed
-
-- The current page in the admin navbar is less distracting.
-
-### Fixed
-
 - The run log kept only the first digit of a wrong PIN.
 
 ## 8.4.0 (2026-12-23)

@@ -14,9 +14,25 @@ import (
 	"github.com/uptrace/bun"
 )
 
-type BlockService struct {
-	blockRepo      repositories.BlockRepository
+// BlockReadService is the part of BlockService that serving teams needs. It
+// never writes a block, so it can read the published copy.
+type BlockReadService struct {
+	reader         repositories.BlockReader
 	blockStateRepo repositories.BlockStateRepository
+}
+
+func NewBlockReadService(
+	reader repositories.BlockReader,
+	blockStateRepo repositories.BlockStateRepository,
+) *BlockReadService {
+	return &BlockReadService{reader: reader, blockStateRepo: blockStateRepo}
+}
+
+// BlockService also edits blocks.
+type BlockService struct {
+	*BlockReadService
+
+	blockRepo repositories.BlockRepository
 }
 
 func NewBlockService(
@@ -24,30 +40,30 @@ func NewBlockService(
 	blockStateRepo repositories.BlockStateRepository,
 ) *BlockService {
 	return &BlockService{
-		blockRepo:      blockRepo,
-		blockStateRepo: blockStateRepo,
+		BlockReadService: NewBlockReadService(blockRepo, blockStateRepo),
+		blockRepo:        blockRepo,
 	}
 }
 
 // GetByBlockID fetches a content block by its ID.
-func (s *BlockService) GetByBlockID(ctx context.Context, blockID string) (blocks.Block, error) {
-	return s.blockRepo.GetByID(ctx, blockID)
+func (s *BlockReadService) GetByBlockID(ctx context.Context, blockID string) (blocks.Block, error) {
+	return s.reader.GetByID(ctx, blockID)
 }
 
-func (s *BlockService) GetBlockContext(ctx context.Context, blockID string) (blocks.BlockContext, error) {
-	return s.blockRepo.GetContext(ctx, blockID)
+func (s *BlockReadService) GetBlockContext(ctx context.Context, blockID string) (blocks.BlockContext, error) {
+	return s.reader.GetContext(ctx, blockID)
 }
 
 // FindByOwnerID fetches all content blocks for an owner (context agnostic).
-func (s *BlockService) FindByOwnerID(ctx context.Context, ownerID string) (blocks.Blocks, error) {
+func (s *BlockReadService) FindByOwnerID(ctx context.Context, ownerID string) (blocks.Blocks, error) {
 	if ownerID == "" {
 		return nil, errors.New("ownerID cannot be empty")
 	}
-	return s.blockRepo.FindByOwnerID(ctx, ownerID)
+	return s.reader.FindByOwnerID(ctx, ownerID)
 }
 
 // FindByOwnerIDAndContext fetches all content blocks for an owner with specific context.
-func (s *BlockService) FindByOwnerIDAndContext(
+func (s *BlockReadService) FindByOwnerIDAndContext(
 	ctx context.Context,
 	ownerID string,
 	blockContext blocks.BlockContext,
@@ -55,15 +71,15 @@ func (s *BlockService) FindByOwnerIDAndContext(
 	if ownerID == "" {
 		return nil, errors.New("ownerID cannot be empty")
 	}
-	return s.blockRepo.FindByOwnerIDAndContext(ctx, ownerID, blockContext)
+	return s.reader.FindByOwnerIDAndContext(ctx, ownerID, blockContext)
 }
 
 // FindPointsByOwnerIDs sums each owner's block points in one query, to avoid
 // an N+1 fetch per row. An owner whose blocks carry no points is absent from
 // the map, not present with 0: the badge renders only for a nonzero total,
 // and membership by block row alone would claim one anyway.
-func (s *BlockService) FindPointsByOwnerIDs(ctx context.Context, ownerIDs []string) (map[string]int, error) {
-	blockModels, err := s.blockRepo.FindModelsByOwnerIDs(ctx, ownerIDs)
+func (s *BlockReadService) FindPointsByOwnerIDs(ctx context.Context, ownerIDs []string) (map[string]int, error) {
+	blockModels, err := s.reader.FindModelsByOwnerIDs(ctx, ownerIDs)
 	if err != nil {
 		return nil, fmt.Errorf("finding blocks: %w", err)
 	}
@@ -126,7 +142,7 @@ func (s *BlockService) NewBlockWithOwnerAndContext(
 }
 
 // NewBlockState creates a new block state.
-func (s *BlockService) NewBlockState(
+func (s *BlockReadService) NewBlockState(
 	ctx context.Context, blockID, runCode, questID string,
 ) (blocks.PlayerState, error) {
 	if blockID == "" {
@@ -147,7 +163,7 @@ func (s *BlockService) NewBlockState(
 }
 
 // NewMockBlockState creates a new mock block state.
-func (s *BlockService) NewMockBlockState(
+func (s *BlockReadService) NewMockBlockState(
 	ctx context.Context, blockID, runCode, questID string,
 ) (blocks.PlayerState, error) {
 	if blockID == "" {
@@ -268,14 +284,14 @@ func (s *BlockService) MoveBlock(
 
 // FindByOwnerIDAndRunCodeWithState fetches blocks and their states by owner and run code.
 // Creates missing states for blocks that require validation.
-func (s *BlockService) FindByOwnerIDAndRunCodeWithState(
+func (s *BlockReadService) FindByOwnerIDAndRunCodeWithState(
 	ctx context.Context,
 	ownerID, runCode, questID string,
 ) ([]blocks.Block, map[string]blocks.PlayerState, error) {
 	if ownerID == "" {
 		return nil, nil, errors.New("ownerID must be set")
 	}
-	foundBlocks, states, err := s.blockRepo.FindBlocksAndStatesByOwnerIDAndRunCode(ctx, ownerID, runCode)
+	foundBlocks, states, err := s.reader.FindBlocksAndStatesByOwnerIDAndRunCode(ctx, ownerID, runCode)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -299,7 +315,7 @@ func (s *BlockService) FindByOwnerIDAndRunCodeWithState(
 // Creates missing states for blocks that require validation.
 // When runCode is empty (e.g. preview mode), blocks are fetched without DB states and all
 // states are created as in-memory mocks — no rows are written to team_block_states.
-func (s *BlockService) FindByOwnerIDAndRunCodeWithStateAndContext(
+func (s *BlockReadService) FindByOwnerIDAndRunCodeWithStateAndContext(
 	ctx context.Context,
 	ownerID, runCode, questID string,
 	blockContext blocks.BlockContext,
@@ -314,14 +330,14 @@ func (s *BlockService) FindByOwnerIDAndRunCodeWithStateAndContext(
 	if runCode == "" {
 		// No real team (e.g. preview): fetch blocks only; states are all mocked below.
 		var err error
-		foundBlocks, err = s.blockRepo.FindByOwnerIDAndContext(ctx, ownerID, blockContext)
+		foundBlocks, err = s.reader.FindByOwnerIDAndContext(ctx, ownerID, blockContext)
 		if err != nil {
 			return nil, nil, err
 		}
 	} else {
 		var states []blocks.PlayerState
 		var err error
-		foundBlocks, states, err = s.blockRepo.FindBlocksAndStatesByOwnerIDAndRunCodeWithContext(
+		foundBlocks, states, err = s.reader.FindBlocksAndStatesByOwnerIDAndRunCodeWithContext(
 			ctx, ownerID, runCode, blockContext,
 		)
 		if err != nil {
@@ -342,7 +358,7 @@ func (s *BlockService) FindByOwnerIDAndRunCodeWithStateAndContext(
 	return foundBlocks, blockStates, nil
 }
 
-func (s *BlockService) populateMissingStates(
+func (s *BlockReadService) populateMissingStates(
 	ctx context.Context,
 	blocks blocks.Blocks,
 	existingStates map[string]blocks.PlayerState,
@@ -363,7 +379,7 @@ func (s *BlockService) populateMissingStates(
 	return existingStates, nil
 }
 
-func (s *BlockService) createStateForBlock(
+func (s *BlockReadService) createStateForBlock(
 	ctx context.Context,
 	block blocks.Block,
 	runCode, questID string,
@@ -390,7 +406,7 @@ func (s *BlockService) createStateForBlock(
 	return newState, nil
 }
 
-func (s *BlockService) GetBlockWithStateByBlockIDAndRunCode(
+func (s *BlockReadService) GetBlockWithStateByBlockIDAndRunCode(
 	ctx context.Context,
 	blockID, runCode, questID string,
 ) (blocks.Block, blocks.PlayerState, error) {
@@ -402,11 +418,11 @@ func (s *BlockService) GetBlockWithStateByBlockIDAndRunCode(
 		)
 	}
 
-	return s.blockRepo.GetBlockAndStateByBlockIDAndRunCode(ctx, blockID, runCode, questID)
+	return s.reader.GetBlockAndStateByBlockIDAndRunCode(ctx, blockID, runCode, questID)
 }
 
 // ConvertBlockToModel converts a block to its model representation.
-func (s *BlockService) ConvertBlockToModel(block blocks.Block) models.Block {
+func (s *BlockReadService) ConvertBlockToModel(block blocks.Block) models.Block {
 	return models.Block{
 		ID:                 block.GetID(),
 		OwnerID:            block.GetOwnerID(),
@@ -420,7 +436,7 @@ func (s *BlockService) ConvertBlockToModel(block blocks.Block) models.Block {
 
 // checkValidationRequiredForCheckIn checks whether any blocks in an objective
 // context still require validation.
-func (s *BlockService) checkValidationRequiredForCheckIn(
+func (s *BlockReadService) checkValidationRequiredForCheckIn(
 	ctx context.Context,
 	ownerID, runCode, questID string,
 	blockContext game.BlockContext,
@@ -431,7 +447,7 @@ func (s *BlockService) checkValidationRequiredForCheckIn(
 // checkValidationRequiredExcluding is the same check with one block treated as
 // done: a completion is planned before its own state is written, so the block
 // asking would otherwise read as outstanding and its context could never finish.
-func (s *BlockService) checkValidationRequiredExcluding(
+func (s *BlockReadService) checkValidationRequiredExcluding(
 	ctx context.Context,
 	ownerID, runCode, questID string,
 	blockContext game.BlockContext,
@@ -467,7 +483,7 @@ func (s *BlockService) checkValidationRequiredExcluding(
 // incomplete, and reports whether this call is the one that wrote it. Two
 // submissions can both read a block as incomplete, and only one of them may be
 // the one that completes it, so the guard has to live in the write.
-func (s *BlockService) UpdateStateIfIncompleteWithTx(
+func (s *BlockReadService) UpdateStateIfIncompleteWithTx(
 	ctx context.Context, tx *bun.Tx, state blocks.PlayerState,
 ) (bool, error) {
 	return s.blockStateRepo.UpdateIfIncompleteWithTx(ctx, tx, state)

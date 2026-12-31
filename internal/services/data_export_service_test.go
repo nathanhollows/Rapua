@@ -3,6 +3,7 @@ package services_test
 import (
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/csv"
 	"io"
@@ -29,7 +30,7 @@ func setupDataExport(t *testing.T) (*services.DataExportService, *bun.DB, string
 	blockStateRepo := repositories.NewBlockStateRepository(dbc)
 	blockRepo := repositories.NewBlockRepository(dbc, blockStateRepo)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
-	runRepo := repositories.NewRunRepository(dbc)
+	runRepo := repositories.NewRunRepository(dbc, nil)
 	eventRepo := repositories.NewRunEventRepository(dbc)
 	uploadRepo := repositories.NewUploadRepository(dbc)
 	exporter := services.NewExportService(
@@ -49,7 +50,8 @@ func setupDataExport(t *testing.T) (*services.DataExportService, *bun.DB, string
 	uploadsDir := t.TempDir()
 	svc := services.NewDataExportService(
 		newTLogger(t), runRepo, runService, eventRepo, objectiveRepo, &uploadRepo, exporter,
-		repositories.NewQuestEditRepository(dbc), uploadsDir,
+		repositories.NewQuestEditRepository(dbc),
+		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc), uploadsDir,
 	)
 	return svc, dbc, questID, uploadsDir
 }
@@ -190,4 +192,60 @@ func TestDataExport_NamesObjectivesSinceRemoved(t *testing.T) {
 	require.Len(t, events, 3)
 	assert.Equal(t, []string{"cove", "cove", "The cove"}, events[1][3:6])
 	assert.Equal(t, []string{"cave", "cave", "The cave"}, events[2][3:6])
+}
+
+func TestDataExport_VersionsRunsPlayed(t *testing.T) {
+	svc, dbc, questID, _ := setupDataExport(t)
+	ctx := context.Background()
+
+	_, err := dbc.NewInsert().Model(&models.Run{ID: "r1", Code: "ABCD", QuestID: questID}).Exec(ctx)
+	require.NoError(t, err)
+	start := time.Now().UTC().Add(-time.Hour)
+	for i, reason := range []string{"", "Typo", "Later"} {
+		var doc bytes.Buffer
+		writer := gzip.NewWriter(&doc)
+		_, err = writer.Write([]byte(`{"name":"Trail"}`))
+		require.NoError(t, err)
+		require.NoError(t, writer.Close())
+		_, err = dbc.NewInsert().Model(&models.QuestPublication{
+			QuestID: questID, UserID: "owner", CreatedAt: start.Add(time.Duration(i) * 10 * time.Minute),
+			Reason: reason, Changed: []byte(`[]`), Doc: doc.Bytes(),
+		}).Exec(ctx)
+		require.NoError(t, err)
+	}
+	for _, minutes := range []int{-5, 5, 15} {
+		_, err = dbc.NewInsert().Model(&models.RunEvent{
+			RunCode: "ABCD", QuestID: questID, Type: models.EventObjectiveViewed, ObjectiveID: "pier",
+			CreatedAt: start.Add(time.Duration(minutes) * time.Minute),
+		}).Exec(ctx)
+		require.NoError(t, err)
+	}
+
+	export, err := svc.Prepare(ctx, questID, services.DataExportParts{Runs: true, Quest: true})
+	require.NoError(t, err)
+	var out bytes.Buffer
+	require.NoError(t, export.Write(ctx, &out))
+	files := unzip(t, out.Bytes())
+
+	runs, err := csv.NewReader(bytes.NewBufferString(files["runs.csv"])).ReadAll()
+	require.NoError(t, err)
+	assert.Equal(t, "1 2", runs[1][len(runs[1])-1])
+	assert.Contains(t, files["versions/3.json"], `"name": "Trail"`)
+	assert.Contains(t, files["versions.csv"], "Typo")
+}
+
+func TestDataExport_SaysWhereACopyCameFrom(t *testing.T) {
+	svc, dbc, questID, _ := setupDataExport(t)
+	ctx := context.Background()
+	_, err := dbc.NewInsert().Model(&models.CopyOrigin{
+		ID: questID, QuestID: questID, Kind: models.CopyOfQuest, OriginID: "source",
+	}).Exec(ctx)
+	require.NoError(t, err)
+
+	export, err := svc.Prepare(ctx, questID, services.DataExportParts{Quest: true})
+	require.NoError(t, err)
+	var out bytes.Buffer
+	require.NoError(t, export.Write(ctx, &out))
+
+	assert.Contains(t, unzip(t, out.Bytes())["origins.csv"], "quest,"+questID+",source")
 }

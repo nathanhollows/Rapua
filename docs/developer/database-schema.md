@@ -2,6 +2,8 @@
 title: "Database Schema"
 sidebar: true
 order: 4
+tag: updated
+tag_until: 2027-01-14
 ---
 
 # Database Schema
@@ -140,6 +142,14 @@ an objective's two contexts.
 | validation_required | bool | Whether validation is required to complete this block |
 
 No timestamps — `Block` doesn't embed the base `created_at`/`updated_at` fields that most other models do.
+
+### Published copy
+Teams read `published_objectives`, `published_blocks` and `published_settings`, which mirror `objectives`, `blocks` and the quest's settings, with the same ids. The editor writes the originals, and publishing copies them across. A migration that changes a mirrored column must change both.
+
+`quest_publications` logs each publish: who, when, why, whether the quest was open, which objectives changed, and the gzipped document.
+
+### Copy origins
+`copy_origins` records what was copied from what. A quest points at the quest it was copied from; an objective or block points at its first original. It is separate from those tables so that deleting and restoring a row keeps it. Anything without a row has no recorded origin: it is an original, or was copied before this table existed.
 
 ### Run
 A team of players participating in a quest. (Was `Team`.)

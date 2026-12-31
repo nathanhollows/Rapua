@@ -241,9 +241,9 @@ func (w *wording) fieldPhrase(change *game.Change, all []game.Change) string {
 		return descriptionPhrase(change) + w.of(change)
 	case game.FieldDraft:
 		if on, _ := change.After.(bool); on {
-			return "parked " + w.it(change)
+			return "hid " + w.it(change)
 		}
-		return "published " + w.it(change)
+		return "showed " + w.it(change)
 	case game.FieldPassThrough:
 		if on, _ := change.After.(bool); on {
 			return "made " + w.it(change) + " a pass-through"

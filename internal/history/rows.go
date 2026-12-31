@@ -35,6 +35,11 @@ func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
 		return nil, fmt.Errorf("history: listing: %w", err)
 	}
 
+	releases, err := s.releaseTimes(ctx, questID)
+	if err != nil {
+		// The list still reads, only stacked across publishes.
+		s.logger.WarnContext(ctx, "history: listing rows", "quest_id", questID, "error", err)
+	}
 	entries := make([]Entry, 0, len(edits))
 	for i := range edits {
 		// Before consolidation the same run shows as a row that changed nothing,
@@ -52,7 +57,7 @@ func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
 		entry := Entry{
 			ID: edits[i].ID, IDs: []int64{edits[i].ID}, At: edits[i].CreatedAt, UserID: edits[i].UserID,
 			oldest: edits[i].CreatedAt, Merged: max(edits[i].Merged, 1), Undoes: edits[i].Undoes,
-			Via: edits[i].Via,
+			Via: edits[i].Via, era: s.era(releases, edits[i].CreatedAt),
 		}
 		switch {
 		case len(changes) == 0 && edits[i].Note != "":
@@ -75,7 +80,10 @@ func (s *Service) rows(ctx context.Context, questID string) ([]Entry, error) {
 			if entry.Undoes == nil && entry.Via == "" {
 				entry.key = stackKey(changes)
 			}
-			if summary := bulkSummary(changes); entry.Via != "" && summary != "" {
+			if summary := bulkSummary(changes); entry.Via == ViaPublished && summary != "" {
+				entry.Name, entry.Summary = restoredName, summary
+				entry.Sentence = restoredName + ": " + lowerFirst(summary)
+			} else if entry.Via != "" && summary != "" {
 				entry.Note = edits[i].Note
 				entry.Name, entry.Summary = bulkPrefix+entry.Via, summary
 				entry.Sentence = bulkPrefix + quoted(entry.Via) + ": " + lowerFirst(summary)

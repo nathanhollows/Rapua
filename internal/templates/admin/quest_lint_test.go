@@ -19,7 +19,7 @@ func TestQuestLint_SilentWhenClean(t *testing.T) {
 
 	rendered := out.String()
 	assert.NotContains(t, rendered, "Needs fixing")
-	assert.NotContains(t, rendered, "Worth a look")
+	assert.NotContains(t, rendered, "Warnings")
 	assert.NotContains(t, rendered, "could not run")
 }
 
@@ -86,7 +86,7 @@ func TestSystemPageLint_LeavesTheStartButtonToItsHint(t *testing.T) {
 	var out strings.Builder
 	require.NoError(t, SystemPageLint(lint, "start").Render(context.Background(), &out))
 	assert.NotContains(t, out.String(), "no start button")
-	assert.NotContains(t, out.String(), "Worth a look", "an empty panel is not drawn")
+	assert.NotContains(t, out.String(), "Warnings", "an empty panel is not drawn")
 }
 
 // The out-of-band wrappers are how a panel refreshes after a save. Without the

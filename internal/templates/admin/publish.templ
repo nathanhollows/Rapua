@@ -1,0 +1,155 @@
+package templates
+
+import (
+	"fmt"
+
+	"github.com/nathanhollows/Rapua/v8/internal/services"
+)
+
+// PublishReviewData is what the publish dialog shows.
+type PublishReviewData struct {
+	Waiting services.Waiting
+	// Playing is how many teams would see the change straight away.
+	Playing int
+	Reason  string
+	// Notice says why the dialog is being shown again.
+	Notice string
+}
+
+func publishLabel(count int) string {
+	if count == 1 {
+		return "Publish 1 change"
+	}
+	return fmt.Sprintf("Publish %d changes", count)
+}
+
+func publishAudience(playing int) string {
+	switch playing {
+	case 0:
+		return "No team is playing right now."
+	case 1:
+		return "1 team is playing and will see this straight away."
+	default:
+		return fmt.Sprintf("%d teams are playing and will see this straight away.", playing)
+	}
+}
+
+// PublishButton is empty when players are up to date, so the nav shows nothing.
+templ PublishButton(count int) {
+	if count > 0 {
+		<button
+			type="button"
+			class="btn btn-sm btn-accent shrink-0 sm:mx-2"
+			aria-label={ publishLabel(count) }
+			hx-get="/admin/publish"
+			hx-target="#publish-review"
+			hx-swap="innerHTML"
+			_="on click set #publish-review's innerHTML to '' then call publish_modal.showModal()"
+		>
+			<span class="hidden sm:flex items-center gap-2" aria-hidden="true">
+				Publish
+				<span class="badge badge-sm border-0 bg-accent-content text-accent">{ fmt.Sprint(count) }</span>
+			</span>
+			<span class="sm:hidden flex items-center gap-1" aria-hidden="true">
+				@icon("arrow-up", templ.Attributes{"class": "w-4 h-4"})
+				{ fmt.Sprint(count) }
+			</span>
+		</button>
+	}
+}
+
+// publishSlot is drawn with the page: a button fetched afterwards flickers on
+// every change of page.
+templ publishSlot() {
+	<span id="publish-slot" class="contents" hx-get="/admin/publish/button" hx-trigger="publish-check from:body" hx-swap="innerHTML">
+		@PublishButton(waitingCount(ctx))
+	</span>
+}
+
+templ publishDialog() {
+	<dialog id="publish_modal" class="modal modal-bottom sm:modal-middle">
+		<div class="modal-box publish-box" id="publish-review"></div>
+		<form method="dialog" class="modal-backdrop"><button>Close</button></form>
+	</dialog>
+	<script>
+	// Bound once: boosted navigation runs this again.
+	if (!window.__publishBound) {
+		window.__publishBound = true;
+		// Any request that could have changed the quest means the button may be stale.
+		document.body.addEventListener('htmx:afterRequest', (event) => {
+			const config = event.detail.requestConfig;
+			if (config && config.verb !== 'get' && config.path !== '/admin/publish') {
+				htmx.trigger(document.body, 'publish-check');
+			}
+		});
+		// Not on touch screens, where focus would raise the keyboard over the list.
+		document.body.addEventListener('htmx:afterSwap', (event) => {
+			if (event.detail.target.id === 'publish-review' && !window.matchMedia('(pointer: coarse)').matches) {
+				document.getElementById('publish-reason')?.focus();
+			}
+		});
+		document.body.addEventListener('quest-published', () => {
+			document.getElementById('publish_modal')?.close();
+			htmx.trigger(document.body, 'publish-check');
+		});
+	}
+	</script>
+}
+
+templ PublishReview(data PublishReviewData) {
+	if data.Waiting.Count == 0 {
+		<h3 class="publish-title">Nothing to publish</h3>
+		<p class="publish-sub">Players have everything.</p>
+		<div class="modal-action">
+			<form method="dialog"><button class="btn">Close</button></form>
+		</div>
+	} else {
+		<h3 class="publish-title">{ publishLabel(data.Waiting.Count) }</h3>
+		<p class="publish-sub">{ publishAudience(data.Playing) }</p>
+		if data.Notice != "" {
+			<div role="alert" class="alert alert-warning alert-soft mt-3">{ data.Notice }</div>
+		}
+		<div class="publish-changes">
+			for _, group := range data.Waiting.Groups {
+				<section>
+					<header>
+						<h4>{ group.Title }</h4>
+						if group.Tag != "" {
+							<span class={ "badge badge-sm badge-soft", templ.KV("badge-error", group.Tag == "Removed"), templ.KV("badge-success", group.Tag == "New") }>{ group.Tag }</span>
+						}
+					</header>
+					for _, item := range group.Items {
+						<div class="publish-change">
+							<span>{ item.Label }</span>
+							if item.Compared {
+								if item.Was != "" {
+									<del>{ item.Was }</del>
+								}
+								if item.Now != "" {
+									<ins>{ item.Now }</ins>
+								} else {
+									<ins>Nothing</ins>
+								}
+							}
+						</div>
+					}
+				</section>
+			}
+		</div>
+		<form hx-post="/admin/publish" hx-target="#publish-review" hx-swap="innerHTML">
+			<input type="hidden" name="seen" value={ data.Waiting.Seen }/>
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend justify-start w-full">
+					<label for="publish-reason">Why?</label>
+					<span class="ml-auto badge badge-soft badge-xs">Optional</span>
+				</legend>
+				<input id="publish-reason" name="reason" class="input w-full" maxlength="300" value={ data.Reason }/>
+				<p class="label">Kept in History with these changes.</p>
+			</fieldset>
+			<div class="modal-action">
+				<button type="button" class="btn" onclick="publish_modal.close()">Nevermind</button>
+				<button type="submit" class="btn btn-primary">Publish</button>
+			</div>
+		</form>
+	}
+}

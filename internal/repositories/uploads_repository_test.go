@@ -355,7 +355,7 @@ func TestUploadRepository_GetOrphanedUploads(t *testing.T) {
 		Storage:     "local",
 		Type:        models.MediaTypeImage,
 	}
-	// 2. Upload whose block will be deleted — FK ON DELETE SET NULL nulls block_id
+	// 2. A quest image whose block will be deleted, with nothing to tie it back.
 	upload2 := &models.Upload{
 		OriginalURL: "https://example.com/image2.jpg",
 		BlockID:     block2.ID,
@@ -374,31 +374,29 @@ func TestUploadRepository_GetOrphanedUploads(t *testing.T) {
 	require.NoError(t, repo.Create(ctx, upload2))
 	require.NoError(t, repo.Create(ctx, upload3))
 
-	// Delete block2 — ON DELETE SET NULL sets upload2.block_id = NULL
+	// A team's answer on the same block, which goes with its run and not before.
+	_, err = dbc.NewInsert().Model(&models.User{ID: "u", Email: "u@example.com"}).Exec(ctx)
+	require.NoError(t, err)
+	_, err = dbc.NewInsert().Model(&models.Quest{ID: "q", Name: "Quest", UserID: "u"}).Exec(ctx)
+	require.NoError(t, err)
+	_, err = dbc.NewInsert().Model(&models.Run{ID: "r", Code: "ABCDEF", Name: "Team", QuestID: "q"}).Exec(ctx)
+	require.NoError(t, err)
+	answer := &models.Upload{
+		OriginalURL: "https://example.com/answer.jpg",
+		BlockID:     block2.ID,
+		RunCode:     "ABCDEF",
+		Storage:     "local",
+		Type:        models.MediaTypeImage,
+	}
+	require.NoError(t, repo.Create(ctx, answer))
+
 	_, err = dbc.NewDelete().Model(block2).WherePK().Exec(ctx)
 	require.NoError(t, err)
 
-	// GetOrphanedUploads queries block_id IS NOT NULL AND block not in blocks.
-	// With FK ON DELETE SET NULL, this state cannot exist: deleting block2 nulled
-	// upload2's block_id, so no uploads are orphaned.
 	orphaned, err := repo.GetOrphanedUploads(ctx)
 	require.NoError(t, err)
-	assert.Empty(t, orphaned, "FK ON DELETE SET NULL prevents dangling block references")
-
-	// Verify upload1 (with valid block) is NOT in orphaned list
-	for _, upload := range orphaned {
-		assert.NotEqual(t, upload1.ID, upload.ID, "Upload with valid block should not be orphaned")
-	}
-
-	// Verify upload2 (block_id nulled by cascade) is NOT in orphaned list
-	for _, upload := range orphaned {
-		assert.NotEqual(t, upload2.ID, upload.ID, "Upload with nulled block_id should not be orphaned")
-	}
-
-	// Verify upload3 (null block_id) is NOT in orphaned list
-	for _, upload := range orphaned {
-		assert.NotEqual(t, upload3.ID, upload.ID, "Upload with null block_id should not be orphaned")
-	}
+	require.Len(t, orphaned, 1)
+	assert.Equal(t, upload2.ID, orphaned[0].ID)
 }
 
 func TestUploadRepository_GetOrphanedUploads_NoOrphans(t *testing.T) {

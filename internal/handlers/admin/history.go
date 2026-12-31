@@ -28,6 +28,9 @@ type HistoryService interface {
 	RecordCreated(ctx context.Context, questID, userID, note string) error
 	Undo(ctx context.Context, questID, userID string, rowID int64) (*history.UndoResult, error)
 	OfferUndo(ctx context.Context, questID, userID string) (int64, bool)
+	Restore(
+		ctx context.Context, questID, userID string, load func(context.Context) (*game.GameDoc, error),
+	) (bool, error)
 }
 
 func (h *Handler) GetHistoryService() middlewares.QuestEditRecorder {
@@ -69,6 +72,16 @@ func (h *Handler) History(w http.ResponseWriter, r *http.Request) {
 	for i := range entries {
 		rows = append(rows, historyRow(&entries[i], objectiveID != ""))
 	}
+	// The whole quest is what gets published, so an objective's page says nothing of it.
+	if objectiveID == "" {
+		rows = h.withReleases(r.Context(), &user.CurrentQuest, rows)
+		waiting, waitErr := h.publishService.Waiting(r.Context(), user.CurrentQuestID)
+		if waitErr != nil {
+			h.logger.ErrorContext(r.Context(), "History: finding what is waiting", "error", waitErr)
+		} else if err := templates.HistoryWaiting(waiting.Count).Render(r.Context(), w); err != nil {
+			h.logger.ErrorContext(r.Context(), "History: rendering", "error", err)
+		}
+	}
 	if err := templates.HistoryList(rows, objectiveID != "").Render(r.Context(), w); err != nil {
 		h.logger.ErrorContext(r.Context(), "History: rendering", "error", err)
 	}
@@ -97,8 +110,10 @@ func historyRow(entry *history.Entry, objective bool) templates.HistoryRow {
 		row.Text = entry.Summary
 	}
 	row.Tone, row.Icon = historyMark(entry.Lead())
-	if entry.Via != "" {
-		row.Tone, row.Icon = "edit", "layers"
+	if entry.Via == history.ViaPublished {
+		row.Tone, row.Icon = toneEdit, "undo-2"
+	} else if entry.Via != "" {
+		row.Tone, row.Icon = toneEdit, "layers"
 		row.Via, row.Note = entry.Via, entry.Note
 	}
 	switch entry.State {
@@ -139,10 +154,12 @@ func historyRow(entry *history.Entry, objective bool) templates.HistoryRow {
 	return row
 }
 
+// toneEdit is the colour of a change made in place.
+const toneEdit = "edit"
+
 // historyMark picks a row's colour and icon. The colours are the page's
 // preview marks: amber changes in place, blue moves, red removes, green adds.
 func historyMark(kind game.ChangeKind, field string) (string, string) {
-	const edit = "edit"
 	switch kind {
 	case game.ChangeObjectiveMoved:
 		return "move", "corner-down-right"
@@ -155,19 +172,19 @@ func historyMark(kind game.ChangeKind, field string) (string, string) {
 	case game.ChangeObjectiveAdded, game.ChangeBlockAdded:
 		return "add", "plus"
 	case game.ChangeSetting:
-		return edit, "settings-2"
+		return toneEdit, "settings-2"
 	case game.ChangeField:
 		switch field {
 		case game.FieldTitle:
-			return edit, "type"
+			return toneEdit, "type"
 		case game.FieldDescription:
-			return edit, "text"
+			return toneEdit, "text"
 		}
-		return edit, "pencil"
+		return toneEdit, "pencil"
 	case game.ChangeBlockField:
-		return edit, "pencil"
+		return toneEdit, "pencil"
 	}
-	return edit, "circle-help"
+	return toneEdit, "circle-help"
 }
 
 // recordCreated only logs failure because the quest already exists.

@@ -86,15 +86,23 @@ func (r *userRepository) Create(ctx context.Context, user *models.User) error {
 	return err
 }
 
+// ownQuests loads a user's quests, most recently edited first. The quest row's
+// updated_at does not move when content changes, so the edit history is read.
+func ownQuests(q *bun.SelectQuery) *bun.SelectQuery {
+	const lastEdit = "(SELECT MAX(e.created_at) FROM quest_edits AS e WHERE e.quest_id = quest.id)"
+	return q.ColumnExpr("quest.*").
+		ColumnExpr(lastEdit+" AS last_edited").
+		Where("is_template = ?", false).
+		OrderExpr("COALESCE(" + lastEdit + ", quest.created_at) DESC")
+}
+
 // GetByEmail retrieves a user by their email address.
 func (r *userRepository) GetByEmail(ctx context.Context, email string) (*models.User, error) {
 	user := &models.User{}
 	err := r.db.NewSelect().
 		Model(user).
 		Where("email = ?", email).
-		Relation("Quests", func(q *bun.SelectQuery) *bun.SelectQuery {
-			return q.Where("is_template = ?", false)
-		}).
+		Relation("Quests", ownQuests).
 		Scan(ctx)
 	return user, err
 }
@@ -115,9 +123,7 @@ func (r *userRepository) GetByID(ctx context.Context, userID string) (*models.Us
 	err := r.db.NewSelect().
 		Model(&user).
 		Where("user.id = ?", userID).
-		Relation("Quests", func(q *bun.SelectQuery) *bun.SelectQuery {
-			return q.Where("is_template = ?", false)
-		}).
+		Relation("Quests", ownQuests).
 		Scan(ctx)
 	if err != nil {
 		return nil, ErrUserNotFound
@@ -132,9 +138,7 @@ func (r *userRepository) GetByEmailAndProvider(ctx context.Context, email, provi
 		Model(user).
 		Where("email = ?", email).
 		Where("provider = ? OR provider = ''", provider).
-		Relation("Quests", func(q *bun.SelectQuery) *bun.SelectQuery {
-			return q.Where("is_template = ?", false)
-		}).
+		Relation("Quests", ownQuests).
 		Scan(ctx)
 	return user, err
 }

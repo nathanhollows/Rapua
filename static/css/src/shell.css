@@ -89,7 +89,18 @@
 .topnav-tabs { display: flex; gap: .25rem; font-size: .875rem; font-weight: 700; }
 .topnav-tab { display: inline-flex; align-items: center; gap: .5rem; padding: .5rem .875rem; border: 2px solid transparent; border-radius: 999px; color: var(--nav-ink); }
 .topnav-tab:hover { color: var(--color-base-content); background: color-mix(in oklab, var(--color-base-content) 6%, transparent); }
+.nav-menu { background: color-mix(in oklab, var(--color-base-100), white 6%); }
 .topnav .menu-title { color: var(--nav-ink); opacity: 1; }
+/* aria-current takes the menu's solid active style, which hides the tile. */
+[data-switcher] .menu { --menu-active-bg: color-mix(in oklab, var(--color-base-content) 10%, transparent); --menu-active-fg: var(--color-base-content); }
+/* Identity colours, not state: each quest keeps one in the switcher. */
+.quest-tile { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: .6rem; font-size: .75rem; font-weight: 800; background: oklch(70% .15 var(--tile-hue) / .24); color: color-mix(in oklab, oklch(68% .17 var(--tile-hue)), var(--color-base-content) 45%); }
+.quest-tile-0 { --tile-hue: 25; }
+.quest-tile-1 { --tile-hue: 75; }
+.quest-tile-2 { --tile-hue: 190; }
+.quest-tile-3 { --tile-hue: 260; }
+.quest-tile-4 { --tile-hue: 305; }
+.quest-tile-5 { --tile-hue: 350; }
 /* Not a button's fill: the current page is a place, and primary is for actions. */
 .topnav-tab[aria-current="page"] { background: var(--line); color: var(--color-base-content); }
 .topnav-tab[aria-current="page"] svg { color: color-mix(in oklab, var(--color-primary) 75%, var(--color-base-content)); }
@@ -224,3 +235,22 @@
 .toast-sticker svg { width: 1.125rem; height: 1.125rem; }
 .toast-undo { padding: .3125rem .8125rem; }
 .toast-close { width: 1.875rem; height: 1.875rem; }
+
+.worth { isolation: isolate; }
+.worth summary { display: flex; align-items: center; gap: .7rem; padding: .8rem 1.25rem; cursor: pointer; list-style: none; }
+.worth summary::-webkit-details-marker { display: none; }
+.worth-head { flex: none; font-weight: 800; }
+.worth-titles { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100)); }
+.worth-chevron { flex: none; margin-left: auto; transition: rotate .15s; }
+.worth[open] .worth-chevron { rotate: 180deg; }
+.worth[open] .worth-titles { visibility: hidden; }
+.worth ul { margin: 0; padding: 0 1.25rem .5rem; list-style: none; }
+.worth li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding: .85rem 0; border-top: 1px solid var(--line); }
+.worth li[hidden] { display: none; }
+.worth-text { flex: 1 1 20rem; min-width: 0; }
+.worth h3 { margin: 0 0 .15rem; font-weight: 800; }
+.worth p { margin: 0; }
+.worth-quote { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100)); }
+.worth-act { display: flex; gap: .5rem; }
+.finding-term.tooltip:focus::before, .finding-term.tooltip:focus::after { opacity: 1; --tt-pos: 0; }
+.finding-term { text-decoration: underline dotted; text-underline-offset: .2em; cursor: help; }

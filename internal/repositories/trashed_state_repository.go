@@ -9,13 +9,15 @@ import (
 	"github.com/uptrace/bun"
 )
 
-// TrashedStateRepository sets run progress aside when objectives or blocks are
-// deleted, so undoing the delete can bring it back.
+// TrashedStateRepository holds what an undo of a delete needs and the live
+// tables do not keep.
 type TrashedStateRepository interface {
-	// StashRunStateTx must run before the delete, which cascades the rows away.
-	StashRunStateTx(ctx context.Context, tx *bun.Tx, objectiveIDs, blockIDs []string) error
+	// StashUploadLinksTx marks the blocks' uploads so that the orphan cleanup spares
+	// them. It must run before the delete, while their quest can still be found.
+	StashUploadLinksTx(ctx context.Context, tx *bun.Tx, blockIDs []string) error
 	// RestoreRunStateTx must run after the blocks and objectives are recreated.
-	// Existing rows win, so newer answers are not overwritten.
+	// Older releases stashed progress too, so that is reinserted: existing rows
+	// win, so newer answers are not overwritten.
 	RestoreRunStateTx(ctx context.Context, tx *bun.Tx, objectiveIDs, blockIDs []string) error
 }
 
@@ -32,35 +34,28 @@ type uploadLink struct {
 	ID string `json:"id"`
 }
 
-func (trashedStateRepository) StashRunStateTx(
-	ctx context.Context, tx *bun.Tx, objectiveIDs, blockIDs []string,
+func (trashedStateRepository) StashUploadLinksTx(
+	ctx context.Context, tx *bun.Tx, blockIDs []string,
 ) error {
-	if len(objectiveIDs) == 0 && len(blockIDs) == 0 {
+	if len(blockIDs) == 0 {
 		return nil
 	}
-	// Rows stashed by an earlier delete of these ids are stale.
+	// Links from an earlier delete of these ids are stale. Progress an older
+	// release set aside under them is still owed to an undo.
 	if _, err := tx.NewDelete().Model((*models.TrashedState)(nil)).
-		Where("ref_id IN (?)", bun.In(append(append([]string{}, objectiveIDs...), blockIDs...))).
+		Where("ref_id IN (?)", bun.In(blockIDs)).
+		Where("kind = ?", models.TrashedUploadLink).
 		Exec(ctx); err != nil {
-		return fmt.Errorf("clearing earlier trashed state: %w", err)
+		return fmt.Errorf("clearing earlier upload links: %w", err)
 	}
 
-	quests, err := questsOf(ctx, tx, objectiveIDs, blockIDs)
+	quests, err := questsOf(ctx, tx, blockIDs)
 	if err != nil {
 		return err
 	}
-	var rows []models.TrashedState
-	for _, collect := range []func() ([]models.TrashedState, error){
-		func() ([]models.TrashedState, error) { return blockStateRows(ctx, tx, blockIDs) },
-		func() ([]models.TrashedState, error) { return uploadLinkRows(ctx, tx, blockIDs) },
-		func() ([]models.TrashedState, error) { return completionRows(ctx, tx, objectiveIDs) },
-		func() ([]models.TrashedState, error) { return finishRows(ctx, tx, objectiveIDs) },
-	} {
-		got, err := collect()
-		if err != nil {
-			return err
-		}
-		rows = append(rows, got...)
+	rows, err := uploadLinkRows(ctx, tx, blockIDs)
+	if err != nil {
+		return err
 	}
 
 	// Nothing can be restored into a deleted quest.
@@ -75,7 +70,7 @@ func (trashedStateRepository) StashRunStateTx(
 		return nil
 	}
 	if _, err := tx.NewInsert().Model(&kept).Exec(ctx); err != nil {
-		return fmt.Errorf("setting run state aside: %w", err)
+		return fmt.Errorf("setting upload links aside: %w", err)
 	}
 	return nil
 }
@@ -86,25 +81,6 @@ func trashed(runCode, kind, refID string, row any) (models.TrashedState, error) 
 		return models.TrashedState{}, fmt.Errorf("encoding trashed %s: %w", kind, err)
 	}
 	return models.TrashedState{RunCode: runCode, Kind: kind, RefID: refID, Data: data}, nil
-}
-
-func blockStateRows(ctx context.Context, tx *bun.Tx, blockIDs []string) ([]models.TrashedState, error) {
-	if len(blockIDs) == 0 {
-		return nil, nil
-	}
-	var states []models.RunBlockState
-	if err := tx.NewSelect().Model(&states).Where("block_id IN (?)", bun.In(blockIDs)).Scan(ctx); err != nil {
-		return nil, fmt.Errorf("reading block states: %w", err)
-	}
-	rows := make([]models.TrashedState, 0, len(states))
-	for i := range states {
-		row, err := trashed(states[i].RunCode, models.TrashedBlockState, states[i].BlockID, states[i])
-		if err != nil {
-			return nil, err
-		}
-		rows = append(rows, row)
-	}
-	return rows, nil
 }
 
 func uploadLinkRows(ctx context.Context, tx *bun.Tx, blockIDs []string) ([]models.TrashedState, error) {
@@ -119,48 +95,6 @@ func uploadLinkRows(ctx context.Context, tx *bun.Tx, blockIDs []string) ([]model
 	rows := make([]models.TrashedState, 0, len(uploads))
 	for i := range uploads {
 		row, err := trashed("", models.TrashedUploadLink, uploads[i].BlockID, uploadLink{ID: uploads[i].ID})
-		if err != nil {
-			return nil, err
-		}
-		rows = append(rows, row)
-	}
-	return rows, nil
-}
-
-func completionRows(ctx context.Context, tx *bun.Tx, objectiveIDs []string) ([]models.TrashedState, error) {
-	if len(objectiveIDs) == 0 {
-		return nil, nil
-	}
-	var completions []models.ObjectiveContextCompletion
-	if err := tx.NewSelect().Model(&completions).
-		Where("objective_id IN (?)", bun.In(objectiveIDs)).Scan(ctx); err != nil {
-		return nil, fmt.Errorf("reading context completions: %w", err)
-	}
-	rows := make([]models.TrashedState, 0, len(completions))
-	for i := range completions {
-		row, err := trashed(
-			completions[i].RunCode, models.TrashedContextCompletion, completions[i].ObjectiveID, completions[i],
-		)
-		if err != nil {
-			return nil, err
-		}
-		rows = append(rows, row)
-	}
-	return rows, nil
-}
-
-func finishRows(ctx context.Context, tx *bun.Tx, objectiveIDs []string) ([]models.TrashedState, error) {
-	if len(objectiveIDs) == 0 {
-		return nil, nil
-	}
-	var finishes []models.SectionFinish
-	if err := tx.NewSelect().Model(&finishes).
-		Where("objective_id IN (?)", bun.In(objectiveIDs)).Scan(ctx); err != nil {
-		return nil, fmt.Errorf("reading section finishes: %w", err)
-	}
-	rows := make([]models.TrashedState, 0, len(finishes))
-	for i := range finishes {
-		row, err := trashed(finishes[i].RunCode, models.TrashedSectionFinish, finishes[i].ObjectiveID, finishes[i])
 		if err != nil {
 			return nil, err
 		}
@@ -196,32 +130,19 @@ func (trashedStateRepository) RestoreRunStateTx(
 }
 
 // questsOf coalesces because start and finish blocks are owned by the quest itself.
-func questsOf(ctx context.Context, tx *bun.Tx, objectiveIDs, blockIDs []string) (map[string]string, error) {
-	type pair struct {
+func questsOf(ctx context.Context, tx *bun.Tx, blockIDs []string) (map[string]string, error) {
+	var pairs []struct {
 		ID      string `bun:"id"`
 		QuestID string `bun:"quest_id"`
 	}
-	quests := map[string]string{}
-	if len(objectiveIDs) > 0 {
-		var pairs []pair
-		if err := tx.NewSelect().Model((*models.Objective)(nil)).Column("id", "quest_id").
-			Where("id IN (?)", bun.In(objectiveIDs)).Scan(ctx, &pairs); err != nil {
-			return nil, fmt.Errorf("finding the quest of objectives: %w", err)
-		}
-		for _, p := range pairs {
-			quests[p.ID] = p.QuestID
-		}
+	if err := tx.NewRaw(`SELECT b.id AS id, COALESCE(o.quest_id, b.owner_id) AS quest_id
+		FROM blocks b LEFT JOIN objectives o ON o.id = b.owner_id WHERE b.id IN (?)`,
+		bun.In(blockIDs)).Scan(ctx, &pairs); err != nil {
+		return nil, fmt.Errorf("finding the quest of blocks: %w", err)
 	}
-	if len(blockIDs) > 0 {
-		var pairs []pair
-		if err := tx.NewRaw(`SELECT b.id AS id, COALESCE(o.quest_id, b.owner_id) AS quest_id
-			FROM blocks b LEFT JOIN objectives o ON o.id = b.owner_id WHERE b.id IN (?)`,
-			bun.In(blockIDs)).Scan(ctx, &pairs); err != nil {
-			return nil, fmt.Errorf("finding the quest of blocks: %w", err)
-		}
-		for _, p := range pairs {
-			quests[p.ID] = p.QuestID
-		}
+	quests := make(map[string]string, len(pairs))
+	for _, p := range pairs {
+		quests[p.ID] = p.QuestID
 	}
 	return quests, nil
 }

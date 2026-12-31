@@ -2,6 +2,8 @@
 title: "API"
 sidebar: true
 order: 25
+tag: updated
+tag_until: 2027-01-14
 ---
 
 # API
@@ -32,6 +34,8 @@ With a token:
 | POST | `/api/v8/games` | `games:create` | a game document |
 | POST | `/api/v8/games/{id}/plan` | `games:update` or `games:update_live` | `{"edits": […], "note": "…", "allow_live": false}` |
 | POST | `/api/v8/games/{id}/apply` | `games:update` or `games:update_live` | `{"edits": […], "plan_token": "…"}` |
+| GET | `/api/v8/games/{id}/unpublished` | `games:update` or `games:update_live` | |
+| POST | `/api/v8/games/{id}/publish` | `games:update_live` | `{"seen": "…", "reason": "…"}` |
 | POST | `/api/v8/games/{id}/duplicate` | `games:create` | `{"name": "…"}` |
 | POST | `/api/v8/games/{id}/template` | `templates:create` | `{"name": "…"}` |
 
@@ -110,11 +114,19 @@ The `plan_token` is signed, not stored. It binds the token, the game, the exact 
 - the edits or document differ from those planned (`plan_invalid`)
 - it is older than 30 minutes (`plan_expired`)
 - the game's content changed since: any edit to its name, scoring settings, pages, objectives or blocks (`plan_stale`). Players playing does not count. An edit that was undone or put back still counts, so a plan cannot redo what a person undid.
-- the game is running and the plan was made without `allow_live` (`live_game`)
+- the plan asked for `allow_live` on a running game and other edits are now waiting (`unpublished_edits`)
 
 Each apply is recorded as one History entry with `via` set to the token's name. It never stacks or merges with other entries, so a person can undo it as a unit. Unrecorded edits made before the apply are recorded under their author first, so they are never folded into it.
 
 If the change is made but History cannot record it, apply still answers 200, without a `history_entry_id` and with a `warning` saying so. Do not retry it.
+
+## Publishing
+
+A change to a running game is saved, but teams keep the old version until it is published. `apply` answers `"published": false` while anything is waiting.
+
+Plan with `"allow_live": true` to publish the change as it is applied. That is blocked while other edits are waiting, as it would publish them too.
+
+`GET /games/{id}/unpublished` lists what is waiting, with a `seen` value. Send it to `POST /games/{id}/publish` to publish exactly that list, with an optional `reason` for History. If the list has changed since, the answer is `changed_since_review`.
 
 ## Errors
 
@@ -128,13 +140,13 @@ Errors look like `{"error": {"code": "…", "message": "…", "details": …}}`.
 | 403 | `forbidden_game` | The token does not reach this game. |
 | 403 | `template` | Templates cannot be changed. |
 | 404 | `not_found` | No such game, or not yours. |
-| 409 | `plan_invalid`, `plan_expired`, `plan_stale`, `live_game` | See above. |
+| 409 | `plan_invalid`, `plan_expired`, `plan_stale`, `unpublished_edits`, `changed_since_review` | See above. |
 | 413 | `too_large` | The body is over 5 MB. |
 | 422 | `invalid_document` | Lint errors, unknown fields, blocks that cannot be read, or an edit that cannot be made, listed in `details`. |
 | 503 | `plans_unavailable` | The server has no `SESSION_KEY`, so it cannot sign plans. |
 
 ## MCP
 
-`/mcp` serves the streamable HTTP transport, statelessly, behind the same token. Its tools are `whoami`, `get_spec`, `lint_document`, `list_games`, `get_game`, `get_outline`, `get_objective`, `lint_game`, `plan_update`, `apply_update`, `create_game`, `duplicate_game` and `save_as_template`, and the spec is the resource `rapua://spec/v8`. The server's instructions tell agents to show a plan and wait for a person's go-ahead before removing content or changing a running game.
+`/mcp` serves the streamable HTTP transport, statelessly, behind the same token. Its tools are `whoami`, `get_spec`, `lint_document`, `list_games`, `get_game`, `get_outline`, `get_objective`, `lint_game`, `get_unpublished`, `publish_game`, `plan_update`, `apply_update`, `create_game`, `duplicate_game` and `save_as_template`, and the spec is the resource `rapua://spec/v8`. The server's instructions tell agents to show a plan and wait for a person's go-ahead before removing content or changing a running game.
 
 The tools call `services.GameAPIService`, as the JSON handlers do, so both enforce the same rules.

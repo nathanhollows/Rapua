@@ -64,5 +64,9 @@ func (s *RunService) RecentActivity(
 	for _, run := range quest.Runs {
 		names[run.Code] = run.Name
 	}
-	return BuildActivity(events, quest.Objectives, names, limit), nil
+	objectives, err := s.PlayedObjectives(ctx, quest.ID)
+	if err != nil {
+		return nil, err
+	}
+	return BuildActivity(events, objectives, names, limit), nil
 }

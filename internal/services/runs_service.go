@@ -40,7 +40,7 @@ type RunService struct {
 	teamRepo                       repositories.RunRepository
 	creditService                  RunCreditService
 	blockStateRepo                 repositories.BlockStateRepository
-	objectiveRepo                  repositories.ObjectiveRepository
+	objectiveRepo                  repositories.ObjectiveReader
 	objectiveContextCompletionRepo repositories.ObjectiveContextCompletionRepository
 	sectionFinishRepo              repositories.SectionFinishRepository
 	runEventRepo                   repositories.RunEventRepository
@@ -55,10 +55,10 @@ func NewRunService(
 	tr repositories.RunRepository,
 	creditService RunCreditService,
 	bsr repositories.BlockStateRepository,
-	objectiveRepo repositories.ObjectiveRepository,
+	objectiveRepo repositories.ObjectiveReader,
 	objectiveContextCompletionRepo repositories.ObjectiveContextCompletionRepository,
 	sectionFinishRepo repositories.SectionFinishRepository,
-	blockRepo repositories.BlockRepository,
+	blockRepo repositories.BlockReader,
 	runEventRepo repositories.RunEventRepository,
 	runVariableRepo repositories.RunVariableRepository,
 ) *RunService {
@@ -348,6 +348,36 @@ func (s *RunService) GetCompletedObjectives(ctx context.Context, questID, runCod
 	return result, nil
 }
 
+// PlayedObjectives returns the objectives teams have, so that live views do not
+// report on edits still waiting to be published.
+func (s *RunService) PlayedObjectives(ctx context.Context, questID string) ([]models.Objective, error) {
+	objectives, err := s.objectiveRepo.FindTreeByQuestID(ctx, questID)
+	if err != nil {
+		return nil, fmt.Errorf("loading the objectives teams have: %w", err)
+	}
+	return objectives, nil
+}
+
+// PlayedSettings returns the settings teams have, which differ from the
+// editor's while edits are waiting to be published.
+func (s *RunService) PlayedSettings(ctx context.Context, questID string) (models.QuestSettings, error) {
+	// The repository only loads a quest for a run, so ask on behalf of a blank one.
+	run := models.Run{QuestID: questID, Quest: models.Quest{ID: questID}}
+	if err := s.teamRepo.LoadQuest(ctx, &run); err != nil {
+		return models.QuestSettings{}, fmt.Errorf("loading the settings teams have: %w", err)
+	}
+	return run.Quest.Settings, nil
+}
+
+// PlayingNow counts the teams who would see a change to the quest at once.
+func (s *RunService) PlayingNow(ctx context.Context, questID string) (int, error) {
+	tallies, err := s.teamRepo.Tally(ctx, []string{questID}, time.Now().Add(-playingWithin))
+	if err != nil {
+		return 0, fmt.Errorf("counting the teams playing: %w", err)
+	}
+	return tallies[questID].PlayingNow, nil
+}
+
 // LastSeenByRun reports each run's most recent block interaction, keyed by run code.
 func (s *RunService) LastSeenByRun(ctx context.Context, questID string) (map[string]time.Time, error) {
 	return s.blockStateRepo.LastSeenByRun(ctx, questID)
@@ -365,7 +395,12 @@ func (s *RunService) GetRunLog(ctx context.Context, quest *models.Quest, team *m
 		return RunLog{}, fmt.Errorf("loading the quest's pace: %w", err)
 	}
 
-	return BuildRunLog(events, quest.Objectives, QuestBaseline(times), time.Now()), nil
+	objectives, err := s.PlayedObjectives(ctx, quest.ID)
+	if err != nil {
+		return RunLog{}, err
+	}
+
+	return BuildRunLog(events, objectives, QuestBaseline(times), time.Now()), nil
 }
 
 // newCode generates an alpha string of easily recognisable characters.

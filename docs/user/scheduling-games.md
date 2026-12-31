@@ -2,6 +2,8 @@
 title: "Scheduling Games"
 sidebar: true
 order: 13
+tag: updated
+tag_until: 2027-01-14
 ---
 
 # Scheduling Games
@@ -14,9 +16,9 @@ Control when your game starts and ends. You can run games manually or schedule t
 
 Use the **Start** and **Stop** buttons on the Activity Tracker to control the game manually.
 
-**Start**: Opens the game immediately. Teams can begin playing.
+**Start**: Opens the game immediately. Teams can begin playing, with your latest edits.
 
-**Stop** - Closes the game immediately. Teams can no longer play, and the quest becomes editable again.
+**Stop** - Closes the game immediately. Teams can no longer play. Edits you haven't published go out with your next edit, or when you reopen the quest.
 
 Manual buttons override any scheduled times.
 

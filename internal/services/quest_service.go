@@ -21,6 +21,7 @@ type QuestService struct {
 	instanceSettingsRepo repositories.QuestSettingsRepository
 	blockRepo            repositories.BlockRepository
 	objectiveRepo        repositories.ObjectiveRepository
+	published            publishedCopier
 }
 
 func NewQuestService(
@@ -29,6 +30,7 @@ func NewQuestService(
 	instanceSettingsRepo repositories.QuestSettingsRepository,
 	blockRepo repositories.BlockRepository,
 	objectiveRepo repositories.ObjectiveRepository,
+	published publishedCopier,
 ) *QuestService {
 	return &QuestService{
 		transactor:           transactor,
@@ -36,6 +38,7 @@ func NewQuestService(
 		instanceSettingsRepo: instanceSettingsRepo,
 		blockRepo:            blockRepo,
 		objectiveRepo:        objectiveRepo,
+		published:            published,
 	}
 }
 
@@ -97,6 +100,10 @@ func (s *QuestService) CreateQuest(
 	}
 	if err := s.createDefaultFinishBlocksTx(ctx, tx, instance); err != nil {
 		return nil, fmt.Errorf("creating default finish blocks: %w", err)
+	}
+
+	if err := s.published.CopyTx(ctx, tx, instance.ID); err != nil {
+		return nil, err
 	}
 
 	if err := tx.Commit(); err != nil {

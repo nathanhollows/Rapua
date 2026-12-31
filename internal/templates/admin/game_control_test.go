@@ -82,13 +82,27 @@ func TestJustNowSlot_OnlyHoldsTheFeedWhileTheGameIsLive(t *testing.T) {
 }
 
 func TestJustNowSlot_SwapsOutOfBandWhenAsked(t *testing.T) {
-	assert.Contains(t, render(t, templates.JustNowSlot(gameQuest(time.Time{}, time.Time{}), true)), `hx-swap-oob="true"`)
+	assert.Contains(
+		t,
+		render(t, templates.JustNowSlot(gameQuest(time.Time{}, time.Time{}), true)),
+		`hx-swap-oob="true"`,
+	)
 	assert.NotContains(t, render(t, templates.JustNowSlot(gameQuest(time.Time{}, time.Time{}), false)), "hx-swap-oob")
 }
 
 func TestRecentActivity_NamesTheTeamAndLinksToItsRun(t *testing.T) {
 	entries := []services.ActivityEntry{
-		{RunCode: "HKAH", RunName: "Haka Hustlers", RunLogEntry: services.RunLogEntry{Kind: services.RunLogAnswer, BlockName: "Scan", Title: "Resource Centre", Points: 30, Time: time.Now()}},
+		{
+			RunCode: "HKAH",
+			RunName: "Haka Hustlers",
+			RunLogEntry: services.RunLogEntry{
+				Kind:      services.RunLogAnswer,
+				BlockName: "Scan",
+				Title:     "Resource Centre",
+				Points:    30,
+				Time:      time.Now(),
+			},
+		},
 		{RunCode: "PQRS", RunLogEntry: services.RunLogEntry{Kind: services.RunLogStart, Time: time.Now()}},
 	}
 	html := render(t, templates.RecentActivity(entries, true))
@@ -104,7 +118,9 @@ func TestRecentActivity_NamesTheTeamAndLinksToItsRun(t *testing.T) {
 }
 
 func TestRecentActivity_HidesPointsWhenTheQuestDoesNotScore(t *testing.T) {
-	entries := []services.ActivityEntry{{RunCode: "HKAH", RunLogEntry: services.RunLogEntry{Kind: services.RunLogAnswer, Points: 30, Time: time.Now()}}}
+	entries := []services.ActivityEntry{
+		{RunCode: "HKAH", RunLogEntry: services.RunLogEntry{Kind: services.RunLogAnswer, Points: 30, Time: time.Now()}},
+	}
 
 	assert.NotContains(t, render(t, templates.RecentActivity(entries, false)), "+30")
 }
@@ -114,7 +130,10 @@ func TestRecentActivity_SaysWhenThereIsNothingYet(t *testing.T) {
 }
 
 func TestGameControl_CarriesTheFlashMessage(t *testing.T) {
-	html := render(t, templates.GameControl(gameQuest(time.Time{}, time.Time{}), 100, *flash.NewSuccess("Game started!")))
+	html := render(
+		t,
+		templates.GameControl(gameQuest(time.Time{}, time.Time{}), 100, *flash.NewSuccess("Game started!")),
+	)
 
 	assert.Contains(t, html, "Game started!")
 }

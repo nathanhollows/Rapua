@@ -30,9 +30,10 @@ var (
 	ErrAPITemplate = errors.New("templates cannot be changed through the API")
 	// ErrPlanStale is a game whose content changed after it was planned.
 	ErrPlanStale = errors.New("the game has changed since this plan; plan the change again")
-	// ErrAPILiveGame is a running game, planned without asking to change one.
-	ErrAPILiveGame = errors.New(
-		"this game is running; check with a person, then plan again with allow_live")
+	// ErrAPIUnpublished is a running game holding edits an allow_live change
+	// would publish along with its own.
+	ErrAPIUnpublished = errors.New(
+		"other edits are waiting to be published; ask the person to publish them, or plan without allow_live")
 	// ErrAPIObjectiveNotFound is an objective the game does not have.
 	ErrAPIObjectiveNotFound = errors.New("this game has no objective with that id or slug")
 	// ErrAPIOneChange is a change sent as neither edits nor a document, or both.
@@ -126,6 +127,7 @@ type GameAPIDeps struct {
 	BlockStates GameAPIBlockStates
 	Templates   GameAPITemplates
 	Copier      GameAPICopier
+	Publisher   GameAPIPublisher
 	Plans       *PlanTokenService
 }
 
@@ -142,6 +144,7 @@ type GameAPIService struct {
 	blockStates GameAPIBlockStates
 	templates   GameAPITemplates
 	copier      GameAPICopier
+	publisher   GameAPIPublisher
 	plans       *PlanTokenService
 }
 
@@ -149,7 +152,8 @@ func NewGameAPIService(deps GameAPIDeps) *GameAPIService {
 	return &GameAPIService{
 		logger: deps.Logger, tokens: deps.Tokens, quests: deps.Quests, export: deps.Export, history: deps.History,
 		importer: deps.Importer, runs: deps.Runs, blockStates: deps.BlockStates, templates: deps.Templates,
-		copier: deps.Copier, plans: deps.Plans,
+		copier:    deps.Copier,
+		publisher: deps.Publisher, plans: deps.Plans,
 	}
 }
 

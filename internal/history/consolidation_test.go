@@ -3,6 +3,7 @@ package history_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"testing"
 	"time"
@@ -170,6 +171,25 @@ func TestConsolidation_AnOldBurstBecomesOneEntryThatStillCountsItsEdits(t *testi
 	require.Len(t, changes, 1)
 	assert.Empty(t, changes[0].Before, "before the first edit")
 	assert.Equal(t, "Fin", changes[0].After, "after the last")
+}
+
+// A merge cannot be undone, so without the publish times none is made.
+func TestConsolidation_MergesNothingWhenPublishTimesCannotBeRead(t *testing.T) {
+	h, cleanup := newConsolidationHarness(t)
+	defer cleanup()
+	ids := h.burst(settled, "F", "Fi", "Fin")
+	h.newest()
+	h.history.SplitAt(func(context.Context, string) ([]time.Time, error) {
+		return nil, errors.New("disk full")
+	})
+
+	_, err := h.consolidation.ConsolidateQuest(context.Background(), h.questID)
+
+	require.Error(t, err)
+	stored := h.stored()
+	for _, id := range ids {
+		assert.Contains(t, stored, id)
+	}
 }
 
 func TestConsolidation_TheListStillSaysHowManyButCannotListThem(t *testing.T) {

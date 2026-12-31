@@ -26,7 +26,6 @@
 	const idsIn = (zone) => (rail(zone) ? qa('.rl-item', rail(zone)).map((item) => item.dataset.id) : []);
 	const zoneOfItem = (item) => item.closest('[data-rail]').dataset.rail;
 	const pointsEnabled = () => q('[data-objective-editor]')?.dataset.pointsEnabled === 'true';
-	const locked = () => document.body.dataset.questLocked === 'true';
 	const phoneList = (zone) => q('[data-block-list]', q(`[data-preview="${zone}"]`) || document.createElement('div'));
 
 	function pointsInput(id) {
@@ -274,14 +273,13 @@
 			fallbackOnBody: true,
 			fallbackTolerance: 3,
 			scrollSensitivity: 80,
-			disabled: locked(),
 			onEnd: onDrop,
 		};
 	}
 
 	// Along the top the rail scrolls sideways, and a drag would fight the swipe.
 	const stacked = window.matchMedia('(max-width: 600px)');
-	const railDisabled = () => locked() || stacked.matches;
+	const railDisabled = () => stacked.matches;
 
 	function bindRails() {
 		if (!window.Sortable) return;
@@ -341,7 +339,6 @@
 				ghostClass: 'sortable-ghost',
 				forceFallback: true,
 				fallbackTolerance: 3,
-				disabled: locked(),
 				onEnd: () => { tidyRows(list); changed(list); },
 			});
 		});
@@ -608,12 +605,6 @@
 		stacked.addEventListener('change', () => {
 			qa('[data-rail]').forEach((el) => el._sortable?.option('disabled', railDisabled()));
 		});
-
-		document.body.addEventListener('quest-lock-change', (evt) => {
-			qa('[data-rail]').forEach((el) => el._sortable?.option('disabled', evt.detail.locked || stacked.matches));
-			qa('[data-block-list]').forEach((el) => el._sortable?.option('disabled', evt.detail.locked));
-			qa('[data-rows]').forEach((el) => el._sortable?.option('disabled', evt.detail.locked));
-		});
 	}
 
 	// The phone frame is a preference of whoever is editing, not of the page.
@@ -635,6 +626,18 @@
 		totals();
 		railMarkers();
 		zones().forEach((zone) => select(zone, idsIn(zone)[0]));
+		// Late enough that a boosted navigation has set the address and finished scrolling to the top.
+		setTimeout(showLinkedBlock, 100);
+	}
+
+	// A link can name a block, so whoever follows it lands on the thing it was about.
+	function showLinkedBlock() {
+		const id = new URLSearchParams(window.location.search).get('block');
+		const item = id && railItem(CSS.escape(id));
+		if (!item) return;
+		const zone = zoneOfItem(item);
+		select(zone, id);
+		section(zone).scrollIntoView({ block: 'start' });
 	}
 
 	init();

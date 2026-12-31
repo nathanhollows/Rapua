@@ -33,8 +33,8 @@ func setupObjectivePreviewServices(t *testing.T) (*services.CheckInService, *ser
 
 	checkInService := services.NewCheckInService(
 		db.NewTransactor(dbc),
-		repositories.NewRunRepository(dbc),
-		blockService,
+		repositories.NewRunRepository(dbc, nil),
+		blockService.BlockReadService,
 		repositories.NewObjectiveRepository(dbc),
 		repositories.NewObjectiveContextCompletionRepository(dbc),
 		repositories.NewSectionFinishRepository(dbc),

@@ -707,7 +707,7 @@ func Teams(teams []models.Run, credits int, summaries map[string]services.RunSum
 var downloadParts = []struct{ name, label, about string }{
 	{"runs", "Runs", "One line per run: code, name, times, points and how far they got."},
 	{"events", "Events", "One line per thing that happened, with the answers teams gave."},
-	{"quest", "Quest", "The quest as it is now, as a JSON file."},
+	{"quest", "Quest", "The quest as it is now, and each version published to teams."},
 	{"images", "Images", "The photos and videos teams uploaded, named by run code."},
 }
 

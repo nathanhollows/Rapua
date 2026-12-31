@@ -25,14 +25,10 @@ var (
 	ErrParentStranded         = errors.New("parent is not reachable from the root")
 )
 
-type ObjectiveRepository interface {
+// ObjectiveReader is all that serving teams needs, and all the published copy offers.
+type ObjectiveReader interface {
 	GetByID(ctx context.Context, objectiveID string) (*models.Objective, error)
 	GetByQuestIDAndSlug(ctx context.Context, questID, slug string) (*models.Objective, error)
-	// SlugAvailable reports whether a slug is free within a quest, ignoring
-	// excludeID so an objective keeps its own slug through a rename. It answers
-	// the question rather than returning a not-found error, because "no rows"
-	// is a storage detail.
-	SlugAvailable(ctx context.Context, questID, slug, excludeID string) (bool, error)
 	FindByIDs(ctx context.Context, questID string, objectiveIDs []string) ([]*models.Objective, error)
 	FindByQuestID(ctx context.Context, questID string) ([]models.Objective, error)
 	// FindTreeByQuestID returns every objective in a quest ordered so a parent
@@ -40,10 +36,6 @@ type ObjectiveRepository interface {
 	// query: the whole tree is small enough that walking it in memory beats a
 	// recursive query, and every caller wants all of it.
 	FindTreeByQuestID(ctx context.Context, questID string) ([]models.Objective, error)
-	// FindRoot returns the quest's root: the one objective with no parent. It
-	// is an error for a quest to hold several, since then no row is
-	// identifiable as the root and picking one would be a guess.
-	FindRoot(ctx context.Context, questID string) (*models.Objective, error)
 	// FindPublishedChildrenCount returns how many direct children an objective
 	// has that are in play. Drafts are excluded because the only caller is the
 	// completion band, and lint counts the same way: a band that counts a row
@@ -53,6 +45,20 @@ type ObjectiveRepository interface {
 	// It is scoped by quest because parent_id has no foreign key, so an id that
 	// leaked in from elsewhere would otherwise pull in another quest's rows.
 	FindChildren(ctx context.Context, questID, parentID string) ([]models.Objective, error)
+}
+
+type ObjectiveRepository interface {
+	ObjectiveReader
+
+	// SlugAvailable reports whether a slug is free within a quest, ignoring
+	// excludeID so an objective keeps its own slug through a rename. It answers
+	// the question rather than returning a not-found error, because "no rows"
+	// is a storage detail.
+	SlugAvailable(ctx context.Context, questID, slug, excludeID string) (bool, error)
+	// FindRoot returns the quest's root: the one objective with no parent. It
+	// is an error for a quest to hold several, since then no row is
+	// identifiable as the root and picking one would be a guess.
+	FindRoot(ctx context.Context, questID string) (*models.Objective, error)
 	// Reposition moves an objective under newParentID, ending up at index
 	// newPosition among its siblings there. It is the only way to change an
 	// objective's place in the tree; UpdateTx deliberately cannot.
@@ -97,16 +103,23 @@ type Placement struct {
 
 type objectiveRepository struct {
 	db *bun.DB
+	reading
 }
 
 func NewObjectiveRepository(db *bun.DB) ObjectiveRepository {
 	return &objectiveRepository{db: db}
 }
 
+// NewPublishedObjectiveRepository reads what has been published, for serving teams.
+func NewPublishedObjectiveRepository(db *bun.DB, showsEdits ShowsEdits) ObjectiveReader {
+	return &objectiveRepository{db: db, reading: reading{published: true, showsEdits: showsEdits}}
+}
+
 func (r *objectiveRepository) GetByID(ctx context.Context, objectiveID string) (*models.Objective, error) {
 	var objective models.Objective
 	err := r.db.NewSelect().
 		Model(&objective).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("id = ?", objectiveID).
 		Scan(ctx)
 	if err != nil {
@@ -122,6 +135,7 @@ func (r *objectiveRepository) GetByQuestIDAndSlug(
 	var objective models.Objective
 	err := r.db.NewSelect().
 		Model(&objective).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("quest_id = ? AND slug = ?", questID, slug).
 		Scan(ctx)
 	if err != nil {
@@ -158,6 +172,7 @@ func (r *objectiveRepository) FindByIDs(
 	var objectives []*models.Objective
 	err := r.db.NewSelect().
 		Model(&objectives).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("quest_id = ?", questID).
 		Where("id IN (?)", bun.In(objectiveIDs)).
 		Scan(ctx)
@@ -174,6 +189,7 @@ func (r *objectiveRepository) FindByQuestID(ctx context.Context, questID string)
 	var objectives []models.Objective
 	err := r.db.NewSelect().
 		Model(&objectives).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("quest_id = ?", questID).
 		Scan(ctx)
 	if err != nil {
@@ -191,6 +207,7 @@ func (r *objectiveRepository) FindTreeByQuestID(
 	var objectives []models.Objective
 	err := r.db.NewSelect().
 		Model(&objectives).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("quest_id = ?", questID).
 		Order("position ASC", "id ASC").
 		Scan(ctx)
@@ -273,6 +290,7 @@ func findUnattached(ctx context.Context, db bun.IDB, questID string) ([]models.O
 func (r *objectiveRepository) FindPublishedChildrenCount(ctx context.Context, parentID string) (int, error) {
 	count, err := r.db.NewSelect().
 		Model((*models.Objective)(nil)).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("parent_id = ?", parentID).
 		Where("draft = ?", false).
 		Count(ctx)
@@ -288,6 +306,7 @@ func (r *objectiveRepository) FindChildren(
 	var objectives []models.Objective
 	err := r.db.NewSelect().
 		Model(&objectives).
+		ModelTableExpr(r.table(ctx, "objectives", "objective")).
 		Where("quest_id = ? AND parent_id = ?", questID, parentID).
 		Order("position ASC", "id ASC").
 		Scan(ctx)

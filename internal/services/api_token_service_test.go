@@ -73,20 +73,36 @@ func newGameAPIServiceWith(
 	importer := services.NewImportService(
 		logger, transactor, questRepo, settingsRepo, objectiveRepo, blockRepo,
 		repositories.NewTrashedStateRepository(),
+		repositories.NewPublishedQuestRepository(dbc),
 	)
-	duplication := services.NewDuplicationService(logger, transactor, questRepo, settingsRepo, objectiveRepo, blockRepo)
+	duplication := services.NewDuplicationService(
+		logger,
+		transactor,
+		questRepo,
+		settingsRepo,
+		objectiveRepo,
+		blockRepo,
+		repositories.NewPublishedQuestRepository(dbc),
+		repositories.NewCopyOriginRepository(dbc),
+	)
 	templates := services.NewTemplateService(
 		duplication,
 		questRepo,
 		settingsRepo,
 		repositories.NewShareLinkRepository(dbc),
 	)
+	historyService := history.NewService(repositories.NewQuestEditRepository(dbc), export, importer, transactor, logger)
+	publishing := services.NewPublishService(
+		repositories.NewPublishedQuestRepository(dbc), questRepo, export, transactor, historyService.Lock, logger,
+	)
+	historyService.OnRecorded(publishing.AfterEdit)
 	deps := services.GameAPIDeps{
 		Logger: logger,
 		Tokens: tokens, Quests: questRepo, Export: export, Importer: importer, Templates: &templates,
 		Copier:      duplication,
-		History:     history.NewService(repositories.NewQuestEditRepository(dbc), export, importer, transactor, logger),
-		Runs:        repositories.NewRunRepository(dbc),
+		History:     historyService,
+		Publisher:   publishing,
+		Runs:        repositories.NewRunRepository(dbc, nil),
 		BlockStates: blockStateRepo,
 		Plans:       services.NewPlanTokenService([]byte("test-secret")),
 	}
@@ -401,6 +417,7 @@ func (f apiTokenFixture) importDoc(t *testing.T, doc *game.GameDoc) string {
 		repositories.NewQuestSettingsRepository(f.dbc), repositories.NewObjectiveRepository(f.dbc),
 		repositories.NewBlockRepository(f.dbc, repositories.NewBlockStateRepository(f.dbc)),
 		repositories.NewTrashedStateRepository(),
+		repositories.NewPublishedQuestRepository(f.dbc),
 	)
 	created, err := importer.ImportCreate(context.Background(), f.userID, doc)
 	require.NoError(t, err)

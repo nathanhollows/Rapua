@@ -580,7 +580,7 @@ func TestBlockRepository_DuplicateBlocksByOwnerTx(t *testing.T) {
 		require.NoError(t, err)
 		defer tx.Rollback()
 
-		err = repo.DuplicateBlocksByOwnerTx(ctx, tx, oldOwnerID, newOwnerID)
+		_, err = repo.DuplicateBlocksByOwnerTx(ctx, tx, oldOwnerID, newOwnerID)
 		require.NoError(t, err)
 
 		err = tx.Commit()
@@ -615,7 +615,7 @@ func TestBlockRepository_DuplicateBlocksByOwnerTx(t *testing.T) {
 		tx, err := transactor.BeginTx(ctx, &sql.TxOptions{})
 		require.NoError(t, err)
 
-		err = repo.DuplicateBlocksByOwnerTx(ctx, tx, oldOwnerID, newOwnerID)
+		_, err = repo.DuplicateBlocksByOwnerTx(ctx, tx, oldOwnerID, newOwnerID)
 		require.NoError(t, err)
 
 		// Rollback

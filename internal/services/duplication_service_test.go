@@ -45,6 +45,7 @@ func setupDuplicationService(t *testing.T) (
 		instanceSettingsRepo,
 		objectiveRepo,
 		blockRepo,
+		repositories.NewPublishedQuestRepository(dbc), repositories.NewCopyOriginRepository(dbc),
 	)
 
 	return duplicationService, transactor, instanceRepo, instanceSettingsRepo,
@@ -94,7 +95,7 @@ func TestDuplicationService_DuplicateQuest(t *testing.T) {
 
 		tx, err = transactor.BeginTx(ctx, &sql.TxOptions{})
 		require.NoError(t, err)
-		err = blockRepo.DuplicateBlocksByOwnerTx(ctx, tx, "template-id", objective.ID)
+		_, err = blockRepo.DuplicateBlocksByOwnerTx(ctx, tx, "template-id", objective.ID)
 		require.NoError(t, err)
 		err = tx.Commit()
 		require.NoError(t, err)

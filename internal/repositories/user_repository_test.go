@@ -193,3 +193,35 @@ func TestUserRepository_Delete(t *testing.T) {
 	require.Error(t, err)
 	assert.Empty(t, fetchedUser)
 }
+
+func TestUserRepository_QuestsComeLastEditedFirst(t *testing.T) {
+	dbc, cleanup := setupDB(t)
+	defer cleanup()
+	ctx := context.Background()
+	repo := repositories.NewUserRepository(dbc)
+
+	user := &models.User{ID: gofakeit.UUID(), Email: gofakeit.Email(), Provider: "local"}
+	require.NoError(t, repo.Create(ctx, user))
+
+	day := func(d int) time.Time { return time.Date(2026, time.January, d, 0, 0, 0, 0, time.UTC) }
+	quests := []models.Quest{
+		{ID: "old", UserID: user.ID, CreatedAt: day(1)},
+		{ID: "new", UserID: user.ID, CreatedAt: day(3)},
+		{ID: "edited", UserID: user.ID, CreatedAt: day(2)},
+	}
+	_, err := dbc.NewInsert().Model(&quests).Exec(ctx)
+	require.NoError(t, err)
+	_, err = dbc.NewInsert().Model(&models.QuestEdit{QuestID: "edited", CreatedAt: day(4)}).Exec(ctx)
+	require.NoError(t, err)
+
+	fetched, err := repo.GetByID(ctx, user.ID)
+	require.NoError(t, err)
+
+	ids := make([]string, len(fetched.Quests))
+	for i, q := range fetched.Quests {
+		ids[i] = q.ID
+	}
+	assert.Equal(t, []string{"edited", "new", "old"}, ids)
+	assert.True(t, fetched.Quests[0].LastEdited.Equal(day(4)), "the last edit is read back")
+	assert.True(t, fetched.Quests[1].LastEdited.IsZero(), "no history, no date")
+}

@@ -24,8 +24,8 @@ var ErrSecretOutOfReach = errors.New("secret is out of reach")
 type CheckInService struct {
 	transactor                     db.Transactor
 	teamRepo                       repositories.RunRepository
-	blockService                   *BlockService
-	objectiveRepo                  repositories.ObjectiveRepository
+	blockService                   *BlockReadService
+	objectiveRepo                  repositories.ObjectiveReader
 	objectiveContextCompletionRepo repositories.ObjectiveContextCompletionRepository
 	runEventRepo                   repositories.RunEventRepository
 	runVariableRepo                repositories.RunVariableRepository
@@ -35,11 +35,11 @@ type CheckInService struct {
 func NewCheckInService(
 	transactor db.Transactor,
 	teamRepo repositories.RunRepository,
-	blockService *BlockService,
-	objectiveRepo repositories.ObjectiveRepository,
+	blockService *BlockReadService,
+	objectiveRepo repositories.ObjectiveReader,
 	objectiveContextCompletionRepo repositories.ObjectiveContextCompletionRepository,
 	sectionFinishRepo repositories.SectionFinishRepository,
-	blockRepo repositories.BlockRepository,
+	blockRepo repositories.BlockReader,
 	runEventRepo repositories.RunEventRepository,
 	runVariableRepo repositories.RunVariableRepository,
 ) *CheckInService {

@@ -1,0 +1,59 @@
+package templates
+
+import (
+	"fmt"
+
+	"github.com/nathanhollows/Rapua/v8/internal/services"
+)
+
+// WorthALook is one closed row, and nothing at all when there is nothing to report.
+templ WorthALook(found services.QuestFindings) {
+	if cards := findingCards(found); found.Enough() && len(cards) > 0 {
+		<details class="panel worth mb-5" data-worth data-limit={ fmt.Sprint(services.WorthALookMax) }>
+			<summary>
+				<span class="text-warning">
+					@icon("triangle-alert", templ.Attributes{"class": "w-5 h-5"})
+				</span>
+				<span class="worth-head" data-worth-head>{ findingsHeading(shownCards(cards)) }</span>
+				<span class="worth-titles" data-worth-titles>{ findingTitles(shownCards(cards)) }</span>
+				@icon("chevron-down", templ.Attributes{"class": "worth-chevron w-5 h-5"})
+			</summary>
+			<ul>
+				for i, card := range cards {
+					<li
+						data-finding={ card.Key }
+						data-teams={ fmt.Sprint(card.Teams) }
+						data-title={ card.Title }
+						hidden?={ i >= services.WorthALookMax }
+					>
+						<div class="worth-text">
+							<h3>{ card.Title }</h3>
+							<p>
+								@findingParts(card.Text)
+							</p>
+							if card.Quote != "" {
+								<p class="worth-quote" title={ card.Quote }>{ card.Quote }</p>
+							}
+						</div>
+						<div class="worth-act">
+							if card.Href != "" {
+								<a href={ templ.URL(card.Href) } class="btn btn-sm">{ card.Action }</a>
+							}
+							<button type="button" class="btn btn-sm btn-ghost" data-dismiss>Dismiss</button>
+						</div>
+					</li>
+				}
+			</ul>
+		</details>
+	}
+}
+
+templ findingParts(parts []findingPart) {
+	for _, part := range parts {
+		if part.Means != "" {
+			<span class="finding-term tooltip" data-tip={ part.Means } tabindex="0">{ part.Text }</span>
+		} else {
+			{ part.Text }
+		}
+	}
+}

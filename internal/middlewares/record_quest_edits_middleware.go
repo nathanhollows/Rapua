@@ -64,3 +64,7 @@ func RecordQuestEdits(
 		}
 	})
 }
+
+func isReadOnlyMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
+}

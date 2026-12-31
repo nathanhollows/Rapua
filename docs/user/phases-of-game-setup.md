@@ -2,6 +2,8 @@
 title: "Phases of Game Setup"
 sidebar: true
 order: 3
+tag: updated
+tag_until: 2027-01-14
 ---
 
 # Phases of Game Setup
@@ -36,7 +38,8 @@ Conduct a trial run to identify issues and improve flow:
 - **Start the Game** - Log in via [`/play`](/play) or [the homepage](/), then work through the objectives, scan QR codes, and complete activities.
 - **Simulate Real Play** - Carry out the game from a player’s perspective.
 - **Measure Time** - Track how long each stage takes.
-- **Make Changes** - Adjust content, interactions, and objectives as needed. Stop the game first: a running game is locked, because a change reaches players straight away.
+- **Watch Your Testers** - [Trouble spots](/docs/user/trouble-spots) waits for five teams, so a small trial needs your own eyes.
+- **Make Changes** - Adjust content, interactions, and objectives as needed. While the game is open, players keep the version they had until you publish.
 - **Delete Team Data** - [Delete the test teams](/docs/user/players-and-teams#deleting-teams) and add a fresh set for the live game.
 
 ## 4. Iteration
@@ -54,7 +57,8 @@ Refine the game by addressing gaps and optimizing the experience:
 Once testing is complete:
 
 - **Start the Game** - [Distribute team codes](/docs/user/players-and-teams#distributing-team-codes) and launch the session.
-- **Monitor and Support** - Observe and document player experiences.
+- **Monitor and Support** - Observe and document player experiences. Check [Activity](/admin/activity) for [trouble spots](/docs/user/trouble-spots), where several teams are getting caught.
+- **Fix as You Go** - Correct a clue or an answer and publish it, without stopping the game.
 - **Collect Feedback** - Use participant insights to refine future iterations.
 
 Following these steps will ensure a smooth setup and a successful game experience. Remember, each game is unique, so adapt these steps to suit your specific needs.

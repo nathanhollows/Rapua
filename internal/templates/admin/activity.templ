@@ -88,6 +88,7 @@ templ ActivityTracker(quest models.Quest, summaries map[string]services.RunSumma
 	<div class="px-5 mb-5">
 		@ActivityStats(quest, summaries)
 	</div>
+	<div class="px-5 empty:hidden" id="findings" hx-get="/admin/activity/findings" hx-trigger="load, every 60s [!document.querySelector('#findings :focus-visible, #findings .finding-term:focus')]" hx-swap="innerHTML"></div>
 	<div class="split px-5">
 		<div class="w-full min-w-0 overflow-x-hidden">
 			<!-- No padding below the table, and clipped to the card's corners:
@@ -165,8 +166,8 @@ templ ActivityTracker(quest models.Quest, summaries map[string]services.RunSumma
 	@teamModal()
 }
 
-// JustNowSlot is empty unless the game is live, so the leaderboard keeps the
-// row to itself. Start and Stop swap it out-of-band.
+// JustNowSlot holds no card unless there is something to say, so the
+// leaderboard keeps the row to itself. Start and Stop swap it out-of-band.
 templ JustNowSlot(quest models.Quest, oob bool) {
 	<div
 		id="just-now"
@@ -491,6 +492,24 @@ func countdownParts(target time.Time) (days, hours, minutes, seconds int) {
 	return left / secondsPerDay, left % secondsPerDay / secondsPerHour, left % secondsPerHour / secondsPerMinute, left % secondsPerMinute
 }
 
+// GameLine is the card's sentence about teams and credits. It also travels out
+// of band with the figures, so the two never disagree.
+templ GameLine(quest models.Quest, credits int, oob bool) {
+	{{ outlook := gameCredits(quest, credits) }}
+	<p
+		id="game-line"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		if quest.GetStatus() == models.Active && !gameEndScheduled(quest) && !outlook.warns() {
+			The game will stay open until you close it.
+			{ " " }
+		}
+		@gameOutlook(outlook)
+	</p>
+}
+
 // The whole card is swapped on a state change, so every control over the state lives in it.
 templ GameControl(quest models.Quest, credits int, messages ...flash.Message) {
 	for _, msg := range messages {
@@ -500,7 +519,6 @@ templ GameControl(quest models.Quest, credits int, messages ...flash.Message) {
 	{{ iconName, _, _ := questStatusLook(quest) }}
 	{{ endSet := gameEndScheduled(quest) }}
 	{{ target, countdownLabel := gameCountdown(quest) }}
-	{{ outlook := gameCredits(quest, credits) }}
 	<div
 		id="schedule-status"
 		class={ "panel game", templ.KV("game-open", status == models.Active), templ.KV("game-scheduled", status == models.Scheduled) }
@@ -515,20 +533,12 @@ templ GameControl(quest models.Quest, credits int, messages ...flash.Message) {
 				switch status {
 					case models.Active:
 						<h2>The game is open</h2>
-						<p>
-							if !endSet && !outlook.warns() {
-								The game will stay open until you close it.
-								{ " " }
-							}
-							@gameOutlook(outlook)
-						</p>
+						@GameLine(quest, credits, false)
 					case models.Scheduled:
 						<h2>
 							<time datetime={ quest.StartTime.Time.UTC().Format(time.RFC3339) } data-starts-at>{ startsAt(quest) }</time>
 						</h2>
-						<p>
-							@gameOutlook(outlook)
-						</p>
+						@GameLine(quest, credits, false)
 					case models.Closed:
 						<h2>The game is closed</h2>
 						<p>Nobody can start a run. Start it now, or set a time.</p>

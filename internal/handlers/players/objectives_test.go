@@ -32,7 +32,7 @@ func setupObjectivesHandlerServices(t *testing.T) (
 	transactor := db.NewTransactor(dbc)
 	objectiveRepo := repositories.NewObjectiveRepository(dbc)
 	objectiveContextCompletionRepo := repositories.NewObjectiveContextCompletionRepository(dbc)
-	teamRepo := repositories.NewRunRepository(dbc)
+	teamRepo := repositories.NewRunRepository(dbc, nil)
 	instanceRepo := repositories.NewQuestRepository(dbc)
 	blockStateRepo := repositories.NewBlockStateRepository(dbc)
 	blockRepo := repositories.NewBlockRepository(dbc, blockStateRepo)
@@ -111,7 +111,7 @@ func createTestObjectiveQuest(t *testing.T, dbc *bun.DB, instanceRepo repositori
 		Name:    "Test Team",
 		QuestID: instance.ID,
 	}
-	teamRepo := repositories.NewRunRepository(dbc)
+	teamRepo := repositories.NewRunRepository(dbc, nil)
 	err = teamRepo.InsertBatch(ctx, []models.Run{team})
 	require.NoError(t, err)
 

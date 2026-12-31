@@ -84,15 +84,6 @@ func TestEditObjective_ListSeparatesInteractiveFromStatic(t *testing.T) {
 
 // Choosing a block works while a running quest is locked: looking at a block
 // edits nothing, and a locked page that cannot be read helps no one.
-func TestEditObjective_ListStaysUsableUnderTheLock(t *testing.T) {
-	proof, reveal := sampleBlocks()
-	html := renderEditorWith(t, proof, reveal, models.QuestSettings{})
-
-	for _, item := range strings.Split(html, `<button type="button" data-ignore-lock data-id="`)[1:] {
-		assert.Contains(t, item[:200], "rl-item", "each list row is exempt from the lock")
-	}
-}
-
 // Reveal is optional: with none, a player goes straight back to the list, and
 // the author is told so where the blocks would be.
 func TestEditObjective_EmptyRevealExplainsItself(t *testing.T) {
@@ -162,8 +153,6 @@ func TestEditObjective_EachPreviewOffersThePhoneFrame(t *testing.T) {
 	html := renderEditor(t)
 
 	assert.Equal(t, 2, strings.Count(html, `data-frame-toggle`), "proof and reveal")
-	assert.Equal(t, 2, strings.Count(html, `data-frame-toggle data-ignore-lock`),
-		"a live quest's lock must not stop the preview being redrawn")
 	assert.Contains(t, html, "Phone view")
 	assert.Equal(t, 2, strings.Count(html, `class="cf-dock player"`), "the player's dock, on proof and reveal")
 	assert.Contains(t, html, `/static/js/objective-editor.js`)

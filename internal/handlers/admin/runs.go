@@ -160,8 +160,12 @@ func (h *Handler) RunOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Loading the run's relations brought the settings its team has.
+	quest := user.CurrentQuest
+	quest.Settings = team.Quest.Settings
+
 	data := admin.TeamOverviewData{
-		Quest:         user.CurrentQuest,
+		Quest:         quest,
 		Run:           *team,
 		Notifications: notifications,
 		Uploads:       uploads,

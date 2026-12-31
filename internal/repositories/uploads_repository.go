@@ -95,14 +95,18 @@ func (r *UploadsRepository) DeleteByBlockID(ctx context.Context, blockID string)
 	return err
 }
 
-// GetOrphanedUploads retrieves all uploads that reference non-existent blocks.
-// This includes uploads where block_id is not null but the block doesn't exist.
+// GetOrphanedUploads retrieves uploads on deleted blocks, sparing team answers
+// (they go with their run) and uploads that players or an undo could still need.
 func (r *UploadsRepository) GetOrphanedUploads(ctx context.Context) ([]*models.Upload, error) {
 	var uploads []*models.Upload
 	err := r.db.NewSelect().
 		Model(&uploads).
 		Where("block_id IS NOT NULL").
 		Where("block_id NOT IN (SELECT id FROM blocks)").
+		Where("block_id NOT IN (SELECT id FROM published_blocks)").
+		Where("run_code IS NULL OR run_code = ''").
+		Where("id NOT IN (SELECT json_extract(data, '$.id') FROM trashed_state WHERE kind = ?)",
+			models.TrashedUploadLink).
 		Scan(ctx)
 	return uploads, err
 }

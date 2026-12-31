@@ -50,7 +50,9 @@ type Applied struct {
 	// Added lists what is new, whose ids only exist now, in document order.
 	Added []AddedItem `json:"added"`
 	Undo  string      `json:"undo,omitempty"`
-	// Warning is set when the change was made but History could not record it.
+	// Published is false while a running game holds edits back.
+	Published bool `json:"published"`
+	// Warning is set when the change was made but not recorded or published.
 	Warning string `json:"warning,omitempty"`
 }
 
@@ -203,7 +205,7 @@ const largePlan = 5
 
 // PlanOptions are what a plan carries besides the change.
 type PlanOptions struct {
-	// AllowLive asks to change a running game.
+	// AllowLive asks for a running game's change to be published when applied.
 	AllowLive bool
 	// Note says what the change does and why, for the person reading History.
 	Note string
@@ -261,8 +263,8 @@ func (s *GameAPIService) PlanUpdate(
 	if err = s.measure(ctx, quest, currentIdx, workIdx, plan); err != nil {
 		return nil, err
 	}
-	if plan.Damage.Live && !opts.AllowLive {
-		plan.Blockers = append(plan.Blockers, capitalise(ErrAPILiveGame))
+	if err = s.checkRelease(ctx, questID, opts.AllowLive, plan); err != nil {
+		return nil, err
 	}
 
 	diffed, err := cloneGameDoc(work)
@@ -367,6 +369,26 @@ func (s *GameAPIService) measure(
 	return nil
 }
 
+// checkRelease stops allow_live publishing a person's unfinished edits.
+func (s *GameAPIService) checkRelease(ctx context.Context, questID string, allowLive bool, plan *Plan) error {
+	if !plan.Damage.Live {
+		return nil
+	}
+	if !allowLive {
+		plan.Warnings = append(plan.Warnings,
+			"This game is running: the change is saved, but teams do not see it until it is published.")
+		return nil
+	}
+	pending, err := s.publisher.Pending(ctx, questID)
+	if err != nil {
+		return fmt.Errorf("finding what is waiting: %w", err)
+	}
+	if len(pending) > 0 {
+		plan.Blockers = append(plan.Blockers, capitalise(ErrAPIUnpublished))
+	}
+	return nil
+}
+
 // ApplyUpdate carries out a plan. It follows Undo's order: lock, record what a
 // person left unrecorded so it stays theirs, check nothing changed, write, and
 // record the write as one bulk change.
@@ -419,8 +441,14 @@ func (s *GameAPIService) ApplyUpdate(
 	if err = mayChange(p, quest); err != nil {
 		return nil, err
 	}
-	if quest.GetStatus() == models.Active && !claims.AllowLive {
-		return nil, ErrAPILiveGame
+	if quest.GetStatus() == models.Active && claims.AllowLive {
+		pending, pendingErr := s.publisher.Pending(ctx, questID)
+		if pendingErr != nil {
+			return nil, fmt.Errorf("finding what is waiting: %w", pendingErr)
+		}
+		if len(pending) > 0 {
+			return nil, ErrAPIUnpublished
+		}
 	}
 
 	work, err := change.result(current)
@@ -431,7 +459,9 @@ func (s *GameAPIService) ApplyUpdate(
 	if _, err = s.importer.ImportUpdate(ctx, p.User.ID, questID, work); err != nil {
 		return nil, err
 	}
-	return s.recordApplied(ctx, p, questID, claims.Note, current), nil
+	applied := s.recordApplied(ctx, p, questID, claims.Note, current)
+	s.release(ctx, p, quest, claims, applied)
+	return applied, nil
 }
 
 // recordApplied logs a change already made. A failure here is reported in the

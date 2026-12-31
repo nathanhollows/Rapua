@@ -181,8 +181,8 @@ func deleteUploadRows(ctx context.Context, tx *bun.Tx, uploads []*models.Upload)
 	return nil
 }
 
-// DeleteBlock keeps run progress and uploads so an undo can restore them. They
-// go when their run or quest does.
+// DeleteBlock keeps run progress and uploads: a team keeps what it did, and an
+// undo finds it still there. They go when their run or quest does.
 func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
 	tx, err := s.transactor.BeginTx(ctx, &sql.TxOptions{})
 	if err != nil {
@@ -195,7 +195,7 @@ func (s *DeleteService) DeleteBlock(ctx context.Context, blockID string) error {
 		}
 	}()
 
-	if err = s.trashedRepo.StashRunStateTx(ctx, tx, nil, []string{blockID}); err != nil {
+	if err = s.trashedRepo.StashUploadLinksTx(ctx, tx, []string{blockID}); err != nil {
 		_ = tx.Rollback()
 		return err
 	}
@@ -347,8 +347,7 @@ func (s *DeleteService) DeleteObjective(ctx context.Context, objectiveID string)
 		return err
 	}
 
-	// Stash first: deleting blocks cascades run_block_states.
-	if err = s.stashObjectiveState(ctx, tx, objectiveID); err != nil {
+	if err = s.stashObjectiveUploads(ctx, tx, objectiveID); err != nil {
 		_ = tx.Rollback()
 		return err
 	}
@@ -381,13 +380,13 @@ func (s *DeleteService) DeleteObjective(ctx context.Context, objectiveID string)
 	return tx.Commit()
 }
 
-func (s *DeleteService) stashObjectiveState(ctx context.Context, tx *bun.Tx, objectiveID string) error {
+func (s *DeleteService) stashObjectiveUploads(ctx context.Context, tx *bun.Tx, objectiveID string) error {
 	var blockIDs []string
 	if err := tx.NewSelect().Model((*models.Block)(nil)).Column("id").
 		Where("owner_id = ?", objectiveID).Scan(ctx, &blockIDs); err != nil {
 		return fmt.Errorf("listing blocks for objective: %w", err)
 	}
-	return s.trashedRepo.StashRunStateTx(ctx, tx, []string{objectiveID}, blockIDs)
+	return s.trashedRepo.StashUploadLinksTx(ctx, tx, blockIDs)
 }
 
 // objectiveBeforeDelete returns the row about to be deleted, or

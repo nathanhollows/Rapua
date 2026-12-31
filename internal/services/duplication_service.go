@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 
 	"github.com/nathanhollows/Rapua/v8/internal/db"
 	"github.com/nathanhollows/Rapua/v8/internal/repositories"
@@ -22,6 +23,8 @@ type DuplicationService struct {
 	instanceSettingsRepo repositories.QuestSettingsRepository
 	objectiveRepo        repositories.ObjectiveRepository
 	blockRepo            repositories.BlockRepository
+	published            publishedCopier
+	origins              copyRecorder
 }
 
 // NewDuplicationService creates a new DuplicationService with the provided dependencies.
@@ -32,6 +35,8 @@ func NewDuplicationService(
 	instanceSettingsRepo repositories.QuestSettingsRepository,
 	objectiveRepo repositories.ObjectiveRepository,
 	blockRepo repositories.BlockRepository,
+	published publishedCopier,
+	origins copyRecorder,
 ) *DuplicationService {
 	return &DuplicationService{
 		logger:               logger,
@@ -40,6 +45,8 @@ func NewDuplicationService(
 		instanceSettingsRepo: instanceSettingsRepo,
 		objectiveRepo:        objectiveRepo,
 		blockRepo:            blockRepo,
+		published:            published,
+		origins:              origins,
 	}
 }
 
@@ -263,21 +270,43 @@ func (s *DuplicationService) duplicateInstance(
 	}
 
 	objectiveIDMap := make(map[string]string, len(objectives))
+	objectiveCopies := make(map[string]string, len(objectives))
+	blockCopies := make(map[string]string)
 	for _, objective := range objectives {
-		newObjective, dupErr := s.duplicateObjective(ctx, tx, objective, newInstance.ID)
+		newObjective, copied, dupErr := s.duplicateObjective(ctx, tx, objective, newInstance.ID)
 		if dupErr != nil {
 			return nil, fmt.Errorf("duplicating objective %s: %w", objective.ID, dupErr)
 		}
 		objectiveIDMap[objective.ID] = newObjective.ID
+		objectiveCopies[newObjective.ID] = objective.ID
+		maps.Copy(blockCopies, copied)
 	}
 
 	// Duplicate blocks that belong directly to the instance (e.g., ContextStart and ContextFinish)
-	err = s.blockRepo.DuplicateBlocksByOwnerTx(ctx, tx, sourceInstance.ID, newInstance.ID)
+	pageCopies, err := s.blockRepo.DuplicateBlocksByOwnerTx(ctx, tx, sourceInstance.ID, newInstance.ID)
 	if err != nil {
 		return nil, fmt.Errorf("duplicating instance blocks: %w", err)
 	}
+	maps.Copy(blockCopies, pageCopies)
+
+	for _, copied := range []struct {
+		kind string
+		ids  map[string]string
+	}{
+		{models.CopyOfQuest, map[string]string{newInstance.ID: sourceInstance.ID}},
+		{models.CopyOfObjective, objectiveCopies},
+		{models.CopyOfBlock, blockCopies},
+	} {
+		if err := s.origins.RecordTx(ctx, tx, newInstance.ID, copied.kind, copied.ids); err != nil {
+			return nil, err
+		}
+	}
 
 	if err := s.remapObjectiveParents(ctx, tx, objectives, objectiveIDMap); err != nil {
+		return nil, err
+	}
+
+	if err := s.published.CopyTx(ctx, tx, newInstance.ID); err != nil {
 		return nil, err
 	}
 
@@ -290,7 +319,7 @@ func (s *DuplicationService) duplicateObjective(
 	tx *bun.Tx,
 	sourceObjective models.Objective,
 	newInstanceID string,
-) (*models.Objective, error) {
+) (*models.Objective, map[string]string, error) {
 	// Create new objective (copy all fields except ID, QuestID and placement).
 	newObjective := sourceObjective
 	newObjective.ID = "" // Reset ID so a new one is generated.
@@ -303,15 +332,15 @@ func (s *DuplicationService) duplicateObjective(
 
 	err := s.objectiveRepo.CreateTx(ctx, tx, &newObjective)
 	if err != nil {
-		return nil, fmt.Errorf("creating objective: %w", err)
+		return nil, nil, fmt.Errorf("creating objective: %w", err)
 	}
 
-	err = s.blockRepo.DuplicateBlocksByOwnerTx(ctx, tx, sourceObjective.ID, newObjective.ID)
+	blockCopies, err := s.blockRepo.DuplicateBlocksByOwnerTx(ctx, tx, sourceObjective.ID, newObjective.ID)
 	if err != nil {
-		return nil, fmt.Errorf("duplicating blocks: %w", err)
+		return nil, nil, fmt.Errorf("duplicating blocks: %w", err)
 	}
 
-	return &newObjective, nil
+	return &newObjective, blockCopies, nil
 }
 
 // remapObjectiveParents points each copy at the copy of its source's parent.

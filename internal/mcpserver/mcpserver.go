@@ -28,8 +28,10 @@ const instructions = `Rapua builds location-based quest games. Each game is a JS
 To change a game:
 1. get_outline for its structure, settings and ids, then get_objective for the objectives you will change. get_game returns everything, and is large.
 2. plan_update with edits: a list of small changes, made in order, that leave everything else alone. Always add a note saying what the change does and why, in plain words and at most 200 characters, such as "Shortened the harbour clues, because teams were running out of time". History shows it beside the change, where counts alone would not say what happened. The plan lists each change, what it would cost players, and anything blocking it.
-3. Show the plan to the person. Get their explicit go-ahead before applying anything that removes content or touches a game that is running: changes reach players straight away.
-4. apply_update with the same edits and the plan_token. A plan expires after 30 minutes, and is refused if the game changed since. The answer lists the ids of everything added.
+3. Show the plan to the person. Get their explicit go-ahead before applying anything that removes content or touches a game that is running.
+4. apply_update with the same edits and the plan_token. A plan expires after 30 minutes, and is refused if the game changed since. The answer lists the ids of everything added, and says whether teams have the change.
+
+A running game holds changes back until they are published, so "published": false means teams still see the old version: say so. Planning with allow_live publishes the change as it is applied. Otherwise the person publishes from Rapua, or you call get_unpublished, show them the whole list (it may include their own unfinished edits), and publish_game once they agree.
 
 Edits look like this. Targets are ids, or slugs for objectives:
 - {"op": "set", "fields": {"name": "Harbour walk", "settings": {"enable_points": false}}} changes the game's own settings.
@@ -117,8 +119,8 @@ func newServer(logger *slog.Logger, games api.GameService, p services.Principal,
 		Name: "plan_update",
 		Description: "Plans a change to a game without making it. Send edits, or a whole document to rewrite the game. " +
 			"Returns the changes, what they cost players, warnings, and blockers. With no blockers it returns a " +
-			"plan_token for apply_update. A running game is a blocker unless allow_live is true, which needs the " +
-			"person's go-ahead and a token that may change running games.",
+			"plan_token for apply_update. A running game's change waits to be published unless allow_live is true, " +
+			"which needs the person's go-ahead.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, t.planUpdate)
 	mcp.AddTool(server, &mcp.Tool{
@@ -127,6 +129,15 @@ func newServer(logger *slog.Logger, games api.GameService, p services.Principal,
 			"Confirm with the person first if the plan removes anything or the game is running.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(true)},
 	}, t.applyUpdate)
+	mcp.AddTool(server, readOnly("get_unpublished",
+		"Lists edits a game holds that its teams have not been given, with the seen value publish_game needs."),
+		t.getUnpublished)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "publish_game",
+		Description: "Gives teams everything get_unpublished listed. Show the person that list and get their " +
+			"go-ahead first. Needs a token that may change running games.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(true)},
+	}, t.publishGame)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "create_game",
 		Description: "Creates a new game from a document. It needs no plan: nothing existing changes.",
@@ -180,7 +191,7 @@ type planInput struct {
 	GameID    string         `json:"game_id"              jsonschema:"the game's id"`
 	Edits     []game.Edit    `json:"edits,omitempty"      jsonschema:"changes to make in order, leaving the rest of the game alone"`
 	Document  map[string]any `json:"document,omitempty"   jsonschema:"instead of edits: the whole game document, edited from get_game"`
-	AllowLive bool           `json:"allow_live,omitempty" jsonschema:"plan a change to a running game; ask the person first"`
+	AllowLive bool           `json:"allow_live,omitempty" jsonschema:"publish a running game's change to teams as soon as it is applied; ask the person first"`
 	Note      string         `json:"note,omitempty"       jsonschema:"what this change does and why, in plain words for the person reading the game's History; at most 200 characters"`
 }
 
@@ -189,6 +200,12 @@ type applyInput struct {
 	Edits     []game.Edit    `json:"edits,omitempty"    jsonschema:"the same edits you planned with"`
 	Document  map[string]any `json:"document,omitempty" jsonschema:"the same document you planned with"`
 	PlanToken string         `json:"plan_token"         jsonschema:"the plan_token plan_update returned"`
+}
+
+type publishInput struct {
+	GameID string `json:"game_id"          jsonschema:"the game's id"`
+	Seen   string `json:"seen"             jsonschema:"the seen value from get_unpublished"`
+	Reason string `json:"reason,omitempty" jsonschema:"why, for the person reading History; at most 200 characters"`
 }
 
 type copyInput struct {
@@ -375,4 +392,27 @@ func (t tools) fail(err error) error {
 	}
 	t.logger.Error("mcp: tool failed", "token", t.p.Token.ID, "error", err)
 	return errors.New("something went wrong on Rapua's side")
+}
+
+func (t tools) getUnpublished(
+	ctx context.Context,
+	_ *mcp.CallToolRequest,
+	in gameInput,
+) (*mcp.CallToolResult, any, error) {
+	unpublished, err := t.games.GetUnpublished(ctx, t.p, in.GameID)
+	if err != nil {
+		return nil, nil, t.fail(err)
+	}
+	return nil, unpublished, nil
+}
+
+func (t tools) publishGame(
+	ctx context.Context,
+	_ *mcp.CallToolRequest,
+	in publishInput,
+) (*mcp.CallToolResult, any, error) {
+	if err := t.games.Publish(ctx, t.p, in.GameID, in.Seen, in.Reason); err != nil {
+		return nil, nil, t.fail(err)
+	}
+	return nil, map[string]any{"published": true}, nil
 }

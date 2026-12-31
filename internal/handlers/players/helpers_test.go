@@ -112,7 +112,7 @@ func setupRunService(t *testing.T) (*services.RunService, *bun.DB, func()) {
 
 	transactor := db.NewTransactor(dbc)
 	blockStateRepo := repositories.NewBlockStateRepository(dbc)
-	runRepo := repositories.NewRunRepository(dbc)
+	runRepo := repositories.NewRunRepository(dbc, nil)
 	creditRepo := repositories.NewCreditRepository(dbc)
 	runStartLogRepo := repositories.NewRunStartLogRepository(dbc)
 	creditService := services.NewCreditService(transactor, creditRepo, runStartLogRepo, nil)

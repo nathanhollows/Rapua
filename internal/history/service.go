@@ -69,6 +69,8 @@ type Entry struct {
 
 	key    string
 	oldest time.Time
+	// era stops stacks spanning a release.
+	era int
 	// runs is newest edit first.
 	runs [][]game.Change
 	net  []game.Change
@@ -91,6 +93,9 @@ type Service struct {
 	locks sync.Map
 
 	stackGap time.Duration
+
+	afterStore func(ctx context.Context, questID, userID string)
+	releases   func(ctx context.Context, questID string) ([]time.Time, error)
 }
 
 type DocumentExporter interface {
@@ -113,6 +118,39 @@ func NewService(
 		editRepo: editRepo, export: export, importer: importer, transactor: transactor,
 		logger: logger, stackGap: defaultStackGap,
 	}
+}
+
+// OnRecorded sets a hook that runs under the quest's lock, so it must not take it.
+func (s *Service) OnRecorded(after func(ctx context.Context, questID, userID string)) {
+	s.afterStore = after
+}
+
+// SplitAt keeps edits either side of a release apart, so undoing what is
+// waiting does not also undo what players have.
+func (s *Service) SplitAt(releases func(ctx context.Context, questID string) ([]time.Time, error)) {
+	s.releases = releases
+}
+
+// era counts the releases made by a moment.
+func (s *Service) era(releases []time.Time, at time.Time) int {
+	era := 0
+	for _, release := range releases {
+		if !release.After(at) {
+			era++
+		}
+	}
+	return era
+}
+
+func (s *Service) releaseTimes(ctx context.Context, questID string) ([]time.Time, error) {
+	if s.releases == nil {
+		return nil, nil
+	}
+	times, err := s.releases(ctx, questID)
+	if err != nil {
+		return nil, fmt.Errorf("history: listing releases: %w", err)
+	}
+	return times, nil
 }
 
 // Lock is separate from EnsureBaseline and Record so one request can hold it
@@ -251,6 +289,9 @@ func (s *Service) store(
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("history: committing: %w", err)
+	}
+	if s.afterStore != nil {
+		s.afterStore(ctx, questID, userID)
 	}
 	return edit, nil
 }

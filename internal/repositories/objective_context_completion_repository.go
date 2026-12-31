@@ -102,13 +102,13 @@ func (r *objectiveContextCompletionRepository) FindCompletedByQuest(
 	ctx context.Context, questID string, blockContext game.BlockContext,
 ) (map[string][]string, error) {
 	var rows []runObjectiveRow
-	// The log has no quest column, so go through the objective.
+	// Scoped through the run because a completion can outlive its objective.
 	err := r.db.NewSelect().
 		TableExpr("objective_context_completions AS occ").
 		ColumnExpr("occ.run_code AS run_code").
 		ColumnExpr("occ.objective_id AS objective_id").
-		Join("JOIN objectives AS o ON o.id = occ.objective_id").
-		Where("o.quest_id = ? AND occ.context = ?", questID, blockContext).
+		Join("JOIN runs AS r ON r.code = occ.run_code").
+		Where("r.quest_id = ? AND occ.context = ?", questID, blockContext).
 		Scan(ctx, &rows)
 	if err != nil {
 		return nil, err

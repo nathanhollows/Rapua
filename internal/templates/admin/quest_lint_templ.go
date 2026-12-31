@@ -125,7 +125,7 @@ func QuestLint(lint services.QuestLint) templ.Component {
 			}
 		}
 		if len(lint.Quest.Warnings) > 0 {
-			templ_7745c5c3_Err = questLintList("warning", "triangle-alert", "Worth a look", lint.Quest.Warnings).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = questLintList("warning", "triangle-alert", "Warnings", lint.Quest.Warnings).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -277,7 +277,7 @@ func objectiveLintBadge(result game.LintResult) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = lintDiagLines("Worth a look", result.Warnings).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = lintDiagLines("Warnings", result.Warnings).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -492,7 +492,7 @@ func SystemPageLint(lint services.QuestLint, pathPrefix string) templ.Component 
 				return templ_7745c5c3_Err
 			}
 			if len(result.Warnings) > 0 {
-				templ_7745c5c3_Err = questLintList("warning", "triangle-alert", "Worth a look", result.Warnings).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = questLintList("warning", "triangle-alert", "Warnings", result.Warnings).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -638,7 +638,7 @@ func objectiveLintSlot(lint services.QuestLint, objectiveID, zone string, oob bo
 			}
 		}
 		if len(found.Warnings) > 0 {
-			templ_7745c5c3_Err = zoneLintList("warning", "triangle-alert", "Worth a look", found.Warnings).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = zoneLintList("warning", "triangle-alert", "Warnings", found.Warnings).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -734,14 +734,14 @@ func zoneLintList(style, iconName, heading string, lines []lintLine) templ.Compo
 				return templ_7745c5c3_Err
 			}
 			if line.Block > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<button type=\"button\" class=\"lint-go\" data-ignore-lock data-lint-goto=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<button type=\"button\" class=\"lint-go\" data-lint-goto=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var23 string
 				templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.ResolveAttributeValue(fmt.Sprint(line.Block))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/quest_lint.templ`, Line: 249, Col: 101}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/quest_lint.templ`, Line: 249, Col: 84}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var23)
 				if templ_7745c5c3_Err != nil {
@@ -754,7 +754,7 @@ func zoneLintList(style, iconName, heading string, lines []lintLine) templ.Compo
 				var templ_7745c5c3_Var24 string
 				templ_7745c5c3_Var24, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprint(line.Block))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/quest_lint.templ`, Line: 249, Col: 134}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/quest_lint.templ`, Line: 249, Col: 117}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var24))
 				if templ_7745c5c3_Err != nil {
@@ -767,7 +767,7 @@ func zoneLintList(style, iconName, heading string, lines []lintLine) templ.Compo
 				var templ_7745c5c3_Var25 string
 				templ_7745c5c3_Var25, templ_7745c5c3_Err = templ.JoinStringErrs(": " + line.Message)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/quest_lint.templ`, Line: 249, Col: 166}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templates/admin/quest_lint.templ`, Line: 249, Col: 149}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var25))
 				if templ_7745c5c3_Err != nil {

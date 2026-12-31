@@ -35,7 +35,7 @@ func TestNotificationService_SentEventCarriesTheMessage(t *testing.T) {
 	svc := services.NewNotificationService(
 		db.NewTransactor(dbc),
 		repositories.NewNotificationRepository(dbc),
-		repositories.NewRunRepository(dbc),
+		repositories.NewRunRepository(dbc, nil),
 		repositories.NewRunEventRepository(dbc),
 	)
 

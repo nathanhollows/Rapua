@@ -29,7 +29,7 @@ var (
 type NavigationService struct {
 	transactor        db.Transactor
 	loader            runStateLoader
-	objectiveRepo     repositories.ObjectiveRepository
+	objectiveRepo     repositories.ObjectiveReader
 	sectionFinishRepo repositories.SectionFinishRepository
 	teamRepo          repositories.RunRepository
 	runEventRepo      repositories.RunEventRepository
@@ -78,10 +78,10 @@ func (s *NavigationService) canDiscover(ctx context.Context, objectives []models
 // NewNavigationService creates a NavigationService.
 func NewNavigationService(
 	transactor db.Transactor,
-	objectiveRepo repositories.ObjectiveRepository,
+	objectiveRepo repositories.ObjectiveReader,
 	objectiveContextCompletionRepo repositories.ObjectiveContextCompletionRepository,
 	sectionFinishRepo repositories.SectionFinishRepository,
-	blockRepo repositories.BlockRepository,
+	blockRepo repositories.BlockReader,
 	teamRepo repositories.RunRepository,
 	runEventRepo repositories.RunEventRepository,
 	runVariableRepo repositories.RunVariableRepository,

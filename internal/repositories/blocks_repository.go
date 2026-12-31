@@ -12,15 +12,8 @@ import (
 	"github.com/uptrace/bun"
 )
 
-type BlockRepository interface {
-	// Create creates a new block for an owner with specific context
-	Create(
-		ctx context.Context,
-		block blocks.Block,
-		ownerID string,
-		blockContext blocks.BlockContext,
-	) (blocks.Block, error)
-
+// BlockReader is all that serving teams needs, and all the published copy offers.
+type BlockReader interface {
 	// GetByID fetches a block by its ID
 	GetByID(ctx context.Context, blockID string) (blocks.Block, error)
 	GetContext(ctx context.Context, blockID string) (blocks.BlockContext, error)
@@ -28,8 +21,6 @@ type BlockRepository interface {
 	GetBlockAndStateByBlockIDAndRunCode(
 		ctx context.Context, blockID, runCode, questID string,
 	) (blocks.Block, blocks.PlayerState, error)
-	// UserOwnsBlock checks if a user owns a block
-	UserOwnsBlock(ctx context.Context, userID, blockID string) (bool, error)
 	// FindByOwnerID fetches all blocks for an owner (context agnostic)
 	FindByOwnerID(ctx context.Context, ownerID string) (blocks.Blocks, error)
 	// FindByOwnerIDAndContext fetches all blocks for an owner with specific context
@@ -51,43 +42,63 @@ type BlockRepository interface {
 		runCode string,
 		blockContext blocks.BlockContext,
 	) ([]blocks.Block, []blocks.PlayerState, error)
+	// FindModelsByOwnerIDs fetches raw model blocks for a list of owner IDs.
+	// Unlike FindByOwnerID, the returned records preserve the Context field needed for export.
+	FindModelsByOwnerIDs(ctx context.Context, ownerIDs []string) ([]models.Block, error)
+	// FindOwnerIDsWithContext returns which of the given owners have at least
+	// one block in a context. It answers a yes/no question, so it projects the
+	// owner column rather than hydrating every block to look at one field.
+	FindOwnerIDsWithContext(
+		ctx context.Context, ownerIDs []string, blockContext blocks.BlockContext,
+	) ([]string, error)
+	// FindOwnerIDsWithCompletedBlock returns which of the given owners have a
+	// block of one of the types, in the context, that the run has completed.
+	FindOwnerIDsWithCompletedBlock(
+		ctx context.Context, ownerIDs []string, runCode string, blockContext blocks.BlockContext, types []string,
+	) ([]string, error)
+	// AnyOfType reports whether any of the owners has a block of one of the
+	// types in the context.
+	AnyOfType(
+		ctx context.Context, ownerIDs []string, blockContext blocks.BlockContext, types []string,
+	) (bool, error)
+}
 
+type BlockRepository interface {
+	BlockReader
+
+	// Create creates a new block for an owner with specific context
+	Create(
+		ctx context.Context,
+		block blocks.Block,
+		ownerID string,
+		blockContext blocks.BlockContext,
+	) (blocks.Block, error)
+	// UserOwnsBlock checks if a user owns a block
+	UserOwnsBlock(ctx context.Context, userID, blockID string) (bool, error)
 	// Update updates an existing block
 	Update(ctx context.Context, block blocks.Block) (blocks.Block, error)
-
-	// Delete deletes a block by its ID. Cascade handles block states.
-	// Callers must delete any upload records for this block before calling.
+	// Delete deletes a block by its ID. Block states and uploads are left in place.
 	Delete(ctx context.Context, tx *bun.Tx, blockID string) error
-	// DeleteByOwnerIDPreservingStates deletes all blocks for an owner and returns
-	// the player states for blocks whose IDs appear in preserveIDs. The caller
-	// must re-insert the returned states after recreating those blocks.
-	DeleteByOwnerIDPreservingStates(
-		ctx context.Context,
-		tx *bun.Tx,
-		ownerID string,
-		preserveIDs []string,
-	) ([]*models.RunBlockState, error)
-
+	// DeleteByOwnerID deletes all of an owner's blocks, leaving block states and uploads.
+	DeleteByOwnerID(ctx context.Context, tx *bun.Tx, ownerID string) error
 	// Reorder reorders the blocks for a specific location
 	Reorder(ctx context.Context, blockIDs []string) error
-
 	// CreateMany adds blocks to the end of a list in one transaction, so a set
 	// that belongs together is all there or not there at all. The blocks come
 	// back in the order given, with their new IDs.
 	CreateMany(
 		ctx context.Context, list []blocks.Block, ownerID string, blockContext blocks.BlockContext,
 	) ([]blocks.Block, error)
-
 	// Move puts a block in another context and orders the list it joins, in one
 	// transaction, so a failure cannot leave it in neither.
 	Move(ctx context.Context, blockID string, blockContext blocks.BlockContext, order []string) error
-
 	// DuplicateBlocksByOwner duplicates all blocks from oldOwnerID to newOwnerID
 	// Preserves all block properties including context, ordering, points, etc.
 	DuplicateBlocksByOwner(ctx context.Context, oldOwnerID, newOwnerID string) error
-	// DuplicateBlocksByOwnerTx duplicates all blocks within a transaction
-	DuplicateBlocksByOwnerTx(ctx context.Context, tx *bun.Tx, oldOwnerID, newOwnerID string) error
-
+	// DuplicateBlocksByOwnerTx returns the source id of each new block id.
+	DuplicateBlocksByOwnerTx(
+		ctx context.Context, tx *bun.Tx, oldOwnerID, newOwnerID string,
+	) (map[string]string, error)
 	// CreateTx creates a new block within a transaction
 	CreateTx(
 		ctx context.Context,
@@ -96,7 +107,6 @@ type BlockRepository interface {
 		ownerID string,
 		blockContext blocks.BlockContext,
 	) (blocks.Block, error)
-
 	// BulkCreate inserts multiple blocks for an owner with specific context
 	// Blocks should have Order set explicitly; IDs will be generated
 	BulkCreate(ctx context.Context, blockList []blocks.Block, ownerID string, blockContext blocks.BlockContext) error
@@ -108,34 +118,12 @@ type BlockRepository interface {
 		ownerID string,
 		blockContext blocks.BlockContext,
 	) error
-
-	// FindModelsByOwnerIDs fetches raw model blocks for a list of owner IDs.
-	// Unlike FindByOwnerID, the returned records preserve the Context field needed for export.
-	FindModelsByOwnerIDs(ctx context.Context, ownerIDs []string) ([]models.Block, error)
-
-	// FindOwnerIDsWithContext returns which of the given owners have at least
-	// one block in a context. It answers a yes/no question, so it projects the
-	// owner column rather than hydrating every block to look at one field.
-	FindOwnerIDsWithContext(
-		ctx context.Context, ownerIDs []string, blockContext blocks.BlockContext,
-	) ([]string, error)
-
-	// FindOwnerIDsWithCompletedBlock returns which of the given owners have a
-	// block of one of the types, in the context, that the run has completed.
-	FindOwnerIDsWithCompletedBlock(
-		ctx context.Context, ownerIDs []string, runCode string, blockContext blocks.BlockContext, types []string,
-	) ([]string, error)
-
-	// AnyOfType reports whether any of the owners has a block of one of the
-	// types in the context.
-	AnyOfType(
-		ctx context.Context, ownerIDs []string, blockContext blocks.BlockContext, types []string,
-	) (bool, error)
 }
 
 type blockRepository struct {
 	db        *bun.DB
 	stateRepo BlockStateRepository
+	reading
 }
 
 func NewBlockRepository(db *bun.DB, stateRepo BlockStateRepository) BlockRepository {
@@ -145,11 +133,17 @@ func NewBlockRepository(db *bun.DB, stateRepo BlockStateRepository) BlockReposit
 	}
 }
 
+// NewPublishedBlockRepository reads what has been published, for serving teams.
+func NewPublishedBlockRepository(db *bun.DB, stateRepo BlockStateRepository, showsEdits ShowsEdits) BlockReader {
+	return &blockRepository{db: db, stateRepo: stateRepo, reading: reading{published: true, showsEdits: showsEdits}}
+}
+
 // FindByOwnerID fetches all blocks for an owner (context agnostic).
 func (r *blockRepository) FindByOwnerID(ctx context.Context, ownerID string) (blocks.Blocks, error) {
 	modelBlocks := []models.Block{}
 	err := r.db.NewSelect().
 		Model(&modelBlocks).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id = ?", ownerID).
 		Order("ordering ASC").
 		Scan(ctx)
@@ -167,6 +161,7 @@ func (r *blockRepository) FindModelsByOwnerIDs(ctx context.Context, ownerIDs []s
 	var modelBlocks []models.Block
 	err := r.db.NewSelect().
 		Model(&modelBlocks).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id IN (?)", bun.In(ownerIDs)).
 		Order("owner_id ASC", "ordering ASC").
 		Scan(ctx)
@@ -186,6 +181,7 @@ func (r *blockRepository) FindOwnerIDsWithContext(
 	var owners []string
 	err := r.db.NewSelect().
 		Model((*models.Block)(nil)).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		ColumnExpr("DISTINCT owner_id").
 		Where("owner_id IN (?)", bun.In(ownerIDs)).
 		Where("context = ?", blockContext).
@@ -205,7 +201,7 @@ func (r *blockRepository) FindOwnerIDsWithCompletedBlock(
 	}
 	var owners []string
 	err := r.db.NewSelect().
-		TableExpr("blocks AS b").
+		TableExpr(r.table(ctx, "blocks", "b")).
 		ColumnExpr("DISTINCT b.owner_id").
 		Join("JOIN run_block_states AS s ON s.block_id = b.id AND s.run_code = ?", runCode).
 		Where("b.owner_id IN (?)", bun.In(ownerIDs)).
@@ -228,6 +224,7 @@ func (r *blockRepository) AnyOfType(
 	}
 	return r.db.NewSelect().
 		Model((*models.Block)(nil)).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id IN (?)", bun.In(ownerIDs)).
 		Where("context = ?", blockContext).
 		Where("type IN (?)", bun.In(types)).
@@ -243,6 +240,7 @@ func (r *blockRepository) FindByOwnerIDAndContext(
 	modelBlocks := []models.Block{}
 	err := r.db.NewSelect().
 		Model(&modelBlocks).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id = ? AND context = ?", ownerID, blockContext).
 		Order("ordering ASC").
 		Scan(ctx)
@@ -257,6 +255,7 @@ func (r *blockRepository) GetByID(ctx context.Context, blockID string) (blocks.B
 	modelBlock := &models.Block{}
 	err := r.db.NewSelect().
 		Model(modelBlock).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("id = ?", blockID).
 		Scan(ctx)
 	if err != nil {
@@ -269,6 +268,7 @@ func (r *blockRepository) GetContext(ctx context.Context, blockID string) (block
 	modelBlock := &models.Block{}
 	err := r.db.NewSelect().
 		Model(modelBlock).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Column("context").
 		Where("id = ?", blockID).
 		Scan(ctx)
@@ -469,35 +469,12 @@ func (r *blockRepository) Delete(ctx context.Context, tx *bun.Tx, blockID string
 	return err
 }
 
-// DeleteByOwnerIDPreservingStates deletes all blocks for an owner.
-// Player states for blocks in preserveIDs are saved and returned so the caller
-// can re-insert them after recreating those blocks with the same IDs.
-// Cascade handles states for all other blocks.
-func (r *blockRepository) DeleteByOwnerIDPreservingStates(
-	ctx context.Context,
-	tx *bun.Tx,
-	ownerID string,
-	preserveIDs []string,
-) ([]*models.RunBlockState, error) {
-	// Save states for blocks that will be recreated with the same IDs.
-	// Cascade will wipe them when the blocks are deleted; the caller re-inserts them.
-	var savedStates []*models.RunBlockState
-	if len(preserveIDs) > 0 {
-		err := tx.NewSelect().
-			Model(&savedStates).
-			Where("block_id IN (?)", bun.In(preserveIDs)).
-			Scan(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("saving preserved states: %w", err)
-		}
+// DeleteByOwnerID deletes all of an owner's blocks.
+func (r *blockRepository) DeleteByOwnerID(ctx context.Context, tx *bun.Tx, ownerID string) error {
+	if _, err := tx.NewDelete().Model(&models.Block{}).Where("owner_id = ?", ownerID).Exec(ctx); err != nil {
+		return fmt.Errorf("deleting blocks for owner %s: %w", ownerID, err)
 	}
-
-	// Delete all blocks — cascade handles states for all of them
-	_, err := tx.NewDelete().Model(&models.Block{}).Where("owner_id = ?", ownerID).Exec(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("deleting blocks for owner %s: %w", ownerID, err)
-	}
-	return savedStates, nil
+	return nil
 }
 
 func (r *blockRepository) CreateMany(
@@ -605,6 +582,7 @@ func (r *blockRepository) FindBlocksAndStatesByOwnerIDAndRunCode(
 
 	err := r.db.NewSelect().
 		Model(&modelBlocks).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id = ?", ownerID).
 		Order("ordering ASC").
 		Scan(ctx)
@@ -614,7 +592,9 @@ func (r *blockRepository) FindBlocksAndStatesByOwnerIDAndRunCode(
 
 	err = r.db.NewSelect().
 		Model(&states).
-		Where("block_id IN (?)", r.db.NewSelect().Model((*models.Block)(nil)).Column("id").Where("owner_id = ?", ownerID)).
+		Where("block_id IN (?)", r.db.NewSelect().Model((*models.Block)(nil)).
+			ModelTableExpr(r.table(ctx, "blocks", "block")).
+			Column("id").Where("owner_id = ?", ownerID)).
 		Where("run_code = ?", runCode).
 		Scan(ctx)
 	if err != nil {
@@ -651,6 +631,7 @@ func (r *blockRepository) FindBlocksAndStatesByOwnerIDAndRunCodeWithContext(
 
 	err := r.db.NewSelect().
 		Model(&modelBlocks).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("owner_id = ? AND context = ?", ownerID, blockContext).
 		Order("ordering ASC").
 		Scan(ctx)
@@ -660,7 +641,9 @@ func (r *blockRepository) FindBlocksAndStatesByOwnerIDAndRunCodeWithContext(
 
 	err = r.db.NewSelect().
 		Model(&states).
-		Where("block_id IN (?)", r.db.NewSelect().Model((*models.Block)(nil)).Column("id").Where("owner_id = ? AND context = ?", ownerID, blockContext)).
+		Where("block_id IN (?)", r.db.NewSelect().Model((*models.Block)(nil)).
+			ModelTableExpr(r.table(ctx, "blocks", "block")).
+			Column("id").Where("owner_id = ? AND context = ?", ownerID, blockContext)).
 		Where("run_code = ?", runCode).
 		Scan(ctx)
 	if err != nil {
@@ -688,6 +671,7 @@ func (r *blockRepository) GetBlockAndStateByBlockIDAndRunCode(
 	modelBlock := models.Block{}
 	err := r.db.NewSelect().
 		Model(&modelBlock).
+		ModelTableExpr(r.table(ctx, "blocks", "block")).
 		Where("id = ?", blockID).
 		Scan(ctx)
 	if err != nil {
@@ -762,7 +746,7 @@ func (r *blockRepository) DuplicateBlocksByOwnerTx(
 	ctx context.Context,
 	tx *bun.Tx,
 	oldOwnerID, newOwnerID string,
-) error {
+) (map[string]string, error) {
 	// Fetch all blocks for the old owner
 	var originalBlocks []models.Block
 	err := tx.NewSelect().
@@ -770,12 +754,13 @@ func (r *blockRepository) DuplicateBlocksByOwnerTx(
 		Where("owner_id = ?", oldOwnerID).
 		Scan(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// Nothing to duplicate
+	copies := make(map[string]string, len(originalBlocks))
 	if len(originalBlocks) == 0 {
-		return nil
+		return copies, nil
 	}
 
 	// Create new blocks with new IDs and owner
@@ -797,8 +782,14 @@ func (r *blockRepository) DuplicateBlocksByOwnerTx(
 	_, err = tx.NewInsert().
 		Model(&newBlocks).
 		Exec(ctx)
+	if err != nil {
+		return nil, err
+	}
 
-	return err
+	for i := range newBlocks {
+		copies[newBlocks[i].ID] = originalBlocks[i].ID
+	}
+	return copies, nil
 }
 
 // BulkCreate inserts multiple blocks for an owner with specific context.

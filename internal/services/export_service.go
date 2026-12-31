@@ -74,6 +74,17 @@ func (s *ExportService) ExportInstance(ctx context.Context, questID string) (*ga
 		return nil, nil, fmt.Errorf("export: load blocks: %w", err)
 	}
 
+	return s.document(instance, settings, objectives, rawBlocks)
+}
+
+// document builds a quest document from its rows, whichever copy they came from.
+func (s *ExportService) document(
+	instance *models.Quest,
+	settings *models.QuestSettings,
+	objectives []models.Objective,
+	rawBlocks []models.Block,
+) (*game.GameDoc, []string, error) {
+	questID := instance.ID
 	blocksByOwner := make(map[string][]models.Block)
 	for _, b := range rawBlocks {
 		blocksByOwner[b.OwnerID] = append(blocksByOwner[b.OwnerID], b)

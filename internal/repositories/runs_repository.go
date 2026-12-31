@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -57,13 +58,16 @@ type RunRepository interface {
 }
 
 type teamRepository struct {
-	db *bun.DB
+	showsEdits ShowsEdits
+	db         *bun.DB
 }
 
-// NewRunRepository creates a new RunRepository.
-func NewRunRepository(db *bun.DB) RunRepository {
+// NewRunRepository takes showsEdits so that a preview keeps the editor's name
+// and settings. With nil, every request sees what was published.
+func NewRunRepository(db *bun.DB, showsEdits ShowsEdits) RunRepository {
 	return &teamRepository{
-		db: db,
+		showsEdits: showsEdits,
+		db:         db,
 	}
 }
 
@@ -233,7 +237,36 @@ func (r *teamRepository) LoadQuest(ctx context.Context, team *models.Run) error 
 		query = query.Relation("Settings")
 	}
 
-	return query.Scan(ctx)
+	if err := query.Scan(ctx); err != nil {
+		return err
+	}
+	return r.showPublished(ctx, &team.Quest)
+}
+
+// showPublished hides a waiting rename or settings change from teams. Previews,
+// and quests with no published copy, keep the editor's.
+func (r *teamRepository) showPublished(ctx context.Context, quest *models.Quest) error {
+	if r.showsEdits != nil && r.showsEdits(ctx) {
+		return nil
+	}
+	var settings models.QuestSettings
+	err := r.db.NewSelect().
+		Model(&settings).
+		ModelTableExpr("published_settings AS quest_settings").
+		Where("quest_id = ?", quest.ID).
+		Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("reading the published settings: %w", err)
+	}
+	if err := r.db.NewSelect().TableExpr("published_settings").Column("name").
+		Where("quest_id = ?", quest.ID).Scan(ctx, &quest.Name); err != nil {
+		return fmt.Errorf("reading the published name: %w", err)
+	}
+	quest.Settings = settings
+	return nil
 }
 
 func (r *teamRepository) LoadMessages(ctx context.Context, team *models.Run) error {

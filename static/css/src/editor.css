@@ -561,10 +561,13 @@
 .var-icons { display: inline-flex; align-items: center; gap: .375rem; }
 .var-icons > span { display: inline-flex; color: var(--var-tone); }
 .var-detail { display: none; align-items: center; gap: .625rem; min-width: 0; }
-.objective-vars { transition: opacity .15s ease; }
-.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) { flex-shrink: 1; outline: none; }
-.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) > .var-icons { display: none; }
-.objective-vars:is(:hover, :focus-visible, .var-source, .var-related) > .var-detail { display: inline-flex; }
+.objective-vars { position: relative; transition: opacity .15s ease; }
+/* The pill is only a line of text tall, so it listens a little beyond its edges. */
+.objective-vars::before { content: ""; position: absolute; inset: -.625rem -.5rem; }
+.var-detail { position: relative; }
+.objective-vars:is(:hover, :focus-visible, .var-open, .var-source, .var-related) { flex-shrink: 1; outline: none; }
+.objective-vars:is(:hover, :focus-visible, .var-open, .var-source, .var-related) > .var-icons { display: none; }
+.objective-vars:is(:hover, :focus-visible, .var-open, .var-source, .var-related) > .var-detail { display: inline-flex; }
 .objective-vars:focus-visible { box-shadow: 0 0 0 2px var(--color-base-content); }
 .objective-vars.var-pinned { background: color-mix(in oklch, var(--color-base-content) 18%, transparent); }
 .var-group.var-pinned { border-radius: .375rem; background: color-mix(in oklch, var(--var-tone) 22%, transparent); box-shadow: 0 0 0 .1875rem color-mix(in oklch, var(--var-tone) 22%, transparent); }
@@ -1328,6 +1331,11 @@ li.nest-target > .objective-row::after {
 
 .history-start { display: flex; align-items: center; gap: 8px; padding: .875rem .5rem .25rem; font-size: .75rem; font-weight: 700; color: var(--soft); }
 .history-start::before, .history-start::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.history-start[data-history-release] { gap: .625rem; padding-block: .75rem; text-align: center; line-height: 1.6; }
+.history-day + .history-start[data-history-release] { padding-top: .25rem; }
+.history-reason { display: block; font-style: italic; font-weight: 500; overflow-wrap: anywhere; }
+.history-start + .history-item { padding-top: 4px; border-top: 1.5px solid var(--line); border-radius: 14px 14px 0 0; }
+.history-start + .history-item:is(:last-child, :has(+ .history-day), :has(+ .history-start)) { border-radius: 14px; }
 
 .btn[data-history-open][aria-expanded="true"] { border-color: var(--color-primary); background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100)); }
 /* The page makes room for the drawer where there is room, so the changes it previews stay in view. */

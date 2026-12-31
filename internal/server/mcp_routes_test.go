@@ -94,6 +94,8 @@ func TestMCP_PlansAndAppliesAChange(t *testing.T) {
 		"whoami", "get_spec", "lint_document", "list_games", "get_game", "get_outline", "get_objective", "lint_game",
 		"plan_update", "apply_update", "create_game", "duplicate_game",
 		"save_as_template",
+		"get_unpublished",
+		"publish_game",
 	}, names)
 
 	var doc map[string]any
