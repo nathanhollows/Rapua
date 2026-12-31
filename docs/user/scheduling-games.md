@@ -2,6 +2,8 @@
 title: "Scheduling Games"
 sidebar: true
 order: 13
+tag: updated
+tag_until: 2027-01-14
 ---
 
 # Scheduling Games

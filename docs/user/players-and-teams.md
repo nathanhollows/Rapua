@@ -2,6 +2,8 @@
 title: "Players and Teams"
 sidebar: true
 order: 6
+tag: updated
+tag_until: 2027-01-14
 ---
 
 # Players and Teams

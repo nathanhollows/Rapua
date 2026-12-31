@@ -2,6 +2,8 @@
 title: "Game Settings"
 sidebar: true
 order: 9
+tag: updated
+tag_until: 2027-01-14
 ---
 
 # Game settings
@@ -52,6 +54,9 @@ players keep the version they had until you publish.
 When something is waiting, a **Publish** button appears in the menu bar. It lists
 what changed, with the old and new words, and says how many teams will see it
 straight away. You can note why, which is kept with the publish.
+
+**History** marks each publish. To throw away changes you haven't published, open
+it and select **Revert**. You can undo that from History too.
 
 While a game is closed or scheduled there is nothing to publish: your changes
 reach players as you make them.

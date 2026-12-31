@@ -2,6 +2,8 @@
 title: "Phases of Game Setup"
 sidebar: true
 order: 3
+tag: updated
+tag_until: 2027-01-14
 ---
 
 # Phases of Game Setup
